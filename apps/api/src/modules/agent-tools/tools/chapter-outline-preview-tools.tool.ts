@@ -18,7 +18,7 @@ import { ChapterContinuityState, ChapterCraftBrief, ChapterSceneBeat, ChapterSto
 import { recordToolLlmUsage } from './import-preview-llm-usage';
 import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
 import { assertChapterCharacterExecution, assertVolumeCharacterPlan, type CharacterReferenceCatalog } from './outline-character-contracts';
-import { resolveToolPlatformPlanningProfile } from './platform-planning-profiles';
+import { resolveToolPlatformPlanningProfile, type PlatformPlanningProfile } from './platform-planning-profiles';
 import { assertVolumeStoryUnitPlan, storyUnitForChapter, storyUnitServiceFunctions, type VolumeStoryUnitPlan } from './story-unit-contracts';
 import { normalizeWithLlmRepair } from './structured-output-repair';
 
@@ -486,6 +486,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
         volume_candidate: this.extractVolumeCandidateNames(output.volume),
         minor_temporary: 'Only one-off local function characters declared in newMinorCharacters.',
       },
+      platformPlanningProfile: resolveToolPlatformPlanningProfile({
+        explicitKey: args.platformPlanningProfileKey,
+        context: args.context,
+      }),
       chapterRange: { start: chapterNo, end: chapterNo },
       progressMessage: `LLM reviewing chapter ${chapterNo} outline quality`,
       progressCurrent: chapterNo,
@@ -789,7 +793,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
         content: JSON.stringify({
           userInstruction: input.args.instruction ?? '',
           target: { volumeNo: input.volumeNo, chapterNo: input.chapterNo, chapterCount: input.chapterCount },
-          qualityRubric: buildChapterOutlineQualityRubric(),
+          qualityRubric: buildChapterOutlineQualityRubric({
+            platformPlanningProfile: this.resolvePlatformPlanningProfile(input.args),
+          }),
+          platformPlanningProfile: this.compactPlatformPlanningProfile(this.resolvePlatformPlanningProfile(input.args)),
           qualityIssuesToFix: input.qualityReview.issues.filter((issue) => issue.severity === 'error'),
           plotMechanismCandidates: this.compactPlotMechanismCandidates(input.plotMechanismCandidates),
           rejectedOutput: this.compactQualityReviewOutput(input.rejectedOutput),
@@ -1087,6 +1094,22 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '本章 craftBrief.storyUnit 必须使用上方“本章应承接的单元故事”的 unitId、chapterRange 和主线段服务关系；不要在章节细纲里创造新的单元故事或新的主线段。',
       '若上下文不足，把风险写入 risks，但仍输出完整单章细纲和 craftBrief。',
     ].join('\n');
+  }
+
+  private resolvePlatformPlanningProfile(args: GenerateChapterOutlinePreviewInput): PlatformPlanningProfile {
+    return resolveToolPlatformPlanningProfile({
+      explicitKey: args.platformPlanningProfileKey,
+      context: args.context,
+    });
+  }
+
+  private compactPlatformPlanningProfile(profile: PlatformPlanningProfile): Record<string, unknown> {
+    return {
+      key: profile.key,
+      name: profile.name,
+      marketPositioning: profile.marketPositioning,
+      qualityRubricAdditions: profile.qualityRubricAdditions,
+    };
   }
 
   private async loadPlotMechanismCandidates(projectId: string): Promise<PlotMechanismCandidate[]> {

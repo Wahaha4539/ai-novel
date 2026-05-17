@@ -6,6 +6,7 @@ import { recordToolLlmUsage } from './import-preview-llm-usage';
 import type { ChapterOutlineBatchQualityReview, ChapterRange } from './chapter-outline-batch-contracts';
 import { asRecord, asRecordArray, positiveInt, text } from './chapter-outline-batch-contracts';
 import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
+import type { PlatformPlanningProfile } from './platform-planning-profiles';
 
 export const CHAPTER_OUTLINE_QUALITY_REVIEW_TIMEOUT_MS = DEFAULT_LLM_TIMEOUT_MS;
 
@@ -26,6 +27,8 @@ export interface ChapterOutlineQualityReviewOptions {
   usageStep: string;
   schemaName?: string;
   schemaDescription?: string;
+  platformPlanningProfile?: PlatformPlanningProfile;
+  platformRubricAdditions?: string[];
 }
 
 export async function reviewChapterOutlineQuality(
@@ -82,7 +85,10 @@ export function buildChapterOutlineQualityReviewMessages(options: ChapterOutline
       content: safeJson({
         task: options.task,
         target: options.target,
-        rubric: buildChapterOutlineQualityRubric(),
+        rubric: buildChapterOutlineQualityRubric({
+          platformPlanningProfile: options.platformPlanningProfile,
+          platformRubricAdditions: options.platformRubricAdditions,
+        }),
         decisionRules: [
           'Return valid=false if any chapter has an error-level issue.',
           'Return error only when the issue would make the chapter hard to draft into concrete prose without inventing major missing action, obstacle, result, or continuity.',
@@ -91,6 +97,12 @@ export function buildChapterOutlineQualityReviewMessages(options: ChapterOutline
           'Do not rewrite content. Report specific failed points with chapterNo, path, message, suggestion, and short evidence.',
         ],
         volumeSummary: options.volumeSummary,
+        platformPlanningProfile: options.platformPlanningProfile ? {
+          key: options.platformPlanningProfile.key,
+          name: options.platformPlanningProfile.name,
+          marketPositioning: options.platformPlanningProfile.marketPositioning,
+          disclaimer: options.platformPlanningProfile.disclaimer,
+        } : null,
         plotMechanismCandidates: options.plotMechanismCandidates ?? [],
         storyUnitSlice: options.storyUnitSlice,
         characterSourceWhitelist: options.characterSourceWhitelist,
@@ -114,8 +126,11 @@ export function buildChapterOutlineQualityReviewMessages(options: ChapterOutline
   ];
 }
 
-export function buildChapterOutlineQualityRubric(): string[] {
-  return [
+export function buildChapterOutlineQualityRubric(options: {
+  platformPlanningProfile?: PlatformPlanningProfile;
+  platformRubricAdditions?: string[];
+} = {}): string[] {
+  const baseRubric = [
     'Chapter outline: must contain a scene chain with who acts, where, visible action, resistance, turn/result, and chapter-end handoff. It may be concise, but cannot be only an intention or theme.',
     'Chapter design dimensions: through existing fields, the outline should make clear the main event chain, protagonist surface goal, deeper pressure or self-question, concrete obstacles, escalation, reader-facing payoff or suspense, foreshadow/emotional anchor, and chapter-end hook. Do not require extra fields.',
     'Action beats: each beat should be executable as a drafting instruction. It needs a concrete actor plus visible action and object/target; at least one beat must show resistance and at least one must show resulting state change.',
@@ -128,6 +143,16 @@ export function buildChapterOutlineQualityRubric(): string[] {
     'Plot mechanisms: when candidate plot mechanisms are provided, any used mechanism must serve the chapter objective, create an irreversible information/relationship/resource/risk/status/knowledge/world-rule change, preserve character consistency, and be rewritten into current-story causality rather than pasted as mechanism source text.',
     'Plot mechanisms are optional planning assets. Do not reject merely because no mechanism is used; reject only when a used mechanism is decorative, pasted, inconsistent, or fails to affect outline/actionBeats/sceneBeats/concreteClues/characterShift/irreversibleConsequence/handoffToNextChapter.',
     'Reject as error only for semantic gaps that would force the next writer/LLM to invent major missing plot action or continuity. Use warnings for weaker but still draftable writing.',
+  ];
+  const platformRubricAdditions = options.platformRubricAdditions ?? options.platformPlanningProfile?.qualityRubricAdditions ?? [];
+  if (!options.platformPlanningProfile && !platformRubricAdditions.length) return baseRubric;
+  return [
+    ...baseRubric,
+    'Platform pacing: judge the generated chapter against the explicit project-internal platform planning profile below. Do not use keyword matching or regex-like heuristics; decide from the whole outline, craftBrief, scene chain, continuity, and handoff.',
+    ...(options.platformPlanningProfile ? [
+      `Platform profile ${options.platformPlanningProfile.key} (${options.platformPlanningProfile.name}): ${options.platformPlanningProfile.marketPositioning}`,
+    ] : []),
+    ...platformRubricAdditions.map((item) => `Platform rubric: ${item}`),
   ];
 }
 

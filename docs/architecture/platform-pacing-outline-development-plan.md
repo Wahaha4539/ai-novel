@@ -313,7 +313,7 @@ flowchart TD
 
 目标：把平台节奏判断放进 LLM rubric，而不是程序关键词判断。
 
-- [ ] PPO-P3-001 扩展章节细纲质量复核输入
+- [x] PPO-P3-001 扩展章节细纲质量复核输入
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/chapter-outline-quality-review.ts`
   - 任务：
@@ -324,6 +324,10 @@ flowchart TD
     - 每个内置画像都能追加自己的质量 rubric。
     - 至少覆盖番茄向、起点向、晋江向、飞卢向、知乎故事向的 rubric 注入测试。
     - 程序侧不写“如果包含某词则通过/失败”之类逻辑。
+  - 实施记录：
+    - `ChapterOutlineQualityReviewOptions` 已支持 `platformPlanningProfile` / `platformRubricAdditions`，质量复核 prompt 会追加平台画像摘要和 rubric。
+    - `generate_chapter_outline_preview` 已把当前解析出的平台画像传入质量复核和质量重生提示。
+    - 已补测试覆盖所有内置画像的 rubric 追加，并确认系统提示继续要求 LLM 不使用关键词或正则式启发判断。
 
 - [ ] PPO-P3-002 单章质量失败仍遵循失败即失败
   - 文件：
