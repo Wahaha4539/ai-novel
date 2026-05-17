@@ -64,9 +64,33 @@ test('volume outline prompt uses explicit platform key over inspect context prof
     platformPlanningProfileKey: 'qidian_like',
   }, 1, 4);
 
-  assert.match(prompt, /平台规划画像/);
+  assert.match(prompt, /平台节奏策略/);
   assert.match(prompt, /"key": "qidian_like"/);
   assert.doesNotMatch(prompt, /"key": "fanqie_like"/);
+});
+
+test('volume outline prompt injects distinct volume directives for major planning profiles', () => {
+  const tool = new GenerateVolumeOutlinePreviewTool({} as never);
+  const expectations: Array<[string, RegExp]> = [
+    ['fanqie_like', /短周期回报/],
+    ['qidian_like', /成长阶梯/],
+    ['jinjiang_like', /核心关系/],
+    ['feilu_like', /高概念卖点/],
+    ['zhihu_story_like', /信息差/],
+  ];
+
+  for (const [key, expectedDirective] of expectations) {
+    const prompt = (tool as unknown as {
+      buildUserPrompt(args: Record<string, unknown>, volumeNo: number, chapterCount: number): string;
+    }).buildUserPrompt({
+      context: contextWithDefaultFanqie(),
+      platformPlanningProfileKey: key,
+    }, 1, 4);
+
+    assert.match(prompt, /volumeDirectives/);
+    assert.match(prompt, expectedDirective, `${key} should inject its volume strategy`);
+    assert.match(prompt, /不得新增顶层字段/);
+  }
 });
 
 test('story units prompt uses inspect context platform profile when explicit key is missing', () => {

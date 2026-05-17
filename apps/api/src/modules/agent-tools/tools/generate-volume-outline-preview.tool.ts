@@ -462,11 +462,12 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 5000),
       '',
-      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有卷纲字段）：',
+      '平台节奏策略（项目内部创作参考，不代表官方标准；必须落入 volume.narrativePlan 的主线、支线、伏笔、角色规划和卷末交接，不得新增顶层字段）：',
       this.safeJson({
         key: platformPlanningProfile.key,
         name: platformPlanningProfile.name,
         marketPositioning: platformPlanningProfile.marketPositioning,
+        volumeDirectives: platformPlanningProfile.volumeDirectives,
         defaults: platformPlanningProfile.defaults,
       }, 2000),
       '',

@@ -263,7 +263,7 @@ flowchart TD
 
 目标：让平台画像进入三层规划生成，不新增孤立输出字段。
 
-- [ ] PPO-P2-001 卷大纲注入平台策略
+- [x] PPO-P2-001 卷大纲注入平台策略
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/generate-volume-outline-preview.tool.ts`
   - 任务：
@@ -274,6 +274,10 @@ flowchart TD
     - 不同画像的 prompt 均包含对应卷级策略。
     - 至少覆盖番茄向、起点向、晋江向、飞卢向、知乎故事向各一条快照测试。
     - 工具仍只输出 `volume` 和 `risks`，不输出章节。
+  - 实施记录：
+    - `generate_volume_outline_preview` 已注入“平台节奏策略”区块，包含画像 key、定位、`volumeDirectives` 和默认节奏参数。
+    - prompt 明确要求平台策略落入 `volume.narrativePlan` 现有字段，不新增顶层字段。
+    - 已补番茄向、起点向、晋江向、飞卢向、知乎故事向的卷级策略快照断言。
 
 - [ ] PPO-P2-002 单元故事注入平台策略
   - 文件：
