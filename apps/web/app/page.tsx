@@ -21,7 +21,7 @@ import { TimelinePanel } from '../components/TimelinePanel';
 import { CharacterStatePanel } from '../components/CharacterStatePanel';
 import { SceneBankPanel } from '../components/SceneBankPanel';
 import { PacingPanel } from '../components/PacingPanel';
-import { ChapterPatternPanel } from '../components/ChapterPatternPanel';
+import { PlotMechanismPanel } from '../components/PlotMechanismPanel';
 import { QualityReportPanel } from '../components/QualityReportPanel';
 import { ScoringCenterPanel } from '../components/ScoringCenterPanel';
 import { AgentFloatingOrb } from '../components/agent/AgentFloatingOrb';
@@ -367,7 +367,7 @@ export default function HomePage() {
         ) : activeView === 'pacing' ? (
           <PacingPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} volumes={data.volumes} chapters={chapters} />
         ) : activeView === 'chapter-patterns' ? (
-          <ChapterPatternPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} />
+          <PlotMechanismPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} chapters={chapters} selectedChapterId={data.selectedChapterId} />
         ) : activeView === 'quality-reports' ? (
           <QualityReportPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} selectedChapterId={data.selectedChapterId} chapters={chapters} />
         ) : activeView === 'scoring-center' ? (

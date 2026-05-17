@@ -162,7 +162,7 @@ export function WorkspaceSidebar({
       items: [
         { view: 'scene-bank', label: '场景库', detail: '场景卡 / 冲突', accent: '#f97316', onClick: onNavigateToSceneBank },
         { view: 'pacing', label: '节奏控制', detail: '节拍 / 密度', accent: '#22c55e', onClick: onNavigateToPacing },
-        { view: 'chapter-patterns', label: '章节模式', detail: '结构模板', accent: '#a855f7', onClick: onNavigateToChapterPatterns },
+        { view: 'chapter-patterns', label: '剧情机制库', detail: '桥段 / 风险', accent: '#f59e0b', onClick: onNavigateToChapterPatterns },
         { view: 'foreshadow', label: '伏笔看板', detail: '埋设 / 回收', accent: '#ef4444', onClick: onNavigateToForeshadow },
         { view: 'writing-rules', label: '写作规则', detail: '风格 / 禁写', accent: '#f43f5e', onClick: onNavigateToWritingRules },
       ],

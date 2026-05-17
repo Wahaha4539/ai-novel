@@ -1,0 +1,460 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChapterPattern, ChapterSummary, ProjectSummary } from '../types/dashboard';
+import { apiFetch, useChapterPatternActions } from '../hooks/useContinuityActions';
+import {
+  PLOT_MECHANISM_PATTERN_TYPES,
+  PLOT_MECHANISM_POSITION_OPTIONS,
+  PLOT_MECHANISM_STATUS_OPTIONS,
+  PlotMechanismDraft,
+  PlotMechanismFilters,
+  buildPlotMechanismPayload,
+  buildPlotMechanismTrialFitRequest,
+  createEmptyPlotMechanismDraft,
+  filterPlotMechanisms,
+  isPlotMechanismPattern,
+  optionValues,
+  plotMechanismDraftFromPattern,
+} from '../lib/plotMechanismPanelModel';
+
+interface Props {
+  selectedProject?: ProjectSummary;
+  selectedProjectId: string;
+  chapters: ChapterSummary[];
+  selectedChapterId: string;
+}
+
+type PlotMechanismCandidate = {
+  id: string;
+  patternType: string;
+  name: string;
+  applicableScenes: string[];
+  structure: Record<string, unknown>;
+  pacingAdvice: Record<string, unknown>;
+  emotionalAdvice: Record<string, unknown>;
+  conflictAdvice: Record<string, unknown>;
+  sourceTrace?: Record<string, unknown>;
+};
+
+type CandidateResponse = {
+  candidates: PlotMechanismCandidate[];
+  diagnostics?: {
+    totalActive: number;
+    returned: number;
+    capped: boolean;
+  };
+};
+
+const INITIAL_FILTERS: PlotMechanismFilters = {
+  status: 'all',
+  category: 'all',
+  tag: 'all',
+  scene: 'all',
+  position: 'all',
+  minIntensity: 1,
+  maxIntensity: 5,
+};
+
+export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapters, selectedChapterId }: Props) {
+  const [editingPattern, setEditingPattern] = useState<ChapterPattern | null>(null);
+  const [draft, setDraft] = useState<PlotMechanismDraft>(() => createEmptyPlotMechanismDraft());
+  const [filters, setFilters] = useState<PlotMechanismFilters>(INITIAL_FILTERS);
+  const [localError, setLocalError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [trialLoading, setTrialLoading] = useState(false);
+  const [trialError, setTrialError] = useState('');
+  const [trialResult, setTrialResult] = useState<CandidateResponse | null>(null);
+
+  const {
+    chapterPatterns,
+    loading,
+    formLoading,
+    error,
+    setError,
+    loadChapterPatterns,
+    createChapterPattern,
+    updateChapterPattern,
+    deleteChapterPattern,
+  } = useChapterPatternActions(selectedProjectId);
+
+  useEffect(() => {
+    if (selectedProjectId) void loadChapterPatterns();
+  }, [loadChapterPatterns, selectedProjectId]);
+
+  const plotMechanisms = useMemo(() => chapterPatterns.filter(isPlotMechanismPattern), [chapterPatterns]);
+  const visiblePatterns = useMemo(() => filterPlotMechanisms(chapterPatterns, filters), [chapterPatterns, filters]);
+  const selectedChapter = useMemo(() => chapters.find((chapter) => chapter.id === selectedChapterId), [chapters, selectedChapterId]);
+  const tagOptions = useMemo(() => optionValues(plotMechanisms, (item) => item.tags), [plotMechanisms]);
+  const sceneOptions = useMemo(() => optionValues(plotMechanisms, (item) => item.applicableScenes), [plotMechanisms]);
+  const positionOptions = useMemo(() => optionValues(plotMechanisms, (item) => item.bestPosition), [plotMechanisms]);
+
+  const resetForm = () => {
+    setEditingPattern(null);
+    setDraft(createEmptyPlotMechanismDraft());
+    setLocalError('');
+    setSuccessMessage('');
+    setError('');
+  };
+
+  const openEdit = (pattern: ChapterPattern) => {
+    setEditingPattern(pattern);
+    setDraft(plotMechanismDraftFromPattern(pattern));
+    setLocalError('');
+    setSuccessMessage('');
+    setError('');
+  };
+
+  const updateDraft = <K extends keyof PlotMechanismDraft>(key: K, value: PlotMechanismDraft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setSuccessMessage('');
+  };
+
+  const updateFilter = <K extends keyof PlotMechanismFilters>(key: K, value: PlotMechanismFilters[K]) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleSubmit = async () => {
+    setLocalError('');
+    setSuccessMessage('');
+
+    let payload;
+    try {
+      payload = buildPlotMechanismPayload(draft);
+    } catch (validationError) {
+      setLocalError(validationError instanceof Error ? validationError.message : '剧情机制结构校验失败');
+      return;
+    }
+
+    const ok = editingPattern
+      ? await updateChapterPattern(editingPattern.id, payload)
+      : await createChapterPattern(payload);
+    if (!ok) return;
+
+    await loadChapterPatterns();
+    resetForm();
+    setSuccessMessage(editingPattern ? '剧情机制已更新' : '剧情机制已创建');
+  };
+
+  const handleArchive = async (pattern: ChapterPattern) => {
+    setLocalError('');
+    setSuccessMessage('');
+    const ok = await updateChapterPattern(pattern.id, { status: 'archived' });
+    if (!ok) return;
+
+    await loadChapterPatterns();
+    if (editingPattern?.id === pattern.id) resetForm();
+    setSuccessMessage('剧情机制已归档');
+  };
+
+  const handleDelete = async (pattern: ChapterPattern) => {
+    if (!window.confirm(`删除剧情机制「${pattern.name}」？`)) return;
+
+    setLocalError('');
+    setSuccessMessage('');
+    const ok = await deleteChapterPattern(pattern.id);
+    if (!ok) return;
+
+    await loadChapterPatterns();
+    if (editingPattern?.id === pattern.id) resetForm();
+    setSuccessMessage('剧情机制已删除');
+  };
+
+  const handleTrialFit = async () => {
+    setTrialLoading(true);
+    setTrialError('');
+    setTrialResult(null);
+
+    try {
+      const request = buildPlotMechanismTrialFitRequest(selectedProjectId, {
+        category: filters.category,
+        limit: 12,
+      });
+      const result = await apiFetch<CandidateResponse>(request.path, { method: request.method });
+      setTrialResult(result);
+    } catch (trialFitError) {
+      setTrialError(trialFitError instanceof Error ? trialFitError.message : '试配失败');
+    } finally {
+      setTrialLoading(false);
+    }
+  };
+
+  return (
+    <article className="flex flex-col h-full" style={{ background: 'var(--bg-deep)' }}>
+      <header className="flex items-center justify-between shrink-0" style={{ height: '3.5rem', background: 'var(--bg-editor-header)', padding: '0 2rem', borderBottom: '1px solid var(--border-light)', backdropFilter: 'blur(12px)', zIndex: 10 }}>
+        <div className="flex items-center gap-3">
+          <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f59e0b', boxShadow: '0 0 10px rgba(245,158,11,0.45)' }} />
+          <h1 className="text-lg font-bold text-heading">剧情机制库</h1>
+          <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#fbbf24', border: 'none' }}>ChapterPattern</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-xs font-medium" style={{ color: 'var(--text-dim)' }}>{selectedProject?.title ?? '未选择项目'}</div>
+          <button type="button" className="btn-secondary" onClick={loadChapterPatterns} disabled={loading || formLoading} style={{ fontSize: '0.75rem' }}>刷新</button>
+        </div>
+      </header>
+
+      <div className="grid flex-1 min-h-0" style={{ gridTemplateColumns: 'minmax(18rem, 0.9fr) minmax(26rem, 1.25fr) minmax(20rem, 0.95fr)', gap: '1rem', padding: '1.25rem', overflow: 'hidden' }}>
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+          <div className="p-4 shrink-0" style={{ borderBottom: '1px solid var(--border-dim)' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-heading">机制列表</h2>
+                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{visiblePatterns.length} / {plotMechanisms.length} 条</p>
+              </div>
+              <button type="button" className="btn-secondary" onClick={resetForm} disabled={formLoading}>新建</button>
+            </div>
+            <div className="mt-3 space-y-2">
+              <input className="input-field" value={filters.query ?? ''} onChange={(event) => updateFilter('query', event.target.value)} placeholder="搜索名称、标签、场景" style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }} />
+              <div className="grid grid-cols-2 gap-2">
+                <SelectField value={filters.status ?? 'all'} onChange={(value) => updateFilter('status', value)} options={['all', ...PLOT_MECHANISM_STATUS_OPTIONS]} />
+                <SelectField value={filters.category ?? 'all'} onChange={(value) => updateFilter('category', value)} options={['all', ...PLOT_MECHANISM_PATTERN_TYPES]} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <SelectField value={filters.tag ?? 'all'} onChange={(value) => updateFilter('tag', value)} options={['all', ...tagOptions]} />
+                <SelectField value={filters.scene ?? 'all'} onChange={(value) => updateFilter('scene', value)} options={['all', ...sceneOptions]} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <SelectField value={filters.position ?? 'all'} onChange={(value) => updateFilter('position', value)} options={['all', ...positionOptions, ...PLOT_MECHANISM_POSITION_OPTIONS]} />
+                <input className="input-field" value={filters.risk ?? ''} onChange={(event) => updateFilter('risk', event.target.value)} placeholder="风险词" style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <NumberSelect value={filters.minIntensity ?? 1} onChange={(value) => updateFilter('minIntensity', value)} />
+                <NumberSelect value={filters.maxIntensity ?? 5} onChange={(value) => updateFilter('maxIntensity', value)} />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0" style={{ overflowY: 'auto' }}>
+            {loading ? (
+              <div className="p-4 text-sm" style={{ color: 'var(--text-dim)' }}>加载中...</div>
+            ) : visiblePatterns.length === 0 ? (
+              <div className="p-4 text-sm" style={{ color: 'var(--text-dim)' }}>暂无剧情机制</div>
+            ) : (
+              <div className="space-y-2 p-3">
+                {visiblePatterns.map((pattern) => (
+                  <MechanismListItem
+                    key={pattern.id}
+                    pattern={pattern}
+                    active={editingPattern?.id === pattern.id}
+                    onClick={() => openEdit(pattern)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+          <div className="flex items-center justify-between shrink-0 p-4" style={{ borderBottom: '1px solid var(--border-dim)' }}>
+            <h2 className="text-base font-bold text-heading">{editingPattern ? '编辑剧情机制' : '新建剧情机制'}</h2>
+            {editingPattern ? (
+              <div className="flex items-center gap-2">
+                {editingPattern.status !== 'archived' ? <button type="button" className="btn-secondary" onClick={() => handleArchive(editingPattern)} disabled={formLoading}>归档</button> : null}
+                <button type="button" className="btn-danger" onClick={() => handleDelete(editingPattern)} disabled={formLoading}>删除</button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex-1 min-h-0 p-4 space-y-3" style={{ overflowY: 'auto' }}>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="分类">
+                <SelectField value={draft.patternType} onChange={(value) => updateDraft('patternType', value)} options={[...PLOT_MECHANISM_PATTERN_TYPES]} />
+              </Field>
+              <Field label="状态">
+                <SelectField value={draft.status} onChange={(value) => updateDraft('status', value)} options={[...PLOT_MECHANISM_STATUS_OPTIONS]} />
+              </Field>
+            </div>
+
+            <Field label="名称">
+              <input className="input-field" value={draft.name} onChange={(event) => updateDraft('name', event.target.value)} />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <ListField label="标签" value={draft.tags} onChange={(value) => updateDraft('tags', value)} placeholder="clue, reversal" />
+              <ListField label="适用场景" value={draft.applicableScenes} onChange={(value) => updateDraft('applicableScenes', value)} placeholder="chapter-middle, reveal" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <ListField label="适用位置" value={draft.bestPosition} onChange={(value) => updateDraft('bestPosition', value)} placeholder="middle, climax" />
+              <Field label="强度">
+                <input className="input-field" type="number" min={1} max={5} value={draft.intensity} onChange={(event) => updateDraft('intensity', Number(event.target.value))} />
+              </Field>
+            </div>
+
+            <Field label="premise">
+              <textarea className="input-field" value={draft.premise} onChange={(event) => updateDraft('premise', event.target.value)} style={textareaStyle} />
+            </Field>
+            <Field label="trigger">
+              <textarea className="input-field" value={draft.trigger} onChange={(event) => updateDraft('trigger', event.target.value)} style={textareaStyle} />
+            </Field>
+            <Field label="escalation">
+              <textarea className="input-field" value={draft.escalation} onChange={(event) => updateDraft('escalation', event.target.value)} style={textareaStyle} />
+            </Field>
+            <Field label="turn">
+              <textarea className="input-field" value={draft.turn} onChange={(event) => updateDraft('turn', event.target.value)} style={textareaStyle} />
+            </Field>
+            <Field label="payoff">
+              <textarea className="input-field" value={draft.payoff} onChange={(event) => updateDraft('payoff', event.target.value)} style={textareaStyle} />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <ListField label="avoid" value={draft.avoid} onChange={(value) => updateDraft('avoid', value)} placeholder="cheap twist, template gag" />
+              <ListField label="目标情绪" value={draft.targetMood} onChange={(value) => updateDraft('targetMood', value)} placeholder="suspense, funny" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="风险">
+                <textarea className="input-field" value={draft.tonalRisk} onChange={(event) => updateDraft('tonalRisk', event.target.value)} style={textareaStyle} />
+              </Field>
+              <Field label="压力源">
+                <textarea className="input-field" value={draft.pressureSource} onChange={(event) => updateDraft('pressureSource', event.target.value)} style={textareaStyle} />
+              </Field>
+            </div>
+
+            <Field label="备注">
+              <textarea className="input-field" value={draft.notes} onChange={(event) => updateDraft('notes', event.target.value)} style={textareaStyle} />
+            </Field>
+
+            {(localError || error) ? (
+              <div className="text-xs" style={{ color: 'var(--status-err)', background: 'var(--status-err-bg)', borderRadius: '0.5rem', padding: '0.6rem' }}>{localError || error}</div>
+            ) : null}
+            {successMessage ? (
+              <div className="text-xs" style={{ color: '#10b981', background: 'rgba(16,185,129,0.1)', borderRadius: '0.5rem', padding: '0.6rem' }}>{successMessage}</div>
+            ) : null}
+          </div>
+
+          <div className="flex justify-end gap-3 shrink-0 p-4" style={{ borderTop: '1px solid var(--border-dim)' }}>
+            <button type="button" className="btn-secondary" onClick={resetForm} disabled={formLoading}>重置</button>
+            <button type="button" className="btn" onClick={handleSubmit} disabled={formLoading}>{formLoading ? '保存中...' : '保存'}</button>
+          </div>
+        </section>
+
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+          <div className="p-4 shrink-0" style={{ borderBottom: '1px solid var(--border-dim)' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-heading">试配当前章</h2>
+                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{selectedChapter ? `第 ${selectedChapter.chapterNo} 章 · ${selectedChapter.title ?? '未命名'}` : '未选择章节'}</p>
+              </div>
+              <button type="button" className="btn-secondary" onClick={handleTrialFit} disabled={trialLoading || !selectedProjectId}>{trialLoading ? '试配中...' : '试配'}</button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 p-4" style={{ overflowY: 'auto' }}>
+            {trialError ? (
+              <div className="text-xs" style={{ color: 'var(--status-err)', background: 'var(--status-err-bg)', borderRadius: '0.5rem', padding: '0.6rem' }}>{trialError}</div>
+            ) : null}
+            {trialResult ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <Stat label="active" value={trialResult.diagnostics?.totalActive ?? trialResult.candidates.length} />
+                  <Stat label="returned" value={trialResult.diagnostics?.returned ?? trialResult.candidates.length} />
+                  <Stat label="capped" value={trialResult.diagnostics?.capped ? 'yes' : 'no'} />
+                </div>
+                <div className="space-y-2">
+                  {trialResult.candidates.length ? trialResult.candidates.map((item) => (
+                    <CandidateCard key={item.id} candidate={item} />
+                  )) : (
+                    <div className="text-sm" style={{ color: 'var(--text-dim)' }}>当前筛选下没有 active 候选</div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {visiblePatterns.slice(0, 5).map((pattern) => (
+                  <MechanismListItem key={pattern.id} pattern={pattern} active={false} onClick={() => openEdit(pattern)} compact />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    </article>
+  );
+}
+
+const textareaStyle: React.CSSProperties = { minHeight: '4.5rem', resize: 'vertical', fontSize: '0.78rem', lineHeight: 1.55 };
+
+function MechanismListItem({ pattern, active, compact, onClick }: { pattern: ChapterPattern; active: boolean; compact?: boolean; onClick: () => void }) {
+  const draft = plotMechanismDraftFromPattern(pattern);
+  return (
+    <button type="button" onClick={onClick} className="w-full text-left" style={{ border: `1px solid ${active ? '#f59e0b' : 'var(--border-dim)'}`, background: active ? 'rgba(245,158,11,0.12)' : 'var(--bg-card)', borderRadius: '0.5rem', padding: compact ? '0.7rem' : '0.85rem', cursor: 'pointer' }}>
+      <div className="flex items-center justify-between gap-3">
+        <strong className="text-sm truncate" style={{ color: 'var(--text-main)' }}>{pattern.name}</strong>
+        <span className="badge" style={{ background: pattern.status === 'active' ? 'rgba(16,185,129,0.14)' : 'rgba(100,116,139,0.16)', color: pattern.status === 'active' ? '#34d399' : 'var(--text-dim)', fontSize: '0.62rem' }}>{pattern.status}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <span className="badge" style={{ fontSize: '0.62rem' }}>{pattern.patternType}</span>
+        {draft.tags.slice(0, 3).map((tag) => <span key={tag} className="badge" style={{ fontSize: '0.62rem' }}>{tag}</span>)}
+      </div>
+      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{draft.premise || '未填写 premise'}</p>
+    </button>
+  );
+}
+
+function CandidateCard({ candidate }: { candidate: PlotMechanismCandidate }) {
+  return (
+    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', padding: '0.85rem', background: 'var(--bg-card)' }}>
+      <div className="flex items-center justify-between gap-3">
+        <strong className="text-sm" style={{ color: 'var(--text-main)' }}>{candidate.name}</strong>
+        <span className="badge" style={{ fontSize: '0.62rem' }}>{candidate.patternType}</span>
+      </div>
+      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{candidateText(candidate.structure)}</p>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {candidate.applicableScenes.slice(0, 4).map((scene) => <span key={scene} className="badge" style={{ fontSize: '0.62rem' }}>{scene}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="stat-card" style={{ borderRadius: '0.5rem' }}>
+      <div className="stat-card__label" style={{ fontSize: '0.62rem' }}>{label}</div>
+      <div className="stat-card__value" style={{ fontSize: '1rem' }}>{value}</div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function ListField({ label, value, placeholder, onChange }: { label: string; value: string[]; placeholder?: string; onChange: (value: string[]) => void }) {
+  return (
+    <Field label={label}>
+      <input className="input-field" value={value.join(', ')} onChange={(event) => onChange(parseCsvList(event.target.value))} placeholder={placeholder} />
+    </Field>
+  );
+}
+
+function SelectField({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
+  const uniqueOptions = Array.from(new Set(options.filter(Boolean)));
+  return (
+    <select className="input-field" value={value} onChange={(event) => onChange(event.target.value)} style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }}>
+      {uniqueOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+    </select>
+  );
+}
+
+function NumberSelect({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <select className="input-field" value={value} onChange={(event) => onChange(Number(event.target.value))} style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }}>
+      {[1, 2, 3, 4, 5].map((option) => <option key={option} value={option}>强度 {option}</option>)}
+    </select>
+  );
+}
+
+function parseCsvList(value: string): string[] {
+  return Array.from(new Set(value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)));
+}
+
+function candidateText(value: Record<string, unknown>): string {
+  const premise = typeof value.premise === 'string' ? value.premise : '';
+  const mechanism = typeof value.mechanism === 'string' ? value.mechanism : '';
+  const payoff = typeof value.payoff === 'string' ? value.payoff : '';
+  return premise || mechanism || payoff || '候选结构已返回';
+}
