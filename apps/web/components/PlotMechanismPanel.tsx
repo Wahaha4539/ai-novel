@@ -5,6 +5,7 @@ import {
   PLOT_MECHANISM_PATTERN_TYPES,
   PLOT_MECHANISM_POSITION_OPTIONS,
   PLOT_MECHANISM_STATUS_OPTIONS,
+  PLOT_MECHANISM_STRUCTURE_FIELDS,
   PlotMechanismDraft,
   PlotMechanismFilters,
   buildPlotMechanismPayload,
@@ -14,8 +15,12 @@ import {
   isPlotMechanismPattern,
   optionValues,
   plotMechanismCategoryLabel,
+  plotMechanismCompleteness,
   plotMechanismDraftFromPattern,
+  plotMechanismFilledParts,
+  plotMechanismOutcomeLine,
   plotMechanismPositionLabel,
+  plotMechanismPrimaryLine,
   plotMechanismStatusLabel,
 } from '../lib/plotMechanismPanelModel';
 
@@ -186,7 +191,7 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
         <div className="flex items-center gap-3">
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f59e0b', boxShadow: '0 0 10px rgba(245,158,11,0.45)' }} />
           <h1 className="text-lg font-bold text-heading">剧情机制库</h1>
-          <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#fbbf24', border: 'none' }}>ChapterPattern</span>
+          <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#b7791f', border: 'none' }}>计划资产</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs font-medium" style={{ color: 'var(--text-dim)' }}>{selectedProject?.title ?? '未选择项目'}</div>
@@ -199,8 +204,8 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
           <div className="p-4 shrink-0" style={{ borderBottom: '1px solid var(--border-dim)' }}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-heading">机制列表</h2>
-                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{visiblePatterns.length} / {plotMechanisms.length} 条</p>
+                <h2 className="text-base font-bold text-heading">机制卡片</h2>
+                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{visiblePatterns.length} / {plotMechanisms.length} 条 · 启用后可被挑选</p>
               </div>
               <button type="button" className="btn-secondary" onClick={resetForm} disabled={formLoading}>新建</button>
             </div>
@@ -247,7 +252,10 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
 
         <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem', minHeight: '32rem' }}>
           <div className="flex items-center justify-between shrink-0 p-4" style={{ borderBottom: '1px solid var(--border-dim)' }}>
-            <h2 className="text-base font-bold text-heading">{editingPattern ? '编辑剧情机制' : '新建剧情机制'}</h2>
+            <div>
+              <h2 className="text-base font-bold text-heading">{editingPattern ? '编辑剧情机制' : '新建剧情机制'}</h2>
+              <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>把桥段拆成触发、升级、转折和回收，供细纲/CraftBrief 选择使用</p>
+            </div>
             {editingPattern ? (
               <div className="flex items-center gap-2">
                 {editingPattern.status !== 'archived' ? <button type="button" className="btn-secondary" onClick={() => handleArchive(editingPattern)} disabled={formLoading}>归档</button> : null}
@@ -282,24 +290,34 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
               </Field>
             </div>
 
-            <Field label="前提">
+            <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', background: 'rgba(120,113,108,0.06)', padding: '0.75rem' }}>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-heading">机制拆解</div>
+                  <div className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>越完整，LLM 越容易判断何时使用、怎么落到本章因果链</div>
+                </div>
+                <MechanismCompleteness draft={draft} />
+              </div>
+            </div>
+
+            <Field label="机制概况" hint="一句话说清这个机制让局面发生什么变化。">
               <textarea className="input-field" value={draft.premise} onChange={(event) => updateDraft('premise', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="触发">
+            <Field label="触发条件" hint="什么时候可以用它，通常由什么事件、压力或人物动作触发。">
               <textarea className="input-field" value={draft.trigger} onChange={(event) => updateDraft('trigger', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="升级">
+            <Field label="升级方式" hint="触发后，压力、代价、误会或危险如何变大。">
               <textarea className="input-field" value={draft.escalation} onChange={(event) => updateDraft('escalation', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="转折">
+            <Field label="转折点" hint="信息、关系、局势或目标如何翻面，避免只写氛围。">
               <textarea className="input-field" value={draft.turn} onChange={(event) => updateDraft('turn', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="兑现">
+            <Field label="回收结果" hint="本章留下什么不可逆结果，或把什么压力交给下一章。">
               <textarea className="input-field" value={draft.payoff} onChange={(event) => updateDraft('payoff', event.target.value)} style={textareaStyle} />
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <ListField label="避免" value={draft.avoid} onChange={(value) => updateDraft('avoid', value)} placeholder="廉价反转, 模板笑点" />
+              <ListField label="避坑边界" value={draft.avoid} onChange={(value) => updateDraft('avoid', value)} placeholder="廉价反转, 模板笑点" />
               <ListField label="目标情绪" value={draft.targetMood} onChange={(value) => updateDraft('targetMood', value)} placeholder="悬疑, 搞笑" />
             </div>
 
@@ -335,9 +353,9 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-heading">试配当前章</h2>
-                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{selectedChapter ? `第 ${selectedChapter.chapterNo} 章 · ${selectedChapter.title ?? '未命名'}` : '未选择章节'}</p>
+                <p className="text-xs" style={{ color: 'var(--text-dim)' }}>{selectedChapter ? `第 ${selectedChapter.chapterNo} 章 · ${selectedChapter.title ?? '未命名'} · 只读候选` : '未选择章节'}</p>
               </div>
-              <button type="button" className="btn-secondary" onClick={handleTrialFit} disabled={trialLoading || !selectedProjectId}>{trialLoading ? '试配中...' : '试配'}</button>
+              <button type="button" className="btn-secondary" onClick={handleTrialFit} disabled={trialLoading || !selectedProjectId}>{trialLoading ? '试配中...' : '只读试配'}</button>
             </div>
           </div>
 
@@ -378,6 +396,7 @@ const textareaStyle: React.CSSProperties = { minHeight: '4.5rem', resize: 'verti
 
 function MechanismListItem({ pattern, active, compact, onClick }: { pattern: ChapterPattern; active: boolean; compact?: boolean; onClick: () => void }) {
   const draft = plotMechanismDraftFromPattern(pattern);
+  const outcome = plotMechanismOutcomeLine(draft);
   return (
     <button type="button" onClick={onClick} className="w-full text-left" style={{ border: `1px solid ${active ? '#f59e0b' : 'var(--border-dim)'}`, background: active ? 'rgba(245,158,11,0.12)' : 'var(--bg-card)', borderRadius: '0.5rem', padding: compact ? '0.7rem' : '0.85rem', cursor: 'pointer' }}>
       <div className="flex items-center justify-between gap-3">
@@ -388,22 +407,84 @@ function MechanismListItem({ pattern, active, compact, onClick }: { pattern: Cha
         <span className="badge" style={{ fontSize: '0.62rem' }}>{plotMechanismCategoryLabel(pattern.patternType)}</span>
         {draft.tags.slice(0, 3).map((tag) => <span key={tag} className="badge" style={{ fontSize: '0.62rem' }}>{tag}</span>)}
       </div>
-      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{draft.premise || '未填写前提'}</p>
+      <p className="mt-2 text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}><span style={{ color: 'var(--text-dim)' }}>机制：</span>{plotMechanismPrimaryLine(draft)}</p>
+      {outcome ? <p className="mt-1 text-xs" style={{ color: 'var(--text-dim)', lineHeight: 1.5 }}><span style={{ color: 'var(--text-muted)' }}>回收：</span>{outcome}</p> : null}
+      {!compact ? <MechanismPartChips draft={draft} /> : null}
     </button>
   );
 }
 
 function CandidateCard({ candidate }: { candidate: PlotMechanismCandidate }) {
+  const draft = plotMechanismDraftFromCandidate(candidate);
   return (
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', padding: '0.85rem', background: 'var(--bg-card)' }}>
       <div className="flex items-center justify-between gap-3">
         <strong className="text-sm" style={{ color: 'var(--text-main)' }}>{candidate.name}</strong>
         <span className="badge" style={{ fontSize: '0.62rem' }}>{plotMechanismCategoryLabel(candidate.patternType)}</span>
       </div>
-      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{candidateText(candidate.structure)}</p>
+      <p className="mt-2 text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}><span style={{ color: 'var(--text-dim)' }}>机制：</span>{plotMechanismPrimaryLine(draft)}</p>
+      <MechanismBreakdown draft={draft} />
       <div className="mt-2 flex flex-wrap gap-1">
         {candidate.applicableScenes.slice(0, 4).map((scene) => <span key={scene} className="badge" style={{ fontSize: '0.62rem' }}>{scene}</span>)}
       </div>
+    </div>
+  );
+}
+
+function MechanismCompleteness({ draft }: { draft: PlotMechanismDraft }) {
+  const completeness = plotMechanismCompleteness(draft);
+  return (
+    <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#b7791f', border: 'none', fontSize: '0.7rem' }}>
+      {completeness.filled}/{completeness.total} 已填写
+    </span>
+  );
+}
+
+function MechanismPartChips({ draft }: { draft: PlotMechanismDraft }) {
+  const filled = new Set(plotMechanismFilledParts(draft));
+  const completeness = plotMechanismCompleteness(draft);
+  const filledFields = PLOT_MECHANISM_STRUCTURE_FIELDS.filter((field) => filled.has(field.key));
+  return (
+    <div className="mt-2 flex flex-wrap gap-1">
+      <span className="badge" style={{ fontSize: '0.62rem', background: 'rgba(120,113,108,0.08)', color: 'var(--text-dim)', border: '1px solid var(--border-dim)' }}>
+        完整度 {completeness.filled}/{completeness.total}
+      </span>
+      {filledFields.slice(0, 3).map((field) => (
+        <span
+          key={field.key}
+          className="badge"
+          title={field.hint}
+          style={{
+            fontSize: '0.62rem',
+            background: 'rgba(245,158,11,0.14)',
+            color: '#b7791f',
+            border: '1px solid rgba(245,158,11,0.28)',
+          }}
+        >
+          已写 {field.shortLabel} {field.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function MechanismBreakdown({ draft }: { draft: PlotMechanismDraft }) {
+  const visibleFields = PLOT_MECHANISM_STRUCTURE_FIELDS.filter((field) => {
+    const value = draft[field.key];
+    return Array.isArray(value) ? value.length > 0 : Boolean(value);
+  }).slice(0, 4);
+  if (!visibleFields.length) return null;
+  return (
+    <div className="mt-2 space-y-1">
+      {visibleFields.map((field) => {
+        const value = draft[field.key];
+        const text = Array.isArray(value) ? value.join('、') : value;
+        return (
+          <div key={field.key} className="text-xs" style={{ color: 'var(--text-dim)', lineHeight: 1.45 }}>
+            <span style={{ color: 'var(--text-muted)' }}>{field.label}：</span>{text}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -417,10 +498,11 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>{label}</span>
+      {hint ? <span className="block text-xs mb-1" style={{ color: 'var(--text-dim)', lineHeight: 1.45 }}>{hint}</span> : null}
       {children}
     </label>
   );
@@ -455,11 +537,31 @@ function parseCsvList(value: string): string[] {
   return Array.from(new Set(value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)));
 }
 
-function candidateText(value: Record<string, unknown>): string {
-  const premise = typeof value.premise === 'string' ? value.premise : '';
-  const mechanism = typeof value.mechanism === 'string' ? value.mechanism : '';
-  const payoff = typeof value.payoff === 'string' ? value.payoff : '';
-  return premise || mechanism || payoff || '候选结构已返回';
+function plotMechanismDraftFromCandidate(candidate: PlotMechanismCandidate): PlotMechanismDraft {
+  const stringField = (record: Record<string, unknown>, key: string) => (typeof record[key] === 'string' ? String(record[key]).trim() : '');
+  const stringArrayField = (record: Record<string, unknown>, key: string) => Array.isArray(record[key])
+    ? (record[key] as unknown[]).map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean)
+    : [];
+  return {
+    patternType: candidate.patternType,
+    name: candidate.name,
+    status: 'active',
+    applicableScenes: candidate.applicableScenes,
+    tags: [],
+    bestPosition: stringArrayField(candidate.pacingAdvice, 'bestPosition'),
+    intensity: Number(candidate.pacingAdvice.intensity) || 3,
+    premise: stringField(candidate.structure, 'premise') || stringField(candidate.structure, 'mechanism'),
+    trigger: stringField(candidate.structure, 'trigger'),
+    escalation: stringField(candidate.structure, 'escalation'),
+    turn: stringField(candidate.structure, 'turn'),
+    payoff: stringField(candidate.structure, 'payoff'),
+    avoid: [...stringArrayField(candidate.structure, 'avoid'), ...stringArrayField(candidate.conflictAdvice, 'avoid')],
+    targetMood: stringArrayField(candidate.emotionalAdvice, 'targetMood'),
+    tonalRisk: stringField(candidate.emotionalAdvice, 'tonalRisk'),
+    pressureSource: stringField(candidate.conflictAdvice, 'pressureSource'),
+    notes: '',
+    metadata: {},
+  };
 }
 
 function statusFilterLabel(value: string): string {

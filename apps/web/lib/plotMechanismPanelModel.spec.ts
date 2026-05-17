@@ -10,9 +10,13 @@ import {
   createEmptyPlotMechanismDraft,
   filterPlotMechanisms,
   isPlotMechanismPattern,
+  plotMechanismCompleteness,
   plotMechanismCategoryLabel,
   plotMechanismDraftFromPattern,
+  plotMechanismFilledParts,
+  plotMechanismOutcomeLine,
   plotMechanismPositionLabel,
+  plotMechanismPrimaryLine,
   plotMechanismStatusLabel,
 } from './plotMechanismPanelModel';
 
@@ -118,6 +122,26 @@ test('plot mechanism editor derives structured fields from existing ChapterPatte
   assert.deepEqual(draft.tags, ['clue', 'reversal']);
   assert.deepEqual(draft.bestPosition, ['middle']);
   assert.equal(draft.intensity, 4);
+});
+
+test('plot mechanism display helpers expose mechanism clarity without inventing missing fields', () => {
+  const draft = {
+    ...createEmptyPlotMechanismDraft(),
+    premise: '队伍被迫扎营，夜间事件推动关系、恐惧和线索。',
+    payoff: '下一章必须处理营地留下的失踪痕迹。',
+    avoid: ['不要把营地写成单纯休息'],
+  };
+
+  assert.equal(plotMechanismPrimaryLine(draft), '队伍被迫扎营，夜间事件推动关系、恐惧和线索。');
+  assert.equal(plotMechanismOutcomeLine(draft), '下一章必须处理营地留下的失踪痕迹。');
+  assert.deepEqual(plotMechanismFilledParts(draft), ['premise', 'payoff', 'avoid']);
+  assert.deepEqual(plotMechanismCompleteness(draft), { filled: 3, total: 6 });
+  assert.equal(plotMechanismPrimaryLine(createEmptyPlotMechanismDraft()), '未填写机制概况');
+});
+
+test('plot mechanism outcome helper falls back to turn or escalation for older sparse cards', () => {
+  assert.equal(plotMechanismOutcomeLine({ payoff: '', turn: '线索含义翻转。', escalation: '怀疑扩大。' }), '线索含义翻转。');
+  assert.equal(plotMechanismOutcomeLine({ payoff: '', turn: '', escalation: '怀疑扩大。' }), '怀疑扩大。');
 });
 
 test('filterPlotMechanisms applies category, tag, scene, position, intensity, risk, and status filters', () => {

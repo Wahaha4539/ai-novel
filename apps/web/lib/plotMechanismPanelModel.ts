@@ -16,6 +16,19 @@ export const PLOT_MECHANISM_PATTERN_TYPES = [
 
 export const PLOT_MECHANISM_STATUS_OPTIONS = ['draft', 'active', 'archived'] as const;
 export const PLOT_MECHANISM_POSITION_OPTIONS = ['opening', 'early', 'middle', 'late', 'climax', 'ending', 'handoff'] as const;
+export const PLOT_MECHANISM_STRUCTURE_FIELDS = [
+  { key: 'premise', shortLabel: '概', label: '机制概况', hint: '一句话说清：这个机制让局面发生什么变化' },
+  { key: 'trigger', shortLabel: '触', label: '触发条件', hint: '什么时候可以使用它，通常由谁或什么事件触发' },
+  { key: 'escalation', shortLabel: '升', label: '升级方式', hint: '压力、代价、误会或危险如何变大' },
+  { key: 'turn', shortLabel: '转', label: '转折点', hint: '信息、关系、局势或目标如何翻面' },
+  { key: 'payoff', shortLabel: '收', label: '回收结果', hint: '本章留下什么不可逆结果或下一章压力' },
+  { key: 'avoid', shortLabel: '避', label: '避坑边界', hint: '哪些写法会让机制显得廉价、模板或破坏人物一致性' },
+] as const satisfies ReadonlyArray<{
+  key: keyof Pick<PlotMechanismDraft, 'premise' | 'trigger' | 'escalation' | 'turn' | 'payoff' | 'avoid'>;
+  shortLabel: string;
+  label: string;
+  hint: string;
+}>;
 
 export const PLOT_MECHANISM_PATTERN_TYPE_LABELS: Record<(typeof PLOT_MECHANISM_PATTERN_TYPES)[number], string> = {
   plot_funny: '搞笑',
@@ -79,6 +92,8 @@ export type PlotMechanismFilters = {
   maxIntensity?: number;
 };
 
+export type PlotMechanismStructureKey = (typeof PLOT_MECHANISM_STRUCTURE_FIELDS)[number]['key'];
+
 export type PlotMechanismRequest =
   | { method: 'POST'; path: string; body: ChapterPatternFormData }
   | { method: 'PATCH'; path: string; body: Partial<ChapterPatternFormData> }
@@ -104,6 +119,30 @@ export function plotMechanismPositionLabel(value: string): string {
   return PLOT_MECHANISM_POSITION_SET.has(value)
     ? PLOT_MECHANISM_POSITION_LABELS[value as (typeof PLOT_MECHANISM_POSITION_OPTIONS)[number]]
     : value;
+}
+
+export function plotMechanismPrimaryLine(draft: Pick<PlotMechanismDraft, 'premise' | 'trigger' | 'turn' | 'payoff'>): string {
+  return draft.premise || draft.trigger || draft.turn || draft.payoff || '未填写机制概况';
+}
+
+export function plotMechanismOutcomeLine(draft: Pick<PlotMechanismDraft, 'payoff' | 'turn' | 'escalation'>): string {
+  return draft.payoff || draft.turn || draft.escalation || '';
+}
+
+export function plotMechanismFilledParts(draft: Pick<PlotMechanismDraft, PlotMechanismStructureKey>): PlotMechanismStructureKey[] {
+  return PLOT_MECHANISM_STRUCTURE_FIELDS
+    .filter((field) => {
+      const value = draft[field.key];
+      return Array.isArray(value) ? value.length > 0 : Boolean(value);
+    })
+    .map((field) => field.key);
+}
+
+export function plotMechanismCompleteness(draft: Pick<PlotMechanismDraft, PlotMechanismStructureKey>): { filled: number; total: number } {
+  return {
+    filled: plotMechanismFilledParts(draft).length,
+    total: PLOT_MECHANISM_STRUCTURE_FIELDS.length,
+  };
 }
 
 export function createEmptyPlotMechanismDraft(): PlotMechanismDraft {
