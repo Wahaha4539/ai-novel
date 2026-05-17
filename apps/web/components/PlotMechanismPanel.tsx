@@ -191,8 +191,8 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
         </div>
       </header>
 
-      <div className="grid flex-1 min-h-0" style={{ gridTemplateColumns: 'minmax(18rem, 0.9fr) minmax(26rem, 1.25fr) minmax(20rem, 0.95fr)', gap: '1rem', padding: '1.25rem', overflow: 'hidden' }}>
-        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+      <div className="grid flex-1 min-h-0" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(18rem, 1fr))', alignContent: 'start', gap: '1rem', padding: '1.25rem', overflow: 'auto' }}>
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem', minHeight: '32rem' }}>
           <div className="p-4 shrink-0" style={{ borderBottom: '1px solid var(--border-dim)' }}>
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -242,7 +242,7 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
           </div>
         </section>
 
-        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem', minHeight: '32rem' }}>
           <div className="flex items-center justify-between shrink-0 p-4" style={{ borderBottom: '1px solid var(--border-dim)' }}>
             <h2 className="text-base font-bold text-heading">{editingPattern ? '编辑剧情机制' : '新建剧情机制'}</h2>
             {editingPattern ? (
@@ -327,7 +327,7 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
           </div>
         </section>
 
-        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem' }}>
+        <section className="panel flex flex-col min-h-0" style={{ overflow: 'hidden', borderRadius: '0.5rem', minHeight: '32rem' }}>
           <div className="p-4 shrink-0" style={{ borderBottom: '1px solid var(--border-dim)' }}>
             <div className="flex items-center justify-between gap-3">
               <div>
