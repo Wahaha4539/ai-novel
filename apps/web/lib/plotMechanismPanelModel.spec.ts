@@ -10,7 +10,10 @@ import {
   createEmptyPlotMechanismDraft,
   filterPlotMechanisms,
   isPlotMechanismPattern,
+  plotMechanismCategoryLabel,
   plotMechanismDraftFromPattern,
+  plotMechanismPositionLabel,
+  plotMechanismStatusLabel,
 } from './plotMechanismPanelModel';
 
 type TestCase = { name: string; run: () => void };
@@ -97,6 +100,15 @@ test('buildPlotMechanismPayload rejects invalid structure fields before submit',
   assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), tags: [1] as unknown as string[] }), /标签必须是字符串数组/);
 });
 
+test('plot mechanism option labels display Chinese without changing stored enum values', () => {
+  assert.equal(plotMechanismCategoryLabel('plot_funny'), '搞笑');
+  assert.equal(plotMechanismCategoryLabel('plot_power'), '权谋/博弈');
+  assert.equal(plotMechanismStatusLabel('draft'), '草稿');
+  assert.equal(plotMechanismStatusLabel('active'), '已启用');
+  assert.equal(plotMechanismPositionLabel('handoff'), '章末交接');
+  assert.equal(plotMechanismCategoryLabel('custom-tag'), 'custom-tag');
+});
+
 test('plot mechanism editor derives structured fields from existing ChapterPattern rows', () => {
   const draft = plotMechanismDraftFromPattern(createPattern());
 
@@ -158,7 +170,7 @@ test('trial fit request is read-only and scoped to the selected project', () => 
     method: 'GET',
     path: '/projects/project-a/plot-mechanisms/candidates?requestedCategories=plot_mystery&limit=12',
   });
-  assert.throws(() => buildPlotMechanismTrialFitRequest('project-a', { category: 'standard' }), /plot_/);
+  assert.throws(() => buildPlotMechanismTrialFitRequest('project-a', { category: 'standard' }), /剧情机制类型/);
   assert.throws(() => buildPlotMechanismTrialFitRequest('', { limit: 12 }), /projectId/);
 });
 

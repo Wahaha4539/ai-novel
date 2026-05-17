@@ -17,6 +17,35 @@ export const PLOT_MECHANISM_PATTERN_TYPES = [
 export const PLOT_MECHANISM_STATUS_OPTIONS = ['draft', 'active', 'archived'] as const;
 export const PLOT_MECHANISM_POSITION_OPTIONS = ['opening', 'early', 'middle', 'late', 'climax', 'ending', 'handoff'] as const;
 
+export const PLOT_MECHANISM_PATTERN_TYPE_LABELS: Record<(typeof PLOT_MECHANISM_PATTERN_TYPES)[number], string> = {
+  plot_funny: '搞笑',
+  plot_meme: '梗/名场面',
+  plot_horror: '惊悚/恐怖',
+  plot_mystery: '悬疑/推理',
+  plot_burning: '燃点/高光',
+  plot_satisfying: '爽点/反击',
+  plot_romance: '甜/暧昧',
+  plot_angst: '虐/刀',
+  plot_power: '权谋/博弈',
+  plot_adventure: '冒险/探索',
+};
+
+export const PLOT_MECHANISM_STATUS_LABELS: Record<(typeof PLOT_MECHANISM_STATUS_OPTIONS)[number], string> = {
+  draft: '草稿',
+  active: '已启用',
+  archived: '已归档',
+};
+
+export const PLOT_MECHANISM_POSITION_LABELS: Record<(typeof PLOT_MECHANISM_POSITION_OPTIONS)[number], string> = {
+  opening: '开篇',
+  early: '前段',
+  middle: '中段',
+  late: '后段',
+  climax: '高潮',
+  ending: '收束',
+  handoff: '章末交接',
+};
+
 export type PlotMechanismDraft = {
   patternType: string;
   name: string;
@@ -57,6 +86,25 @@ export type PlotMechanismRequest =
 
 const PLOT_MECHANISM_PATTERN_TYPE_SET = new Set<string>(PLOT_MECHANISM_PATTERN_TYPES);
 const PLOT_MECHANISM_STATUS_SET = new Set<string>(PLOT_MECHANISM_STATUS_OPTIONS);
+const PLOT_MECHANISM_POSITION_SET = new Set<string>(PLOT_MECHANISM_POSITION_OPTIONS);
+
+export function plotMechanismCategoryLabel(value: string): string {
+  return PLOT_MECHANISM_PATTERN_TYPE_SET.has(value)
+    ? PLOT_MECHANISM_PATTERN_TYPE_LABELS[value as (typeof PLOT_MECHANISM_PATTERN_TYPES)[number]]
+    : value;
+}
+
+export function plotMechanismStatusLabel(value: string): string {
+  return PLOT_MECHANISM_STATUS_SET.has(value)
+    ? PLOT_MECHANISM_STATUS_LABELS[value as (typeof PLOT_MECHANISM_STATUS_OPTIONS)[number]]
+    : value;
+}
+
+export function plotMechanismPositionLabel(value: string): string {
+  return PLOT_MECHANISM_POSITION_SET.has(value)
+    ? PLOT_MECHANISM_POSITION_LABELS[value as (typeof PLOT_MECHANISM_POSITION_OPTIONS)[number]]
+    : value;
+}
 
 export function createEmptyPlotMechanismDraft(): PlotMechanismDraft {
   return {
@@ -117,12 +165,12 @@ export function plotMechanismDraftFromPattern(pattern: ChapterPattern): PlotMech
 export function buildPlotMechanismPayload(draft: PlotMechanismDraft): ChapterPatternFormData {
   const patternType = requiredText(draft.patternType, '机制分类');
   if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(patternType)) {
-    throw new Error(`机制分类必须是受支持的 plot_* 类型: ${PLOT_MECHANISM_PATTERN_TYPES.join(', ')}`);
+    throw new Error(`机制分类必须是受支持的剧情机制类型: ${PLOT_MECHANISM_PATTERN_TYPES.join(', ')}`);
   }
 
   const status = requiredText(draft.status, '状态');
   if (!PLOT_MECHANISM_STATUS_SET.has(status)) {
-    throw new Error(`状态必须是 draft、active 或 archived`);
+    throw new Error('状态必须是草稿、已启用或已归档');
   }
 
   const name = requiredText(draft.name, '名称');
@@ -239,7 +287,7 @@ export function buildPlotMechanismCandidatePath(projectId: string, filters: { ca
   const params = new URLSearchParams();
   if (filters.category && filters.category !== 'all') {
     if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(filters.category)) {
-      throw new Error('试配分类必须是受支持的 plot_* 类型');
+      throw new Error('试配分类必须是受支持的剧情机制类型');
     }
     params.set('requestedCategories', filters.category);
   }

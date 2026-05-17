@@ -13,7 +13,10 @@ import {
   filterPlotMechanisms,
   isPlotMechanismPattern,
   optionValues,
+  plotMechanismCategoryLabel,
   plotMechanismDraftFromPattern,
+  plotMechanismPositionLabel,
+  plotMechanismStatusLabel,
 } from '../lib/plotMechanismPanelModel';
 
 interface Props {
@@ -204,15 +207,15 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
             <div className="mt-3 space-y-2">
               <input className="input-field" value={filters.query ?? ''} onChange={(event) => updateFilter('query', event.target.value)} placeholder="搜索名称、标签、场景" style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }} />
               <div className="grid grid-cols-2 gap-2">
-                <SelectField value={filters.status ?? 'all'} onChange={(value) => updateFilter('status', value)} options={['all', ...PLOT_MECHANISM_STATUS_OPTIONS]} />
-                <SelectField value={filters.category ?? 'all'} onChange={(value) => updateFilter('category', value)} options={['all', ...PLOT_MECHANISM_PATTERN_TYPES]} />
+                <SelectField value={filters.status ?? 'all'} onChange={(value) => updateFilter('status', value)} options={['all', ...PLOT_MECHANISM_STATUS_OPTIONS]} labelForOption={statusFilterLabel} />
+                <SelectField value={filters.category ?? 'all'} onChange={(value) => updateFilter('category', value)} options={['all', ...PLOT_MECHANISM_PATTERN_TYPES]} labelForOption={categoryFilterLabel} />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <SelectField value={filters.tag ?? 'all'} onChange={(value) => updateFilter('tag', value)} options={['all', ...tagOptions]} />
-                <SelectField value={filters.scene ?? 'all'} onChange={(value) => updateFilter('scene', value)} options={['all', ...sceneOptions]} />
+                <SelectField value={filters.tag ?? 'all'} onChange={(value) => updateFilter('tag', value)} options={['all', ...tagOptions]} labelForOption={tagFilterLabel} />
+                <SelectField value={filters.scene ?? 'all'} onChange={(value) => updateFilter('scene', value)} options={['all', ...sceneOptions]} labelForOption={sceneFilterLabel} />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <SelectField value={filters.position ?? 'all'} onChange={(value) => updateFilter('position', value)} options={['all', ...positionOptions, ...PLOT_MECHANISM_POSITION_OPTIONS]} />
+                <SelectField value={filters.position ?? 'all'} onChange={(value) => updateFilter('position', value)} options={['all', ...positionOptions, ...PLOT_MECHANISM_POSITION_OPTIONS]} labelForOption={positionFilterLabel} />
                 <input className="input-field" value={filters.risk ?? ''} onChange={(event) => updateFilter('risk', event.target.value)} placeholder="风险词" style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }} />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -256,10 +259,10 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
           <div className="flex-1 min-h-0 p-4 space-y-3" style={{ overflowY: 'auto' }}>
             <div className="grid grid-cols-2 gap-3">
               <Field label="分类">
-                <SelectField value={draft.patternType} onChange={(value) => updateDraft('patternType', value)} options={[...PLOT_MECHANISM_PATTERN_TYPES]} />
+                <SelectField value={draft.patternType} onChange={(value) => updateDraft('patternType', value)} options={[...PLOT_MECHANISM_PATTERN_TYPES]} labelForOption={plotMechanismCategoryLabel} />
               </Field>
               <Field label="状态">
-                <SelectField value={draft.status} onChange={(value) => updateDraft('status', value)} options={[...PLOT_MECHANISM_STATUS_OPTIONS]} />
+                <SelectField value={draft.status} onChange={(value) => updateDraft('status', value)} options={[...PLOT_MECHANISM_STATUS_OPTIONS]} labelForOption={plotMechanismStatusLabel} />
               </Field>
             </div>
 
@@ -268,36 +271,36 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <ListField label="标签" value={draft.tags} onChange={(value) => updateDraft('tags', value)} placeholder="clue, reversal" />
-              <ListField label="适用场景" value={draft.applicableScenes} onChange={(value) => updateDraft('applicableScenes', value)} placeholder="chapter-middle, reveal" />
+              <ListField label="标签" value={draft.tags} onChange={(value) => updateDraft('tags', value)} placeholder="线索, 反转" />
+              <ListField label="适用场景" value={draft.applicableScenes} onChange={(value) => updateDraft('applicableScenes', value)} placeholder="章节中段, 揭示" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <ListField label="适用位置" value={draft.bestPosition} onChange={(value) => updateDraft('bestPosition', value)} placeholder="middle, climax" />
+              <ListField label="适用位置" value={draft.bestPosition} onChange={(value) => updateDraft('bestPosition', value)} placeholder="中段, 高潮" />
               <Field label="强度">
                 <input className="input-field" type="number" min={1} max={5} value={draft.intensity} onChange={(event) => updateDraft('intensity', Number(event.target.value))} />
               </Field>
             </div>
 
-            <Field label="premise">
+            <Field label="前提">
               <textarea className="input-field" value={draft.premise} onChange={(event) => updateDraft('premise', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="trigger">
+            <Field label="触发">
               <textarea className="input-field" value={draft.trigger} onChange={(event) => updateDraft('trigger', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="escalation">
+            <Field label="升级">
               <textarea className="input-field" value={draft.escalation} onChange={(event) => updateDraft('escalation', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="turn">
+            <Field label="转折">
               <textarea className="input-field" value={draft.turn} onChange={(event) => updateDraft('turn', event.target.value)} style={textareaStyle} />
             </Field>
-            <Field label="payoff">
+            <Field label="兑现">
               <textarea className="input-field" value={draft.payoff} onChange={(event) => updateDraft('payoff', event.target.value)} style={textareaStyle} />
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <ListField label="avoid" value={draft.avoid} onChange={(value) => updateDraft('avoid', value)} placeholder="cheap twist, template gag" />
-              <ListField label="目标情绪" value={draft.targetMood} onChange={(value) => updateDraft('targetMood', value)} placeholder="suspense, funny" />
+              <ListField label="避免" value={draft.avoid} onChange={(value) => updateDraft('avoid', value)} placeholder="廉价反转, 模板笑点" />
+              <ListField label="目标情绪" value={draft.targetMood} onChange={(value) => updateDraft('targetMood', value)} placeholder="悬疑, 搞笑" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -345,15 +348,15 @@ export function PlotMechanismPanel({ selectedProject, selectedProjectId, chapter
             {trialResult ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2">
-                  <Stat label="active" value={trialResult.diagnostics?.totalActive ?? trialResult.candidates.length} />
-                  <Stat label="returned" value={trialResult.diagnostics?.returned ?? trialResult.candidates.length} />
-                  <Stat label="capped" value={trialResult.diagnostics?.capped ? 'yes' : 'no'} />
+                  <Stat label="已启用" value={trialResult.diagnostics?.totalActive ?? trialResult.candidates.length} />
+                  <Stat label="返回数" value={trialResult.diagnostics?.returned ?? trialResult.candidates.length} />
+                  <Stat label="已截断" value={trialResult.diagnostics?.capped ? '是' : '否'} />
                 </div>
                 <div className="space-y-2">
                   {trialResult.candidates.length ? trialResult.candidates.map((item) => (
                     <CandidateCard key={item.id} candidate={item} />
                   )) : (
-                    <div className="text-sm" style={{ color: 'var(--text-dim)' }}>当前筛选下没有 active 候选</div>
+                    <div className="text-sm" style={{ color: 'var(--text-dim)' }}>当前筛选下没有已启用候选</div>
                   )}
                 </div>
               </div>
@@ -379,13 +382,13 @@ function MechanismListItem({ pattern, active, compact, onClick }: { pattern: Cha
     <button type="button" onClick={onClick} className="w-full text-left" style={{ border: `1px solid ${active ? '#f59e0b' : 'var(--border-dim)'}`, background: active ? 'rgba(245,158,11,0.12)' : 'var(--bg-card)', borderRadius: '0.5rem', padding: compact ? '0.7rem' : '0.85rem', cursor: 'pointer' }}>
       <div className="flex items-center justify-between gap-3">
         <strong className="text-sm truncate" style={{ color: 'var(--text-main)' }}>{pattern.name}</strong>
-        <span className="badge" style={{ background: pattern.status === 'active' ? 'rgba(16,185,129,0.14)' : 'rgba(100,116,139,0.16)', color: pattern.status === 'active' ? '#34d399' : 'var(--text-dim)', fontSize: '0.62rem' }}>{pattern.status}</span>
+        <span className="badge" style={{ background: pattern.status === 'active' ? 'rgba(16,185,129,0.14)' : 'rgba(100,116,139,0.16)', color: pattern.status === 'active' ? '#34d399' : 'var(--text-dim)', fontSize: '0.62rem' }}>{plotMechanismStatusLabel(pattern.status)}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        <span className="badge" style={{ fontSize: '0.62rem' }}>{pattern.patternType}</span>
+        <span className="badge" style={{ fontSize: '0.62rem' }}>{plotMechanismCategoryLabel(pattern.patternType)}</span>
         {draft.tags.slice(0, 3).map((tag) => <span key={tag} className="badge" style={{ fontSize: '0.62rem' }}>{tag}</span>)}
       </div>
-      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{draft.premise || '未填写 premise'}</p>
+      <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{draft.premise || '未填写前提'}</p>
     </button>
   );
 }
@@ -395,7 +398,7 @@ function CandidateCard({ candidate }: { candidate: PlotMechanismCandidate }) {
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', padding: '0.85rem', background: 'var(--bg-card)' }}>
       <div className="flex items-center justify-between gap-3">
         <strong className="text-sm" style={{ color: 'var(--text-main)' }}>{candidate.name}</strong>
-        <span className="badge" style={{ fontSize: '0.62rem' }}>{candidate.patternType}</span>
+        <span className="badge" style={{ fontSize: '0.62rem' }}>{plotMechanismCategoryLabel(candidate.patternType)}</span>
       </div>
       <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>{candidateText(candidate.structure)}</p>
       <div className="mt-2 flex flex-wrap gap-1">
@@ -431,11 +434,11 @@ function ListField({ label, value, placeholder, onChange }: { label: string; val
   );
 }
 
-function SelectField({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
+function SelectField({ value, options, onChange, labelForOption = identityLabel }: { value: string; options: string[]; onChange: (value: string) => void; labelForOption?: (value: string) => string }) {
   const uniqueOptions = Array.from(new Set(options.filter(Boolean)));
   return (
     <select className="input-field" value={value} onChange={(event) => onChange(event.target.value)} style={{ fontSize: '0.75rem', padding: '0.45rem 0.7rem' }}>
-      {uniqueOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+      {uniqueOptions.map((option) => <option key={option} value={option}>{labelForOption(option)}</option>)}
     </select>
   );
 }
@@ -457,4 +460,28 @@ function candidateText(value: Record<string, unknown>): string {
   const mechanism = typeof value.mechanism === 'string' ? value.mechanism : '';
   const payoff = typeof value.payoff === 'string' ? value.payoff : '';
   return premise || mechanism || payoff || '候选结构已返回';
+}
+
+function statusFilterLabel(value: string): string {
+  return value === 'all' ? '全部状态' : plotMechanismStatusLabel(value);
+}
+
+function categoryFilterLabel(value: string): string {
+  return value === 'all' ? '全部分类' : plotMechanismCategoryLabel(value);
+}
+
+function tagFilterLabel(value: string): string {
+  return value === 'all' ? '全部标签' : value;
+}
+
+function sceneFilterLabel(value: string): string {
+  return value === 'all' ? '全部场景' : value;
+}
+
+function positionFilterLabel(value: string): string {
+  return value === 'all' ? '全部位置' : plotMechanismPositionLabel(value);
+}
+
+function identityLabel(value: string): string {
+  return value;
 }
