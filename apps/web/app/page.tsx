@@ -9,6 +9,7 @@ import { ProjectManagementPanel } from '../components/ProjectManagementPanel';
 import { OutlinePanel } from '../components/OutlinePanel';
 import { LorePanel } from '../components/LorePanel';
 import { StoryBiblePanel } from '../components/StoryBiblePanel';
+import { CreativeProfilePanel } from '../components/CreativeProfilePanel';
 import { GenerationConfigPanel } from '../components/GenerationConfigPanel';
 import { VolumePanel } from '../components/VolumePanel';
 import { PromptManagerPanel } from '../components/PromptManagerPanel';
@@ -29,10 +30,10 @@ import { AgentWorkspace } from '../components/agent/AgentWorkspace';
 import { AgentPageContext } from '../hooks/useAgentRun';
 import type { PassageAgentContext } from '../components/editor/passageSelection';
 
-type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config';
+type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config';
 
 const WORKSPACE_STATE_STORAGE_KEY = 'ai-novel:workspace-state';
-const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config'];
+const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'creative-profile', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config'];
 
 type WorkspaceState = {
   activeView: ActiveView;
@@ -221,6 +222,10 @@ export default function HomePage() {
     setActiveView('character-state');
   }, []);
 
+  const handleNavigateToCreativeProfile = useCallback(() => {
+    setActiveView('creative-profile');
+  }, []);
+
   const handleNavigateToGenerationConfig = useCallback(() => {
     setActiveView('generation-config');
   }, []);
@@ -331,6 +336,7 @@ export default function HomePage() {
         onNavigateToRelationships={handleNavigateToRelationships}
         onNavigateToTimeline={handleNavigateToTimeline}
         onNavigateToCharacterState={handleNavigateToCharacterState}
+        onNavigateToCreativeProfile={handleNavigateToCreativeProfile}
         onNavigateToGenerationConfig={handleNavigateToGenerationConfig}
         onNavigateToVolumes={handleNavigateToVolumes}
         onNavigateToPrompts={handleNavigateToPrompts}
@@ -383,6 +389,11 @@ export default function HomePage() {
             characterStates={data.characterStates}
             loading={data.loading}
             onRefresh={() => data.loadProjectData(data.selectedProjectId, data.selectedChapterId)}
+          />
+        ) : activeView === 'creative-profile' ? (
+          <CreativeProfilePanel
+            selectedProject={selectedProject}
+            selectedProjectId={data.selectedProjectId}
           />
         ) : activeView === 'generation-config' ? (
           <GenerationConfigPanel

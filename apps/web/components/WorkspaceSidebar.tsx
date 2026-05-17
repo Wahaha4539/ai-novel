@@ -17,6 +17,7 @@ type ActiveView =
   | 'relationships'
   | 'timeline'
   | 'character-state'
+  | 'creative-profile'
   | 'generation-config'
   | 'projects'
   | 'volumes'
@@ -50,6 +51,7 @@ interface Props {
   onNavigateToRelationships: () => void;
   onNavigateToTimeline: () => void;
   onNavigateToCharacterState: () => void;
+  onNavigateToCreativeProfile: () => void;
   onNavigateToGenerationConfig: () => void;
   onNavigateToVolumes: () => void;
   onNavigateToPrompts: () => void;
@@ -99,6 +101,7 @@ export function WorkspaceSidebar({
   onNavigateToRelationships,
   onNavigateToTimeline,
   onNavigateToCharacterState,
+  onNavigateToCreativeProfile,
   onNavigateToGenerationConfig,
   onNavigateToVolumes,
   onNavigateToPrompts,
@@ -178,6 +181,7 @@ export function WorkspaceSidebar({
     {
       title: '系统配置',
       items: [
+        { view: 'creative-profile', label: '创作档案', detail: '平台 / 读者 / 节奏', accent: '#14b8a6', onClick: onNavigateToCreativeProfile },
         { view: 'generation-config', label: '生成配置', detail: '模型参数', accent: '#38bdf8', onClick: onNavigateToGenerationConfig },
         { view: 'prompts', label: '提示词管理', detail: '模板 / 版本', accent: '#f59e0b', onClick: onNavigateToPrompts },
       ],
