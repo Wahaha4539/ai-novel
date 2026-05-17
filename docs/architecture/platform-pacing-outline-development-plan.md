@@ -190,7 +190,7 @@ flowchart TD
     - 已新增 `platform-planning-profiles.ts`，覆盖全部内置规划画像和 `custom` 解析入口。
     - 已新增 `platform-planning-profiles.spec.ts`，覆盖合法 key、默认回退、显式覆盖、未知 key 失败、画像差异和 custom 越权字段失败。
 
-- [ ] PPO-P0-002 解耦规划画像 key 与评分画像 key
+- [x] PPO-P0-002 解耦规划画像 key 与评分画像 key
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/platform-planning-profiles.ts`
     - `apps/api/src/modules/scoring/scoring-contracts.ts`
@@ -203,6 +203,9 @@ flowchart TD
     - 规划画像覆盖全部 `PLATFORM_PLANNING_PROFILE_KEYS`。
     - 已有评分画像 key 仍可用于评分中心。
     - 规划专用 key 不会破坏现有评分测试。
+  - 实施记录：
+    - 已在规划画像 helper 中新增 `SCORING_PROFILE_BY_PLANNING_PROFILE`，仅映射评分中心已存在的共享画像。
+    - 已补测试确认规划专用 key 不强制进入评分中心，现有评分画像 key 仍可由映射覆盖。
 
 - [ ] PPO-P0-003 支持自定义平台画像
   - 文件：

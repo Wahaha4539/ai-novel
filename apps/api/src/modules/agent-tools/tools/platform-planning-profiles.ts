@@ -1,3 +1,5 @@
+import type { PlatformProfileKey } from '../../scoring/scoring-contracts';
+
 export const PLATFORM_PLANNING_PROFILE_KEYS = [
   'generic_longform',
   'fanqie_like',
@@ -13,6 +15,14 @@ export const PLATFORM_PLANNING_PROFILE_KEYS = [
 ] as const;
 
 export type PlatformPlanningProfileKey = typeof PLATFORM_PLANNING_PROFILE_KEYS[number];
+
+export const SCORING_PROFILE_BY_PLANNING_PROFILE: Partial<Record<PlatformPlanningProfileKey, PlatformProfileKey>> = {
+  generic_longform: 'generic_longform',
+  fanqie_like: 'fanqie_like',
+  qidian_like: 'qidian_like',
+  jinjiang_like: 'jinjiang_like',
+  published_literary: 'published_literary',
+};
 
 export interface PlatformPlanningProfileDefaults {
   chapterWordCountRange?: [number, number];

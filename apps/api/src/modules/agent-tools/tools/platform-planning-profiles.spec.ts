@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {
   PLATFORM_PLANNING_PROFILE_KEYS,
+  SCORING_PROFILE_BY_PLANNING_PROFILE,
   getPlatformPlanningProfile,
   isPlatformPlanningProfileKey,
   resolvePlatformPlanningProfile,
 } from './platform-planning-profiles';
+import { PLATFORM_PROFILE_KEYS, isPlatformProfileKey } from '../../scoring/scoring-contracts';
 
 type TestCase = { name: string; run: () => void };
 
@@ -114,6 +116,24 @@ test('custom platform profile requires explicit custom content when selected', (
 test('key type guard accepts only planning profile keys', () => {
   assert.equal(isPlatformPlanningProfileKey('zhihu_story_like'), true);
   assert.equal(isPlatformPlanningProfileKey('unknown'), false);
+});
+
+test('planning profiles map only shared keys to existing scoring profiles', () => {
+  for (const [planningKey, scoringKey] of Object.entries(SCORING_PROFILE_BY_PLANNING_PROFILE)) {
+    assert.equal(isPlatformPlanningProfileKey(planningKey), true, `${planningKey} is a planning key`);
+    assert.equal(isPlatformProfileKey(scoringKey), true, `${scoringKey} is a scoring key`);
+  }
+
+  for (const scoringKey of PLATFORM_PROFILE_KEYS) {
+    assert.ok(
+      Object.values(SCORING_PROFILE_BY_PLANNING_PROFILE).includes(scoringKey),
+      `${scoringKey} remains reachable from a planning profile`,
+    );
+  }
+
+  assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.qimao_like, undefined);
+  assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.feilu_like, undefined);
+  assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.zhihu_story_like, undefined);
 });
 
 for (const item of tests) {
