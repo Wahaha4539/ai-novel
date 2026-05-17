@@ -7535,7 +7535,7 @@ test('ProjectsService 读取默认创作定位并 upsert 保存配置', async ()
   const created = await service.getCreativeProfile('p1');
   const updated = await service.updateCreativeProfile('p1', {
     audienceType: '男频长篇读者',
-    platformTarget: 'Web',
+    platformTarget: 'qidian_like',
     sellingPoints: ['升级', '悬疑'],
     targetWordCount: 1_200_000,
     centralConflict: { protagonistGoal: '破局' },
@@ -7546,6 +7546,7 @@ test('ProjectsService 读取默认创作定位并 upsert 保存配置', async ()
   assert.equal(findUniqueCount, 1);
   assert.equal(upserts.length, 1);
   assert.equal(updated.audienceType, '男频长篇读者');
+  assert.equal(updated.platformTarget, 'qidian_like');
   assert.deepEqual((upserts[0].update as Record<string, unknown>).sellingPoints, ['升级', '悬疑']);
   assert.deepEqual((upserts[0].update as Record<string, unknown>).centralConflict, { protagonistGoal: '破局' });
 });
