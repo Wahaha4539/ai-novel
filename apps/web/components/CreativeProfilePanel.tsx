@@ -3,17 +3,17 @@ import { ProjectSummary } from '../types/dashboard';
 import { useCreativeProfile } from '../hooks/useCreativeProfile';
 
 const PLATFORM_PLANNING_PROFILE_OPTIONS = [
-  { key: 'generic_longform', label: '通用长篇' },
-  { key: 'fanqie_like', label: '番茄向' },
-  { key: 'qidian_like', label: '起点向' },
-  { key: 'jinjiang_like', label: '晋江向' },
-  { key: 'qimao_like', label: '七猫向' },
-  { key: 'feilu_like', label: '飞卢向' },
-  { key: 'zongheng_like', label: '纵横向' },
-  { key: 'hongxiu_xiaoxiang_like', label: '红袖 / 潇湘向' },
-  { key: 'zhihu_story_like', label: '知乎故事向' },
-  { key: 'published_literary', label: '出版文学向' },
-  { key: 'custom', label: '自定义画像' },
+  { key: 'generic_longform', label: '通用长篇', summary: '长线结构、人物连续性和章节可写性保持均衡。' },
+  { key: 'fanqie_like', label: '番茄向', summary: '更强调开篇抓力、短周期回报、章节推进和章末追读。' },
+  { key: 'qidian_like', label: '起点向', summary: '更强调长线主线、成长阶梯、规则压力、势力格局和卷末爆点。' },
+  { key: 'jinjiang_like', label: '晋江向', summary: '更强调人物关系、情绪递进、对话张力和关系状态变化。' },
+  { key: 'qimao_like', label: '七猫向', summary: '更强调清晰冲突、稳定情绪回报、连读体验和章末追读。' },
+  { key: 'feilu_like', label: '飞卢向', summary: '更强调高概念承诺、设定卖点早兑现、主角优势和外部反馈密度。' },
+  { key: 'zongheng_like', label: '纵横向', summary: '更强调类型长线、热血成长、势力交错、篇章高潮和世界格局推进。' },
+  { key: 'hongxiu_xiaoxiang_like', label: '红袖 / 潇湘向', summary: '更强调女性向成长、身份关系、情绪拉扯和阶段性情感回报。' },
+  { key: 'zhihu_story_like', label: '知乎故事向', summary: '更强调问题驱动、短篇悬念、信息差回收、反转和结尾余味。' },
+  { key: 'published_literary', label: '出版文学向', summary: '更强调主题表达、语言质感、人物复杂度、结构完整和叙事节制。' },
+  { key: 'custom', label: '自定义画像', summary: '使用项目自定义片段作为创作侧重，章节数和 craftBrief 等硬约束仍保持有效。' },
 ] as const;
 
 type PlatformPlanningProfileKey = (typeof PLATFORM_PLANNING_PROFILE_OPTIONS)[number]['key'];
@@ -125,6 +125,8 @@ export function CreativeProfilePanel({ selectedProject, selectedProjectId }: Pro
 }
 
 function PlatformProfileSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const selectedOption = PLATFORM_PLANNING_PROFILE_OPTIONS.find((option) => option.key === value);
+
   return (
     <label className="block">
       <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>平台定位</span>
@@ -137,6 +139,11 @@ function PlatformProfileSelect({ value, onChange }: { value: string; onChange: (
       <span className="block text-[11px] leading-relaxed mt-1" style={{ color: 'var(--text-dim)' }}>
         项目内部创作画像，不代表任何平台官方标准。
       </span>
+      {selectedOption ? (
+        <span className="block text-[11px] leading-relaxed mt-1" style={{ color: 'var(--text-muted)' }}>
+          画像重点：{selectedOption.summary}
+        </span>
+      ) : null}
     </label>
   );
 }

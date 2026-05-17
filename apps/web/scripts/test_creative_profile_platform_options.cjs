@@ -23,7 +23,10 @@ for (const key of requiredKeys) {
   assert.match(source, new RegExp(`key: '${key}'`), `missing platform planning profile option ${key}`);
 }
 
+const summaryCount = source.match(/summary: '/g)?.length ?? 0;
+assert.equal(summaryCount, requiredKeys.length, 'each platform planning profile option should expose one summary');
 assert.match(source, /function PlatformProfileSelect/);
+assert.match(source, /画像重点：\{selectedOption\.summary\}/);
 assert.doesNotMatch(source, /TextField label="平台定位" value=\{form\.platformTarget\}/);
 assert.match(source, /项目内部创作画像，不代表任何平台官方标准。/);
 
