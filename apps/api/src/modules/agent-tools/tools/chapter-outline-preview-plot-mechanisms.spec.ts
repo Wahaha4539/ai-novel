@@ -325,6 +325,28 @@ test('generate_chapter_outline_preview prompt includes plot mechanism candidates
   assert.match(harness.qualityPrompts[0], /Plot mechanisms/);
 });
 
+test('generate_chapter_outline_preview uses selected candidates from upstream select tool without auto recall', async () => {
+  const harness = createToolHarness({ candidates: [candidate(1, { name: 'Should not be auto-loaded' })] });
+  const selected = [candidate(7, { id: 'selected-7', name: 'Selected mechanism from LLM tool', sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'selected-7', projectId: 'project-a' } })];
+
+  await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: selected }, context());
+
+  assert.deepEqual(harness.selectInputs, []);
+  assert.match(harness.generationPrompts[0], /Selected mechanism from LLM tool/);
+  assert.doesNotMatch(harness.generationPrompts[0], /Should not be auto-loaded/);
+});
+
+test('generate_chapter_outline_preview rejects selected candidates from another project', async () => {
+  const harness = createToolHarness({ candidates: [] });
+  const selected = [candidate(8, { id: 'selected-8', sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'selected-8', projectId: 'other-project' } })];
+
+  await assert.rejects(
+    () => harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: selected }, context()),
+    /sourceTrace must point to the current project ChapterPattern/,
+  );
+  assert.deepEqual(harness.selectInputs, []);
+});
+
 test('generate_chapter_outline_preview runs normally when plot mechanism candidates are empty', async () => {
   const harness = createToolHarness({ candidates: [] });
 

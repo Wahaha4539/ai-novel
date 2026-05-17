@@ -65,11 +65,13 @@ function patternRow(overrides: Record<string, unknown>): Record<string, unknown>
 }
 
 function filterRows(rows: Array<Record<string, unknown>>, where: Record<string, unknown>) {
-  const patternType = where.patternType as { in?: string[] } | undefined;
+  const patternType = where.patternType as { in?: string[] } | string | undefined;
+  const id = where.id as { in?: string[] } | undefined;
   return rows.filter((row) => (
     row.projectId === where.projectId
     && row.status === where.status
-    && (!patternType?.in || patternType.in.includes(String(row.patternType)))
+    && (typeof patternType === 'string' ? row.patternType === patternType : (!patternType?.in || patternType.in.includes(String(row.patternType))))
+    && (!id?.in || id.in.includes(String(row.id)))
   ));
 }
 
@@ -232,6 +234,80 @@ test('PlotMechanismsService structurally filters malformed active rows without w
 
   assert.deepEqual(result.candidates.map((item) => item.id), ['valid']);
   assert.deepEqual(cacheInvalidations, []);
+});
+
+test('PlotMechanismsService lists lightweight summaries per active category without writing', async () => {
+  const { service, cacheInvalidations } = createService(new Set(['project-a', 'project-b']), [
+    patternRow({ id: 'mystery-1', projectId: 'project-a', patternType: 'plot_mystery', structure: { premise: 'A clue changes meaning.', trigger: 'A witness hesitates.', turn: 'The timeline flips.', payoff: 'The next chase starts.' }, pacingAdvice: { intensity: 4, bestPosition: ['middle'] } }),
+    patternRow({ id: 'funny-1', projectId: 'project-a', patternType: 'plot_funny' }),
+    patternRow({ id: 'other-project', projectId: 'project-b', patternType: 'plot_mystery' }),
+    patternRow({ id: 'draft-row', projectId: 'project-a', patternType: 'plot_mystery', status: 'draft' }),
+  ]);
+
+  const result = await service.listActiveSummaries({ projectId: 'project-a', requestedCategories: ['plot_mystery'], limitPerCategory: 50 });
+
+  assert.deepEqual(result.summaries.map((item) => item.id), ['mystery-1']);
+  assert.equal(result.summaries[0].overview.premise, 'A clue changes meaning.');
+  assert.equal(result.summaries[0].fitHints.intensity, 4);
+  assert.deepEqual(result.summaries[0].sourceTrace, {
+    sourceType: 'chapter_pattern',
+    sourceId: 'mystery-1',
+    projectId: 'project-a',
+  });
+  assert.deepEqual(cacheInvalidations, []);
+});
+
+test('PlotMechanismsService summary recall caps per category and total count', async () => {
+  const rows = [
+    ...Array.from({ length: 60 }, (_, index) => patternRow({ id: `mystery-${index + 1}`, patternType: 'plot_mystery' })),
+    ...Array.from({ length: 60 }, (_, index) => patternRow({ id: `funny-${index + 1}`, patternType: 'plot_funny' })),
+    ...Array.from({ length: 60 }, (_, index) => patternRow({ id: `burning-${index + 1}`, patternType: 'plot_burning' })),
+    ...Array.from({ length: 60 }, (_, index) => patternRow({ id: `power-${index + 1}`, patternType: 'plot_power' })),
+  ];
+  const { service } = createService(new Set(['project-a']), rows);
+
+  const result = await service.listActiveSummaries({
+    projectId: 'project-a',
+    requestedCategories: ['plot_mystery', 'plot_funny', 'plot_burning', 'plot_power'],
+    limitPerCategory: 60,
+    maxTotal: 500,
+  });
+
+  assert.equal(result.summaries.length, 150);
+  assert.equal(result.diagnostics.limitPerCategory, 50);
+  assert.equal(result.diagnostics.maxTotal, 150);
+  assert.equal(result.diagnostics.capped, true);
+});
+
+test('PlotMechanismsService fetches active candidate details by id in requested order', async () => {
+  const { service, cacheInvalidations } = createService(new Set(['project-a']), [
+    patternRow({ id: 'candidate-1', name: 'First' }),
+    patternRow({ id: 'candidate-2', name: 'Second' }),
+  ]);
+
+  const result = await service.getActiveCandidatesByIds({ projectId: 'project-a', ids: ['candidate-2', 'candidate-1'], limit: 3 });
+
+  assert.deepEqual(result.candidates.map((item) => item.id), ['candidate-2', 'candidate-1']);
+  assert.equal(result.diagnostics.requested, 2);
+  assert.equal(result.diagnostics.returned, 2);
+  assert.deepEqual(cacheInvalidations, []);
+});
+
+test('PlotMechanismsService rejects inactive or cross-project detail ids', async () => {
+  const { service } = createService(new Set(['project-a', 'project-b']), [
+    patternRow({ id: 'active-current', projectId: 'project-a' }),
+    patternRow({ id: 'draft-current', projectId: 'project-a', status: 'draft' }),
+    patternRow({ id: 'active-other', projectId: 'project-b' }),
+  ]);
+
+  await assert.rejects(
+    () => service.getActiveCandidatesByIds({ projectId: 'project-a', ids: ['active-current', 'draft-current'] }),
+    /not active in this project/,
+  );
+  await assert.rejects(
+    () => service.getActiveCandidatesByIds({ projectId: 'project-a', ids: ['active-other'] }),
+    /not active in this project/,
+  );
 });
 
 async function main() {

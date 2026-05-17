@@ -27,7 +27,7 @@ export const outlineToolBundles: ToolBundleDefinition[] = [
       'For ordinary chapter-outline generation or rewrite, reuse the existing target volume narrativePlan/storyUnitPlan from inspect_project_context.',
       'Only generate_volume_outline_preview and generate_story_units_preview when the user explicitly asks to rebuild volume planning, re-split the volume, change chapterCount, or plan from scratch.',
       'If the chapter-outline request explicitly asks to add/expand roles or says the current cast is too small for the book, first generate_volume_outline_preview to refresh characterPlan.newCharacterCandidates, then generate_story_units_preview, and pass the generated volumeOutline/storyUnitPlan into every generate_chapter_outline_preview step.',
-      'When the user says the plot is watery, asks for comedy, suspense, burning points, satisfying beats, or asks to choose bridges from the plot mechanism library, call select_plot_mechanisms before generate_chapter_outline_preview and pass the user instruction forward; the generation tool will still write only outline/craftBrief preview fields.',
+      'When the user says the plot is watery, asks for comedy, suspense, burning points, satisfying beats, or asks to choose bridges from the plot mechanism library, call select_plot_mechanisms before generate_chapter_outline_preview, pass instruction="{{context.userMessage}}" into selection, then pass plotMechanismCandidates="{{steps.<select>.output.candidates}}" into generate_chapter_outline_preview; the generation tool will still write only outline/craftBrief preview fields.',
       'Platform planning profiles only affect generation strategy and LLM quality rubric. Pass the same platformPlanningProfileKey into generate_volume_outline_preview, generate_story_units_preview, and every generate_chapter_outline_preview step when a platform is explicit.',
       'Chapter outlines may reference important new roles only as characterExecution.cast.source=volume_candidate from volume.narrativePlan.characterPlan.newCharacterCandidates; do not let important long-running roles appear as minor_temporary.',
       'Use one generate_chapter_outline_preview step per target chapter for every chapter-outline plan, including long 60-chapter volumes, then merge_chapter_outline_previews.',
@@ -63,7 +63,7 @@ export const outlineToolBundles: ToolBundleDefinition[] = [
     deniedToolNames: ['write_chapter', 'write_chapter_series', 'persist_outline'],
     plannerGuidance: [
       'Generate Chapter.craftBrief previews and validate them before approved persistence.',
-      'When the user asks to make an existing craftBrief less watery or to add comedy, suspense, burning points, satisfying beats, or plot-library bridges, call select_plot_mechanisms before generate_chapter_craft_brief_preview.',
+      'When the user asks to make an existing craftBrief less watery or to add comedy, suspense, burning points, satisfying beats, or plot-library bridges, call select_plot_mechanisms before generate_chapter_craft_brief_preview and pass the selected candidates forward as plotMechanismCandidates when the target tool supports that argument.',
       'Do not turn progress-card requests into prose writing.',
     ],
   },

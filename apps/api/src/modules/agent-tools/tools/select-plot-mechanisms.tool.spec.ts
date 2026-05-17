@@ -7,7 +7,7 @@ import type { SelectedToolBundle } from '../../agent-runs/planner-graph/planner-
 import type { ToolBundleDefinition } from '../../agent-runs/planner-graph/tool-bundles';
 import { outlineToolBundles } from '../../agent-runs/planner-graph/tool-bundles/outline.tool-bundle';
 import { writingToolBundles } from '../../agent-runs/planner-graph/tool-bundles/writing.tool-bundle';
-import type { PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
+import type { PlotMechanismCandidate, PlotMechanismSummary } from '../../plot-mechanisms/plot-mechanisms.service';
 import { SelectPlotMechanismsTool } from './select-plot-mechanisms.tool';
 
 type TestCase = { name: string; run: () => void | Promise<void> };
@@ -48,17 +48,74 @@ function candidate(overrides: Partial<PlotMechanismCandidate> = {}): PlotMechani
   };
 }
 
-function createToolHarness(input: { candidates?: PlotMechanismCandidate[]; reject?: Error } = {}) {
-  const calls: unknown[] = [];
+function summary(overrides: Partial<PlotMechanismSummary> = {}): PlotMechanismSummary {
+  return {
+    id: 'pattern-1',
+    patternType: 'plot_mystery',
+    name: 'Fair clue reversal',
+    applicableScenes: ['chapter-middle', 'clue'],
+    overview: {
+      premise: 'A visible clue changes meaning after pressure rises.',
+      trigger: 'A witness statement contradicts the first reading.',
+      payoff: 'The clue creates the next immediate pursuit.',
+    },
+    fitHints: {
+      bestPosition: ['middle'],
+      intensity: 3,
+      targetMood: ['suspense'],
+      avoid: ['withheld clue'],
+    },
+    sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'pattern-1', projectId: 'project-a' },
+    ...overrides,
+  };
+}
+
+function createToolHarness(input: {
+  summaries?: PlotMechanismSummary[];
+  candidates?: PlotMechanismCandidate[];
+  categoryResponse?: unknown;
+  idResponse?: unknown;
+  llmReject?: Error;
+} = {}) {
+  const llmCalls: Array<{ schemaName?: string; prompt: string }> = [];
+  const summaryCalls: unknown[] = [];
+  const detailCalls: unknown[] = [];
   const writes: unknown[] = [];
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: Record<string, any>) {
+      llmCalls.push({ schemaName: options.jsonSchema?.name, prompt: messages[1]?.content ?? '' });
+      if (input.llmReject) throw input.llmReject;
+      if (options.jsonSchema?.name === 'plot_mechanism_category_selection') {
+        return {
+          data: input.categoryResponse ?? { requestedCategories: ['plot_mystery'], categoryRationale: ['The chapter asks for suspense.'] },
+          result: { model: 'mock-category', usage: { total_tokens: 20 } },
+        };
+      }
+      if (options.jsonSchema?.name === 'plot_mechanism_id_selection') {
+        return {
+          data: input.idResponse ?? { selectedIds: ['pattern-1'], selectionRationale: ['The clue reversal fits the chapter conflict.'], riskNotes: ['Avoid pasting the mechanism text.'] },
+          result: { model: 'mock-id', usage: { total_tokens: 30 } },
+        };
+      }
+      throw new Error(`Unexpected schema: ${options.jsonSchema?.name}`);
+    },
+  };
   const service = {
-    async selectCandidates(args: unknown) {
-      calls.push(args);
-      if (input.reject) throw input.reject;
-      const candidates = input.candidates ?? [candidate()];
+    async listActiveSummaries(args: unknown) {
+      summaryCalls.push(args);
+      const summaries = input.summaries ?? [summary()];
       return {
-        candidates,
-        diagnostics: { totalActive: candidates.length, returned: candidates.length, capped: false },
+        summaries,
+        diagnostics: { totalActive: summaries.length, returned: summaries.length, capped: false },
+      };
+    },
+    async getActiveCandidatesByIds(args: { ids?: string[] }) {
+      detailCalls.push(args);
+      const candidates = input.candidates ?? [candidate()];
+      const byId = new Map(candidates.map((item) => [item.id, item]));
+      return {
+        candidates: (args.ids ?? []).map((id) => byId.get(id)).filter(Boolean),
+        diagnostics: { requested: args.ids?.length ?? 0, returned: args.ids?.length ?? 0 },
       };
     },
     async importSeeds(args: unknown) {
@@ -67,8 +124,10 @@ function createToolHarness(input: { candidates?: PlotMechanismCandidate[]; rejec
     },
   };
   return {
-    tool: new SelectPlotMechanismsTool(service as never),
-    calls,
+    tool: new SelectPlotMechanismsTool(llm as never, service as never),
+    llmCalls,
+    summaryCalls,
+    detailCalls,
     writes,
   };
 }
@@ -201,38 +260,91 @@ function basePlan(steps: AgentPlanSpec['steps']): AgentPlanSpec {
   };
 }
 
-test('select_plot_mechanisms returns candidates, rationale, risk notes, and sourceTrace', async () => {
-  const harness = createToolHarness({ candidates: [candidate()] });
+test('select_plot_mechanisms asks LLM for categories, then summaries, then selected detail ids', async () => {
+  const harness = createToolHarness();
 
-  const result = await harness.tool.run({ requestedCategories: ['plot_mystery'], limit: 20, chapterNo: 12 }, context());
+  const result = await harness.tool.run({ instruction: 'Make chapter 12 more suspenseful and less watery.', chapterNo: 12, limit: 3 }, context());
 
-  assert.deepEqual(harness.calls, [{ projectId: 'project-a', requestedCategories: ['plot_mystery'], limit: 20 }]);
+  assert.deepEqual(harness.llmCalls.map((call) => call.schemaName), ['plot_mechanism_category_selection', 'plot_mechanism_id_selection']);
+  assert.deepEqual(harness.summaryCalls, [{
+    projectId: 'project-a',
+    requestedCategories: ['plot_mystery'],
+    limitPerCategory: 50,
+    maxTotal: 150,
+  }]);
+  assert.deepEqual(harness.detailCalls, [{ projectId: 'project-a', ids: ['pattern-1'], limit: 3 }]);
   assert.equal(result.candidates.length, 1);
+  assert.deepEqual(result.selectedCategories, ['plot_mystery']);
+  assert.equal(result.diagnostics.summaryCandidateCount, 1);
   assert.deepEqual(result.sourceTrace, [{ sourceType: 'chapter_pattern', sourceId: 'pattern-1', projectId: 'project-a' }]);
-  assert.match(result.selectionRationale.join('\n'), /current project/);
-  assert.match(result.selectionRationale.join('\n'), /Target chapter hint: 12/);
-  assert.match(result.riskNotes.join('\n'), /not prose templates/);
-  assert.equal(result.diagnostics.returned, 1);
 });
 
-test('select_plot_mechanisms is read-only and does not infer categories from mood hints', async () => {
-  const harness = createToolHarness({ candidates: [candidate()] });
+test('select_plot_mechanisms skips category LLM only when categories are explicit', async () => {
+  const harness = createToolHarness();
 
-  await harness.tool.run({ targetMood: ['funny'], progressTypes: ['relationship_shift'], chapterObjective: 'make it funnier' }, context('project-b'));
+  const result = await harness.tool.run({ requestedCategories: ['plot_burning'], chapterNo: 5, limit: 2 }, context('project-b'));
 
-  assert.deepEqual(harness.calls, [{ projectId: 'project-b', requestedCategories: undefined, limit: undefined }]);
+  assert.deepEqual(harness.llmCalls.map((call) => call.schemaName), ['plot_mechanism_id_selection']);
+  assert.deepEqual(harness.summaryCalls, [{
+    projectId: 'project-b',
+    requestedCategories: ['plot_burning'],
+    limitPerCategory: 50,
+    maxTotal: 150,
+  }]);
+  assert.equal(result.diagnostics.categorySelectionSource, 'explicit');
   assert.deepEqual(harness.writes, []);
   assert.deepEqual(harness.tool.sideEffects, []);
   assert.equal(harness.tool.requiresApproval, false);
 });
 
-test('select_plot_mechanisms propagates service validation failures', async () => {
-  const harness = createToolHarness({ reject: new Error('Project not found: missing-project') });
+test('select_plot_mechanisms rejects invalid LLM categories instead of falling back', async () => {
+  const harness = createToolHarness({
+    categoryResponse: { requestedCategories: ['plot_unknown'], categoryRationale: ['bad'] },
+  });
 
   await assert.rejects(
-    () => harness.tool.run({ requestedCategories: ['plot_mystery'] }, context('missing-project')),
-    /Project not found/,
+    () => harness.tool.run({ instruction: 'Add suspense.' }, context()),
+    /unsupported plot mechanism patternType: plot_unknown/,
   );
+  assert.deepEqual(harness.summaryCalls, []);
+  assert.deepEqual(harness.detailCalls, []);
+});
+
+test('select_plot_mechanisms rejects selected ids outside the active summaries', async () => {
+  const harness = createToolHarness({
+    summaries: [summary({ id: 'pattern-1' })],
+    idResponse: { selectedIds: ['missing-id'], selectionRationale: ['bad'], riskNotes: [] },
+  });
+
+  await assert.rejects(
+    () => harness.tool.run({ instruction: 'Add suspense.' }, context()),
+    /outside the active summary list: missing-id/,
+  );
+  assert.deepEqual(harness.detailCalls, []);
+});
+
+test('select_plot_mechanisms propagates LLM failures and does not choose deterministic fallback ids', async () => {
+  const harness = createToolHarness({ llmReject: new Error('LLM timeout') });
+
+  await assert.rejects(
+    () => harness.tool.run({ targetMood: ['suspense'], chapterObjective: 'make it tense' }, context()),
+    /LLM timeout/,
+  );
+  assert.deepEqual(harness.summaryCalls, []);
+  assert.deepEqual(harness.detailCalls, []);
+});
+
+test('select_plot_mechanisms returns empty candidates when LLM selects no fitting ids', async () => {
+  const harness = createToolHarness({
+    idResponse: { selectedIds: [], selectionRationale: ['No mechanism fits this quiet bridge chapter.'], riskNotes: ['Use no mechanism.'] },
+  });
+
+  const result = await harness.tool.run({ instruction: 'Keep this chapter quiet.' }, context());
+
+  assert.equal(result.candidates.length, 0);
+  assert.deepEqual(result.sourceTrace, []);
+  assert.equal(result.diagnostics.returned, 0);
+  assert.deepEqual(harness.detailCalls, []);
 });
 
 test('tool registry exposes the select_plot_mechanisms manifest', () => {
@@ -251,12 +363,12 @@ test('outline bundle can plan select_plot_mechanisms before chapter outline prev
   const definition = outlineToolBundles.find((bundle) => bundle.name === 'outline.chapter');
   assert.ok(definition);
   assert.ok(definition.optionalToolNames?.includes('select_plot_mechanisms'));
-  assert.match(definition.plannerGuidance.join('\n'), /select_plot_mechanisms before generate_chapter_outline_preview/);
+  assert.match(definition.plannerGuidance.join('\n'), /plotMechanismCandidates="\{\{steps\.<select>\.output\.candidates\}\}"/);
 
   const plan = basePlan([
     { stepNo: 1, name: 'Inspect context', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: {} },
-    { stepNo: 2, name: 'Select mechanisms', tool: 'select_plot_mechanisms', mode: 'act', requiresApproval: false, args: { chapterNo: 1, limit: 8 } },
-    { stepNo: 3, name: 'Generate chapter outline', tool: 'generate_chapter_outline_preview', mode: 'act', requiresApproval: false, args: { chapterNo: 1, chapterCount: 1, volumeNo: 1, context: '{{steps.1.output}}', instruction: '{{context.userMessage}}' } },
+    { stepNo: 2, name: 'Select mechanisms', tool: 'select_plot_mechanisms', mode: 'act', requiresApproval: false, args: { chapterNo: 1, instruction: '{{context.userMessage}}', limit: 3 } },
+    { stepNo: 3, name: 'Generate chapter outline', tool: 'generate_chapter_outline_preview', mode: 'act', requiresApproval: false, args: { chapterNo: 1, chapterCount: 1, volumeNo: 1, context: '{{steps.1.output}}', instruction: '{{context.userMessage}}', plotMechanismCandidates: '{{steps.2.output.candidates}}' } },
     { stepNo: 4, name: 'Merge outlines', tool: 'merge_chapter_outline_previews', mode: 'act', requiresApproval: false, args: { chapterCount: 1, previews: ['{{steps.3.output}}'] } },
     { stepNo: 5, name: 'Persist outline', tool: 'persist_outline', mode: 'act', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
   ]);
@@ -273,7 +385,7 @@ test('craftBrief bundle can plan select_plot_mechanisms before craftBrief previe
   const plan = basePlan([
     { stepNo: 1, name: 'Resolve chapter', tool: 'resolve_chapter', mode: 'act', requiresApproval: false, args: { chapterNo: 3 } },
     { stepNo: 2, name: 'Collect chapter context', tool: 'collect_chapter_context', mode: 'act', requiresApproval: false, args: { chapter: '{{steps.1.output}}' } },
-    { stepNo: 3, name: 'Select mechanisms', tool: 'select_plot_mechanisms', mode: 'act', requiresApproval: false, args: { chapterNo: 3, limit: 6 } },
+    { stepNo: 3, name: 'Select mechanisms', tool: 'select_plot_mechanisms', mode: 'act', requiresApproval: false, args: { chapterNo: 3, instruction: '{{context.userMessage}}', limit: 3 } },
     { stepNo: 4, name: 'Generate craft brief', tool: 'generate_chapter_craft_brief_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.2.output}}', instruction: '{{context.userMessage}}' } },
     { stepNo: 5, name: 'Validate craft brief', tool: 'validate_chapter_craft_brief', mode: 'act', requiresApproval: false, args: { preview: '{{steps.4.output}}' } },
     { stepNo: 6, name: 'Persist craft brief', tool: 'persist_chapter_craft_brief', mode: 'act', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },

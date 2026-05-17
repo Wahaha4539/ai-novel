@@ -4,6 +4,7 @@ import { LlmGatewayService, LlmJsonInvalidError } from '../../llm/llm-gateway.se
 import type { LlmChatMessage, LlmChatOptions } from '../../llm/dto/llm-chat.dto';
 import { DEFAULT_LLM_TIMEOUT_MS } from '../../llm/llm-timeout.constants';
 import { BaseTool, ToolContext } from '../base-tool';
+import { PLOT_MECHANISM_PATTERN_TYPE_SET } from '../../plot-mechanisms/plot-mechanism.constants';
 import { PlotMechanismsService, type PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
 import type { ToolManifestV2 } from '../tool-manifest.types';
 import type { ChapterOutlineBatchQualityReview } from './chapter-outline-batch-contracts';
@@ -42,6 +43,7 @@ interface GenerateChapterOutlinePreviewInput {
   chapterCount?: number;
   previousChapter?: Record<string, unknown>;
   previousUnitChapters?: unknown[];
+  plotMechanismCandidates?: unknown[];
   platformPlanningProfileKey?: string;
 }
 
@@ -79,6 +81,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       chapterCount: { type: 'number' as const },
       previousChapter: { type: 'object' as const },
       previousUnitChapters: { type: 'array' as const, items: { type: 'object' as const } },
+      plotMechanismCandidates: { type: 'array' as const, items: { type: 'object' as const } },
       platformPlanningProfileKey: { type: 'string' as const },
     },
   };
@@ -169,7 +172,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       timeoutMs: streamPhaseTimeoutMs(CHAPTER_OUTLINE_PREVIEW_LLM_TIMEOUT_MS),
     });
     const previousUnitChapters = this.collectPreviousUnitChapters(args, context, volumeNo, chapterNo, chapterCount);
-    const plotMechanismCandidates = await this.loadPlotMechanismCandidates(context.projectId);
+    const plotMechanismCandidates = await this.resolvePlotMechanismCandidates(args, context.projectId);
     const messages = [
       { role: 'system' as const, content: this.buildSystemPrompt() },
       { role: 'user' as const, content: this.buildUserPrompt(args, volumeNo, chapterNo, chapterCount, previousUnitChapters, plotMechanismCandidates) },
@@ -1112,10 +1115,81 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     };
   }
 
+  private async resolvePlotMechanismCandidates(args: GenerateChapterOutlinePreviewInput, projectId: string): Promise<PlotMechanismCandidate[]> {
+    if (Object.prototype.hasOwnProperty.call(args, 'plotMechanismCandidates')) {
+      return this.normalizeProvidedPlotMechanismCandidates(args.plotMechanismCandidates, projectId);
+    }
+    return this.loadPlotMechanismCandidates(projectId);
+  }
+
   private async loadPlotMechanismCandidates(projectId: string): Promise<PlotMechanismCandidate[]> {
     if (!this.plotMechanismsService) return [];
     const result = await this.plotMechanismsService.selectCandidates({ projectId, limit: 12 });
     return result.candidates.slice(0, 12);
+  }
+
+  private normalizeProvidedPlotMechanismCandidates(value: unknown, projectId: string): PlotMechanismCandidate[] {
+    if (!Array.isArray(value)) {
+      throw new Error('generate_chapter_outline_preview plotMechanismCandidates must be an array when provided.');
+    }
+    return value.slice(0, 12).map((item, index) => this.normalizeProvidedPlotMechanismCandidate(item, index, projectId));
+  }
+
+  private normalizeProvidedPlotMechanismCandidate(value: unknown, index: number, projectId: string): PlotMechanismCandidate {
+    const label = `plotMechanismCandidates[${index}]`;
+    const record = this.asRecord(value);
+    const id = this.requiredProvidedText(record.id, `${label}.id`);
+    const patternType = this.requiredProvidedText(record.patternType, `${label}.patternType`);
+    if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(patternType)) {
+      throw new Error(`generate_chapter_outline_preview ${label}.patternType is not a supported plot mechanism type.`);
+    }
+    const name = this.requiredProvidedText(record.name, `${label}.name`);
+    const applicableScenes = this.stringArray(record.applicableScenes, []);
+    if (!applicableScenes.length) {
+      throw new Error(`generate_chapter_outline_preview ${label}.applicableScenes must contain at least one string.`);
+    }
+    const structure = this.requiredProvidedObject(record.structure, `${label}.structure`);
+    const pacingAdvice = this.requiredProvidedObject(record.pacingAdvice, `${label}.pacingAdvice`);
+    const emotionalAdvice = this.requiredProvidedObject(record.emotionalAdvice, `${label}.emotionalAdvice`);
+    const conflictAdvice = this.requiredProvidedObject(record.conflictAdvice, `${label}.conflictAdvice`);
+    const sourceTrace = this.asRecord(record.sourceTrace);
+    const sourceType = this.requiredProvidedText(sourceTrace.sourceType, `${label}.sourceTrace.sourceType`);
+    const sourceId = this.requiredProvidedText(sourceTrace.sourceId, `${label}.sourceTrace.sourceId`);
+    const sourceProjectId = this.requiredProvidedText(sourceTrace.projectId, `${label}.sourceTrace.projectId`);
+    if (sourceType !== 'chapter_pattern' || sourceId !== id || sourceProjectId !== projectId) {
+      throw new Error(`generate_chapter_outline_preview ${label}.sourceTrace must point to the current project ChapterPattern.`);
+    }
+    return {
+      id,
+      patternType,
+      name,
+      applicableScenes,
+      structure,
+      pacingAdvice,
+      emotionalAdvice,
+      conflictAdvice,
+      sourceTrace: {
+        sourceType: 'chapter_pattern',
+        sourceId,
+        projectId: sourceProjectId,
+      },
+    };
+  }
+
+  private requiredProvidedObject(value: unknown, label: string): Record<string, unknown> {
+    const record = this.asRecord(value);
+    if (!Object.keys(record).length) {
+      throw new Error(`generate_chapter_outline_preview ${label} must be a non-empty JSON object.`);
+    }
+    return record;
+  }
+
+  private requiredProvidedText(value: unknown, label: string): string {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (!text) {
+      throw new Error(`generate_chapter_outline_preview ${label} must be a non-empty string.`);
+    }
+    return text;
   }
 
   private compactPlotMechanismCandidates(candidates: PlotMechanismCandidate[]): Array<Record<string, unknown>> {
