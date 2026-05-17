@@ -64,6 +64,11 @@ export interface ResolvePlatformPlanningProfileInput {
   customProfile?: unknown;
 }
 
+export interface ValidateCreativeProfilePlatformPlanningInput {
+  platformTarget?: unknown;
+  generationDefaults?: Record<string, unknown> | null;
+}
+
 export class PlatformPlanningProfileError extends Error {
   constructor(message: string) {
     super(message);
@@ -509,6 +514,21 @@ export function mergeCustomPlatformPlanningProfile(value: unknown): PlatformPlan
       ...(custom.defaults ?? {}),
     },
   };
+}
+
+export function validateCreativeProfilePlatformPlanningConfig(input: ValidateCreativeProfilePlatformPlanningInput): void {
+  const key = normalizeOptionalKey(input.platformTarget, 'platformTarget');
+  const customProfile = getCustomProfileFromGenerationDefaults(input.generationDefaults);
+
+  if (customProfile !== null && customProfile !== undefined) {
+    mergeCustomPlatformPlanningProfile(customProfile);
+  }
+  if (key === 'custom') {
+    resolvePlatformPlanningProfile({
+      projectPlatformTarget: key,
+      projectGenerationDefaults: input.generationDefaults,
+    });
+  }
 }
 
 function normalizeOptionalKey(value: unknown, field: string): PlatformPlanningProfileKey | null {

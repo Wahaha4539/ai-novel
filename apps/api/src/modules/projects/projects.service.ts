@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { NovelCacheService } from '../../common/cache/novel-cache.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  PlatformPlanningProfileError,
+  validateCreativeProfilePlatformPlanningConfig,
+} from '../agent-tools/tools/platform-planning-profiles';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateCreativeProfileDto } from './dto/update-creative-profile.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -145,6 +149,7 @@ export class ProjectsService {
 
   async updateCreativeProfile(projectId: string, dto: UpdateCreativeProfileDto) {
     await this.assertProjectExists(projectId);
+    this.validatePlatformPlanningProfile(dto);
 
     return this.prisma.projectCreativeProfile.upsert({
       where: { projectId },
@@ -226,6 +231,20 @@ export class ProjectsService {
       createdAt: null,
       updatedAt: null,
     };
+  }
+
+  private validatePlatformPlanningProfile(dto: UpdateCreativeProfileDto) {
+    try {
+      validateCreativeProfilePlatformPlanningConfig({
+        platformTarget: dto.platformTarget,
+        generationDefaults: dto.generationDefaults,
+      });
+    } catch (error) {
+      if (error instanceof PlatformPlanningProfileError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
   }
 }
 

@@ -1,4 +1,12 @@
-import { IsArray, IsInt, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  PLATFORM_PLANNING_PROFILE_KEYS,
+  type CustomPlatformPlanningProfileInput,
+} from '../../agent-tools/tools/platform-planning-profiles';
+
+export interface CreativeProfileGenerationDefaults extends Record<string, unknown> {
+  platformPlanningProfile?: CustomPlatformPlanningProfileInput;
+}
 
 export class UpdateCreativeProfileDto {
   @IsOptional()
@@ -8,6 +16,7 @@ export class UpdateCreativeProfileDto {
 
   @IsOptional()
   @IsString()
+  @IsIn(PLATFORM_PLANNING_PROFILE_KEYS)
   @MaxLength(80)
   platformTarget?: string | null;
 
@@ -41,7 +50,7 @@ export class UpdateCreativeProfileDto {
 
   @IsOptional()
   @IsObject()
-  generationDefaults?: Record<string, unknown>;
+  generationDefaults?: CreativeProfileGenerationDefaults;
 
   @IsOptional()
   @IsObject()

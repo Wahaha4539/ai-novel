@@ -207,7 +207,7 @@ flowchart TD
     - 已在规划画像 helper 中新增 `SCORING_PROFILE_BY_PLANNING_PROFILE`，仅映射评分中心已存在的共享画像。
     - 已补测试确认规划专用 key 不强制进入评分中心，现有评分画像 key 仍可由映射覆盖。
 
-- [ ] PPO-P0-003 支持自定义平台画像
+- [x] PPO-P0-003 支持自定义平台画像
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/platform-planning-profiles.ts`
     - `apps/api/src/modules/projects/dto/update-creative-profile.dto.ts`
@@ -219,6 +219,10 @@ flowchart TD
     - `platformTarget=custom` 且自定义画像完整时可解析。
     - `platformTarget=custom` 但缺少有效自定义画像时失败或回退通用画像并明确风险。
     - 自定义画像不能覆盖结构校验逻辑。
+  - 实施记录：
+    - `UpdateCreativeProfileDto` 已将 `platformTarget` 收敛为合法规划画像 key，并为 `generationDefaults.platformPlanningProfile` 补充自定义片段类型。
+    - `ProjectsService.updateCreativeProfile` 保存前会校验 custom 片段；缺少片段或携带关闭硬约束的字段会作为请求错误失败。
+    - 已补测试覆盖 custom 可保存、custom 缺失失败、试图关闭章节编号连续性等硬约束失败。
 
 ### P1：项目上下文接入
 

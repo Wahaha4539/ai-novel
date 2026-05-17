@@ -5,6 +5,7 @@ import {
   getPlatformPlanningProfile,
   isPlatformPlanningProfileKey,
   resolvePlatformPlanningProfile,
+  validateCreativeProfilePlatformPlanningConfig,
 } from './platform-planning-profiles';
 import { PLATFORM_PROFILE_KEYS, isPlatformProfileKey } from '../../scoring/scoring-contracts';
 
@@ -110,6 +111,43 @@ test('custom platform profile requires explicit custom content when selected', (
   assert.throws(
     () => resolvePlatformPlanningProfile({ explicitKey: 'custom' }),
     /requires project generationDefaults\.platformPlanningProfile/,
+  );
+});
+
+test('creative profile platform config accepts custom generation defaults', () => {
+  assert.doesNotThrow(() => validateCreativeProfilePlatformPlanningConfig({
+    platformTarget: 'custom',
+    generationDefaults: {
+      platformPlanningProfile: {
+        marketPositioning: '项目内自定义画像：章节慢热但每章必须有状态变化。',
+        chapterDirectives: ['单章必须把关系压力落到动作和场景结果里。'],
+      },
+    },
+  }));
+});
+
+test('creative profile platform config rejects custom target without custom profile', () => {
+  assert.throws(
+    () => validateCreativeProfilePlatformPlanningConfig({
+      platformTarget: 'custom',
+      generationDefaults: {},
+    }),
+    /requires project generationDefaults\.platformPlanningProfile/,
+  );
+});
+
+test('creative profile platform config rejects custom profile attempts to disable hard constraints', () => {
+  assert.throws(
+    () => validateCreativeProfilePlatformPlanningConfig({
+      platformTarget: 'custom',
+      generationDefaults: {
+        platformPlanningProfile: {
+          marketPositioning: '错误示例',
+          disableChapterNoContinuity: true,
+        },
+      },
+    }),
+    /unsupported fields: disableChapterNoContinuity/,
   );
 });
 
