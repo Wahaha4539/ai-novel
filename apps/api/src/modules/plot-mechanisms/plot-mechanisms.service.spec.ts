@@ -10,9 +10,10 @@ function test(name: string, run: TestCase['run']) {
   tests.push({ name, run });
 }
 
-function createService(projectIds = new Set(['project-a'])) {
+function createService(projectIds = new Set(['project-a']), initialRows: Array<Record<string, unknown>> = []) {
   const createdRows: Array<Record<string, unknown>> = [];
   const cacheInvalidations: string[] = [];
+  const rows = [...initialRows];
   const prisma = {
     project: {
       async findUnique(args: { where: { id: string } }) {
@@ -23,7 +24,14 @@ function createService(projectIds = new Set(['project-a'])) {
       async create(args: { data: Record<string, unknown> }) {
         const row = { id: `pattern-${createdRows.length + 1}`, ...args.data };
         createdRows.push(row);
+        rows.push(row);
         return row;
+      },
+      async count(args: { where: Record<string, unknown> }) {
+        return filterRows(rows, args.where).length;
+      },
+      async findMany(args: { where: Record<string, unknown>; take?: number }) {
+        return filterRows(rows, args.where).slice(0, args.take);
       },
     },
   };
@@ -37,6 +45,32 @@ function createService(projectIds = new Set(['project-a'])) {
     createdRows,
     cacheInvalidations,
   };
+}
+
+function patternRow(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: 'pattern-base',
+    projectId: 'project-a',
+    patternType: 'plot_mystery',
+    name: 'Fair clue turn',
+    applicableScenes: ['clue'],
+    structure: { mechanism: 'A visible clue changes meaning.' },
+    pacingAdvice: { intensity: 3 },
+    emotionalAdvice: { targetMood: ['suspense'] },
+    conflictAdvice: { avoid: ['unfair reveal'] },
+    status: 'active',
+    updatedAt: new Date('2026-05-17T00:00:00Z'),
+    ...overrides,
+  };
+}
+
+function filterRows(rows: Array<Record<string, unknown>>, where: Record<string, unknown>) {
+  const patternType = where.patternType as { in?: string[] } | undefined;
+  return rows.filter((row) => (
+    row.projectId === where.projectId
+    && row.status === where.status
+    && (!patternType?.in || patternType.in.includes(String(row.patternType)))
+  ));
 }
 
 test('parsePlotMechanismSeedMarkdown reads category table rows from seed docs', () => {
@@ -131,6 +165,73 @@ test('PlotMechanismsService scopes seed writes to the requested project and reje
     }),
     /Project not found: missing-project/,
   );
+});
+
+test('PlotMechanismsService selects only current project active plot mechanisms with sourceTrace', async () => {
+  const { service, cacheInvalidations } = createService(new Set(['project-a', 'project-b']), [
+    patternRow({ id: 'current-active', projectId: 'project-a', patternType: 'plot_mystery' }),
+    patternRow({ id: 'other-project', projectId: 'project-b', patternType: 'plot_mystery' }),
+    patternRow({ id: 'draft-row', projectId: 'project-a', status: 'draft' }),
+    patternRow({ id: 'archived-row', projectId: 'project-a', status: 'archived' }),
+  ]);
+
+  const result = await service.selectCandidates({ projectId: 'project-a' });
+
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.candidates[0].id, 'current-active');
+  assert.deepEqual(result.candidates[0].sourceTrace, {
+    sourceType: 'chapter_pattern',
+    sourceId: 'current-active',
+    projectId: 'project-a',
+  });
+  assert.deepEqual(cacheInvalidations, []);
+});
+
+test('PlotMechanismsService caps candidate recall and honors smaller limits', async () => {
+  const rows = Array.from({ length: 15 }, (_, index) => patternRow({
+    id: `candidate-${index + 1}`,
+    name: `Candidate ${index + 1}`,
+    patternType: 'plot_burning',
+  }));
+  const { service } = createService(new Set(['project-a']), rows);
+
+  const defaultResult = await service.selectCandidates({ projectId: 'project-a' });
+  const limitedResult = await service.selectCandidates({ projectId: 'project-a', limit: 2 });
+  const oversizedResult = await service.selectCandidates({ projectId: 'project-a', limit: 50 });
+
+  assert.equal(defaultResult.candidates.length, 12);
+  assert.equal(defaultResult.diagnostics.capped, true);
+  assert.equal(limitedResult.candidates.length, 2);
+  assert.equal(oversizedResult.candidates.length, 12);
+});
+
+test('PlotMechanismsService applies patternType whitelist to rows and requested categories', async () => {
+  const { service } = createService(new Set(['project-a']), [
+    patternRow({ id: 'mystery', patternType: 'plot_mystery' }),
+    patternRow({ id: 'funny', patternType: 'plot_funny' }),
+    patternRow({ id: 'legacy-template', patternType: 'setup_template' }),
+  ]);
+
+  const mysteryOnly = await service.selectCandidates({ projectId: 'project-a', requestedCategories: ['plot_mystery'] });
+
+  assert.deepEqual(mysteryOnly.candidates.map((item) => item.id), ['mystery']);
+  await assert.rejects(
+    () => service.selectCandidates({ projectId: 'project-a', requestedCategories: ['setup_template'] }),
+    /unsupported plot mechanism patternType: setup_template/,
+  );
+});
+
+test('PlotMechanismsService structurally filters malformed active rows without writing', async () => {
+  const { service, cacheInvalidations } = createService(new Set(['project-a']), [
+    patternRow({ id: 'valid' }),
+    patternRow({ id: 'bad-scenes', applicableScenes: ['clue', 7] }),
+    patternRow({ id: 'bad-structure', structure: 'not object' }),
+  ]);
+
+  const result = await service.selectCandidates({ projectId: 'project-a' });
+
+  assert.deepEqual(result.candidates.map((item) => item.id), ['valid']);
+  assert.deepEqual(cacheInvalidations, []);
 });
 
 async function main() {
