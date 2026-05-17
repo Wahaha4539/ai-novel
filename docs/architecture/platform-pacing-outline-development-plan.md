@@ -329,7 +329,7 @@ flowchart TD
     - `generate_chapter_outline_preview` 已把当前解析出的平台画像传入质量复核和质量重生提示。
     - 已补测试覆盖所有内置画像的 rubric 追加，并确认系统提示继续要求 LLM 不使用关键词或正则式启发判断。
 
-- [ ] PPO-P3-002 单章质量失败仍遵循失败即失败
+- [x] PPO-P3-002 单章质量失败仍遵循失败即失败
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/chapter-outline-preview-tools.tool.ts`
   - 任务：
@@ -339,6 +339,9 @@ flowchart TD
   - 验收：
     - 测试覆盖首次平台质量失败、重生后通过。
     - 测试覆盖重生后仍失败，工具抛错且不会进入 merge。
+  - 实施记录：
+    - 平台 rubric error 复用现有单章质量复核机制：首次失败会重生一次，重生仍失败即抛错。
+    - 已补测试覆盖平台质量失败后重生通过，以及平台质量重生后仍失败时抛错。
 
 ### P4：Planner 与 PlanValidator
 

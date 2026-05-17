@@ -295,6 +295,21 @@ function failingQualityReview() {
   };
 }
 
+function failingPlatformQualityReview() {
+  return {
+    valid: false,
+    summary: 'Platform pacing rubric failed.',
+    issues: [{
+      severity: 'error',
+      chapterNo: 1,
+      path: 'chapter.hook',
+      message: 'The chapter does not deliver the selected platform pacing profile.',
+      suggestion: 'Regenerate the chapter so objective, conflict, hook, actionBeats, and handoff carry the platform pacing requirement.',
+      evidence: 'The hook is generic and does not create a concrete next pressure.',
+    }],
+  };
+}
+
 test('generate_chapter_outline_preview prompt includes plot mechanism candidates and sourceTrace', async () => {
   const harness = createToolHarness({ candidates: [candidate(1, { name: '证词互相打架' })] });
 
@@ -359,6 +374,47 @@ test('generate_chapter_outline_preview throws when plot mechanism quality retry 
 
   await assert.rejects(
     () => harness.tool.run(outlineArgs(), context()),
+    /quality validation failed after retry/,
+  );
+  assert.equal(harness.generationPrompts.length, 2);
+  assert.equal(harness.qualityPrompts.length, 2);
+});
+
+test('generate_chapter_outline_preview regenerates once after platform quality failure', async () => {
+  const harness = createToolHarness({
+    chapterResponses: [
+      { chapter: createOutlineChapter(1, { title: '平台初版细纲' }), risks: [] },
+      { chapter: createOutlineChapter(1, { title: '平台重生细纲' }), risks: [] },
+    ],
+    qualityResponses: [failingPlatformQualityReview(), passingQualityReview()],
+  });
+
+  const result = await harness.tool.run({
+    ...outlineArgs(),
+    platformPlanningProfileKey: 'fanqie_like',
+  }, context());
+
+  assert.equal(result.chapter.title, '平台重生细纲');
+  assert.equal(harness.generationPrompts.length, 2);
+  assert.equal(harness.qualityPrompts.length, 2);
+  assert.match(harness.qualityPrompts[0], /fanqie_like/);
+  assert.match(harness.qualityPrompts[0], /短周期回报/);
+});
+
+test('generate_chapter_outline_preview throws when platform quality retry still fails', async () => {
+  const harness = createToolHarness({
+    chapterResponses: [
+      { chapter: createOutlineChapter(1, { title: '平台初版细纲' }), risks: [] },
+      { chapter: createOutlineChapter(1, { title: '平台重试细纲' }), risks: [] },
+    ],
+    qualityResponses: [failingPlatformQualityReview(), failingPlatformQualityReview()],
+  });
+
+  await assert.rejects(
+    () => harness.tool.run({
+      ...outlineArgs(),
+      platformPlanningProfileKey: 'fanqie_like',
+    }, context()),
     /quality validation failed after retry/,
   );
   assert.equal(harness.generationPrompts.length, 2);
