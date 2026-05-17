@@ -11725,7 +11725,7 @@ test('Planner repair selected tools prompt does not return to full manifests', a
   assert.doesNotMatch(JSON.stringify(payloads[1].registeredTools), /write_chapter/);
 });
 
-function createPlanValidatorPlan(steps: Array<{ tool: string; requiresApproval?: boolean; args?: Record<string, unknown> }>, overrides: Partial<AgentPlanSpec> = {}): AgentPlanSpec {
+function createPlanValidatorPlan(steps: Array<{ id?: string; tool: string; requiresApproval?: boolean; args?: Record<string, unknown> }>, overrides: Partial<AgentPlanSpec> = {}): AgentPlanSpec {
   return {
     taskType: 'general',
     summary: 'validator test',
@@ -11733,6 +11733,7 @@ function createPlanValidatorPlan(steps: Array<{ tool: string; requiresApproval?:
     risks: [],
     requiredApprovals: [],
     steps: steps.map((step, index) => ({
+      id: step.id,
       stepNo: index + 1,
       name: step.tool,
       tool: step.tool,
@@ -11779,6 +11780,48 @@ test('PlanValidatorService rejects volume character persistence without explicit
   assert.doesNotThrow(
     () => validator.validate({
       plan: createPlanValidatorPlan([{ tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.4.output}}', approveAll: true } }]),
+    }),
+  );
+});
+
+test('PlanValidatorService requires outline persistence before generated volume character writes', () => {
+  const validator = new PlanValidatorService();
+  assert.throws(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { id: 'generate_volume_outline_preview', tool: 'generate_volume_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
+        { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.generate_volume_outline_preview.output}}', approveAll: true } },
+      ]),
+    }),
+    /generated volume outline before persist_volume_outline/,
+  );
+  assert.doesNotThrow(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { id: 'generate_volume_outline_preview', tool: 'generate_volume_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
+        { tool: 'persist_volume_outline', requiresApproval: true, args: { preview: '{{steps.generate_volume_outline_preview.output}}' } },
+        { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.generate_volume_outline_preview.output}}', approveAll: true } },
+      ]),
+    }),
+  );
+  assert.throws(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'merge_chapter_outline_previews', args: { previews: ['{{steps.1.output}}'], volumeNo: 1, chapterCount: 1 } },
+        { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.1.output}}', approveAll: true } },
+      ]),
+    }),
+    /merged chapter outline before persist_outline/,
+  );
+  assert.doesNotThrow(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'merge_chapter_outline_previews', args: { previews: ['{{steps.1.output}}'], volumeNo: 1, chapterCount: 1 } },
+        { tool: 'persist_outline', requiresApproval: true, args: { preview: '{{steps.1.output}}' } },
+        { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.1.output}}', approveAll: true } },
+      ]),
     }),
   );
 });

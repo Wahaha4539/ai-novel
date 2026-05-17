@@ -334,7 +334,7 @@ export class PersistVolumeCharacterCandidatesTool implements BaseTool<PersistVol
       profileGeneratedCount,
       characterResults,
       relationshipResults,
-      approvalMessage: `Approved ${createdCount} new volume-level character writes to Character after ${profileGeneratedCount} dedicated character-profile LLM calls; skipped ${skippedCount} candidates that already exist in Character. Outline JSON remains in Volume.narrativePlan and Chapter.craftBrief, and chapter minor_temporary characters are not written as Character records.`,
+      approvalMessage: `Approved ${createdCount} new volume-level character writes to Character after ${profileGeneratedCount} dedicated character-profile LLM calls; skipped ${skippedCount} candidates that already exist in Character. This tool writes official Character records and relationship arcs; the matching outline persistence step keeps Volume.narrativePlan or Chapter.craftBrief aligned, and chapter minor_temporary characters are not written as Character records.`,
     };
   }
 

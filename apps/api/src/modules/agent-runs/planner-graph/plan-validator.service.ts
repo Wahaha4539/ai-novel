@@ -83,6 +83,7 @@ export class PlanValidatorService {
     this.assertBundleTools(plan, input.selectedBundle);
     this.assertPlatformPlanningProfileKeys(plan);
     this.assertVolumeCharacterCandidateSelection(plan);
+    this.assertVolumeCharacterCandidateOutlinePersistence(plan);
     this.assertRouteBoundaries(plan, input.route, input.context);
     this.assertImportScope(plan, input.route, input.context);
   }
@@ -90,8 +91,9 @@ export class PlanValidatorService {
   validate(input: PlanValidatorInput): void {
     this.assertBundleTools(input.plan, input.selectedBundle, { allowPlannerInjectedQualityTools: true });
     this.assertWriteApproval(input.plan);
-    this.assertVolumeCharacterCandidateSelection(input.plan);
     this.assertPlatformPlanningProfileKeys(input.plan);
+    this.assertVolumeCharacterCandidateSelection(input.plan);
+    this.assertVolumeCharacterCandidateOutlinePersistence(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
     this.assertImportScope(input.plan, input.route, input.context);
   }
@@ -152,6 +154,66 @@ export class PlanValidatorService {
     if (entersOutlinePersistChain) {
       throw new Error(`PlanValidator blocked conflicting platformPlanningProfileKey values in one outline persistence chain: ${distinct.join(', ')}.`);
     }
+  }
+
+  private assertVolumeCharacterCandidateOutlinePersistence(plan: AgentPlanSpec): void {
+    const candidateSteps = plan.steps.filter((step) => step.tool === PERSIST_VOLUME_CHARACTER_CANDIDATES_TOOL);
+    if (!candidateSteps.length) return;
+
+    for (const candidateStep of candidateSteps) {
+      const previewStepNo = this.resolveStepOutputReference(plan, candidateStep.args?.preview);
+      if (!previewStepNo) continue;
+      const previewStep = plan.steps.find((step) => step.stepNo === previewStepNo);
+      if (!previewStep) continue;
+
+      if (previewStep.tool === GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL) {
+        this.assertPersistStepBeforeCandidate(plan, {
+          candidateStepNo: candidateStep.stepNo,
+          previewStepNo,
+          persistTool: PERSIST_VOLUME_OUTLINE_TOOL,
+          message: 'PlanValidator blocked persist_volume_character_candidates from a generated volume outline before persist_volume_outline. Persist the same generated outline preview before writing official Character records.',
+        });
+      }
+
+      if (previewStep.tool === MERGE_CHAPTER_OUTLINE_PREVIEWS_TOOL) {
+        this.assertPersistStepBeforeCandidate(plan, {
+          candidateStepNo: candidateStep.stepNo,
+          previewStepNo,
+          persistTool: PERSIST_OUTLINE_TOOL,
+          message: 'PlanValidator blocked persist_volume_character_candidates from a merged chapter outline before persist_outline. Persist the same merged outline preview before writing official Character records.',
+        });
+      }
+    }
+  }
+
+  private assertPersistStepBeforeCandidate(
+    plan: AgentPlanSpec,
+    input: { candidateStepNo: number; previewStepNo: number; persistTool: string; message: string },
+  ): void {
+    const hasPriorPersistForPreview = plan.steps.some((step) => (
+      step.tool === input.persistTool
+      && step.stepNo < input.candidateStepNo
+      && this.resolveStepOutputReference(plan, step.args?.preview) === input.previewStepNo
+    ));
+    if (!hasPriorPersistForPreview) throw new Error(input.message);
+  }
+
+  private resolveStepOutputReference(plan: AgentPlanSpec, value: unknown): number | undefined {
+    const key = this.stepOutputReferenceKey(value);
+    if (!key) return undefined;
+    if (/^\d+$/.test(key)) return this.positiveInt(Number(key));
+
+    const byId = plan.steps.find((step) => step.id === key);
+    if (byId) return byId.stepNo;
+
+    const byTool = plan.steps.filter((step) => step.tool === key);
+    if (byTool.length === 1) return byTool[0].stepNo;
+    return undefined;
+  }
+
+  private stepOutputReferenceKey(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    return value.match(/\{\{steps\.([A-Za-z0-9_-]+)\.output(?:[.}]|$)/)?.[1];
   }
 
   private assertRouteBoundaries(plan: AgentPlanSpec, route?: RouteDecision, context?: AgentContextV2): void {
