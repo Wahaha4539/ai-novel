@@ -14,6 +14,7 @@ import { LlmModule } from './modules/llm/llm.module';
 import { LorebookModule } from './modules/lorebook/lorebook.module';
 import { MemoryModule } from './modules/memory/memory.module';
 import { PacingBeatsModule } from './modules/pacing-beats/pacing-beats.module';
+import { PlotMechanismsModule } from './modules/plot-mechanisms/plot-mechanisms.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { PromptTemplatesModule } from './modules/prompt-templates/prompt-templates.module';
 import { QualityReportsModule } from './modules/quality-reports/quality-reports.module';
@@ -51,6 +52,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ScenesModule,
     ScoringModule,
     PacingBeatsModule,
+    PlotMechanismsModule,
     TimelineEventsModule,
     UploadsModule,
     ValidationModule,
