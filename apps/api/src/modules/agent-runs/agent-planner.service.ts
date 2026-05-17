@@ -19,6 +19,7 @@ import {
   type RouteDecision,
   type SelectedToolBundle,
 } from './planner-graph/planner-graph.state';
+import { PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE } from './planner-graph/supervisors/outline-supervisor';
 import { ToolBundleRegistry } from './planner-graph/tool-bundles';
 
 export interface AgentPlanStepSpec {
@@ -333,6 +334,7 @@ export class AgentPlannerService {
           '用户明确说“增加角色 / 扩充角色 / 角色太少 / 角色不够 / 撑不起整本书 / 扩充角色阵容”等角色扩充目标时，选择 outline_design；如果没有同时要求章节细纲，则用卷纲链路生成/刷新卷级 characterPlan.newCharacterCandidates；如果同时要求章节细纲，则先 generate_volume_outline_preview 刷新角色候选和卷级规划，再 generate_story_units_preview，随后逐章 generate_chapter_outline_preview 并把 volumeOutline/storyUnitPlan 传入每个单章步骤。',
           '用户要求“单元故事 / 支线故事 / 人物登场 / 人物情感 / 背景故事 / 丰富单元分类”时选择 outline_design，并编排 inspect_project_context -> generate_story_units_preview -> persist_story_units；只有用户明确要求同时重写/更新卷大纲时，才额外加入 persist_volume_outline；persist_volume_character_candidates 仍只在用户明确要求保存全部或选定候选角色时使用。',
           '用户要求“章节细纲 / 第 N 卷章节细纲 / 章节规划 / 重写章节细纲 / 重新生成章节细纲”，且没有明确说重写卷纲、重新拆成 N 章、改变章数或从头规划时，选择 outline_design，并优先承接 inspect_project_context 中已有 Volume.narrativePlan/storyUnitPlan；无论 chapterCount 多大，都使用 generate_chapter_outline_preview（每章一个步骤）-> merge_chapter_outline_previews -> persist_outline；不要追加末尾 validate_outline，不要重新生成卷大纲或单元故事。',
+          ...PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE,
           'HIGHER PRIORITY chapter-outline scope rule: “重写第一卷的章节细纲 / 重写章节细纲 / 重新生成章节细纲” means replace chapter outlines only. It does not mean “重写卷纲”, “重新拆分章节结构”, “重写单元故事”, or “改变章数”.',
           '用户明确要求“重写卷纲 / 重写卷细纲 / 从头规划卷细纲 / 重新拆成 N 章 / 改变章节数 / 重新规划章数 / 重新划分单元故事”时选择 outline_design，并先重建 generate_volume_outline_preview -> generate_story_units_preview；然后逐章使用 generate_chapter_outline_preview（每章一个步骤）-> merge_chapter_outline_previews -> persist_outline；若完整 outline_preview 中含 newCharacterCandidates 且工具可用，也不要自动追加 persist_volume_character_candidates，除非用户明确要求保存候选角色；不要追加末尾 validate_outline，不要误判为 write_chapter。',
           '凡是规划 split_volume_to_chapters 且能确定 chapterCount=N，必须显式返回 N 个 generate_chapter_outline_preview 步骤，chapterNo 从 1 到 N 连续；merge_chapter_outline_previews.args.previews 必须按顺序包含这 N 个步骤的输出引用。不要省略为“批量生成”或等待后端展开。',

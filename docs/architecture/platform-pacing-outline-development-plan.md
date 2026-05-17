@@ -347,7 +347,7 @@ flowchart TD
 
 目标：让 Planner 能表达平台目标，但不改变现有章节细纲链路约束。
 
-- [ ] PPO-P4-001 Planner 输出平台 key
+- [x] PPO-P4-001 Planner 输出平台 key
   - 文件：
     - `apps/api/src/modules/agent-runs/agent-planner.service.ts`
     - `apps/api/src/modules/agent-runs/planner-graph/supervisors/outline-supervisor.ts`
@@ -359,6 +359,9 @@ flowchart TD
     - “按起点节奏重写第一卷卷纲”计划包含 `platformPlanningProfileKey=qidian_like`，且只走卷纲工具。
     - “按晋江向强化关系递进”计划包含 `platformPlanningProfileKey=jinjiang_like`。
     - “按知乎故事反转节奏做 12 章短篇”计划包含 `platformPlanningProfileKey=zhihu_story_like`。
+  - 实施记录：
+    - Planner 系统提示已加入 `platformPlanningProfileKey` 结构化输出指导和全部合法 key；平台自然语言别名仍由 LLM Planner 判断，后端未新增关键词解析。
+    - 已补 guidance 测试覆盖番茄向、起点向、晋江向、知乎故事向示例和“不新增后端关键词解析”约束。
 
 - [ ] PPO-P4-002 更新 outline tool bundle 指导
   - 文件：
