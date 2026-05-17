@@ -376,7 +376,7 @@ flowchart TD
     - outline tool bundle 已补平台画像只影响生成策略和质量复核的说明。
     - chapter outline bundle 已明确即使平台画像或 60 章任务也必须保持逐章 `generate_chapter_outline_preview` -> `merge_chapter_outline_previews` -> `persist_outline`，并继续 deny batch 工具。
 
-- [ ] PPO-P4-003 PlanValidator 保护平台参数
+- [x] PPO-P4-003 PlanValidator 保护平台参数
   - 文件：
     - `apps/api/src/modules/agent-runs/planner-graph/plan-validator.service.ts`
   - 任务：
@@ -385,6 +385,10 @@ flowchart TD
   - 验收：
     - 同一计划前半段 `fanqie_like`、后半段 `qidian_like` 时失败，除非用户明确要求比较两套预览且不进入同一 persist。
     - 未提供平台 key 时不阻断，使用上下文默认值。
+  - 实施记录：
+    - PlanValidator 已校验所有步骤参数中的 `platformPlanningProfileKey` 必须是合法规划画像 key。
+    - 同一 outline 持久化链路内出现多个不同平台 key 会前置失败；没有持久化的多版本只读预览不阻断。
+    - 已补测试覆盖非法 key、合法同 key、持久化链路冲突、无持久化比较预览。
 
 ### P5：前端配置
 

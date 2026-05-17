@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { IMPORT_ASSET_TYPES, type ImportAssetType } from '../../agent-tools/tools/import-preview.types';
+import { isPlatformPlanningProfileKey } from '../../agent-tools/tools/platform-planning-profiles';
 import type { AgentContextV2 } from '../agent-context-builder.service';
 import type { AgentPlanSpec } from '../agent-planner.service';
 import type { RouteDecision, SelectedToolBundle } from './planner-graph.state';
@@ -59,6 +60,15 @@ const SEGMENT_CHAPTER_OUTLINE_BATCHES_TOOL = 'segment_chapter_outline_batches';
 const GENERATE_CHAPTER_OUTLINE_BATCH_PREVIEW_TOOL = 'generate_chapter_outline_batch_preview';
 const MERGE_CHAPTER_OUTLINE_BATCH_PREVIEWS_TOOL = 'merge_chapter_outline_batch_previews';
 const PERSIST_VOLUME_CHARACTER_CANDIDATES_TOOL = 'persist_volume_character_candidates';
+const PERSIST_VOLUME_OUTLINE_TOOL = 'persist_volume_outline';
+const PERSIST_OUTLINE_TOOL = 'persist_outline';
+const PERSIST_STORY_UNITS_TOOL = 'persist_story_units';
+const PLATFORM_AWARE_OUTLINE_TOOLS = new Set([
+  GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL,
+  GENERATE_STORY_UNITS_PREVIEW_TOOL,
+  GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL,
+]);
+const OUTLINE_PERSIST_TOOLS = new Set([PERSIST_VOLUME_OUTLINE_TOOL, PERSIST_OUTLINE_TOOL, PERSIST_STORY_UNITS_TOOL]);
 
 interface ChapterRange {
   start: number;
@@ -71,6 +81,7 @@ export class PlanValidatorService {
     const plan = this.rawPlan(input.data);
     if (!plan) return;
     this.assertBundleTools(plan, input.selectedBundle);
+    this.assertPlatformPlanningProfileKeys(plan);
     this.assertVolumeCharacterCandidateSelection(plan);
     this.assertRouteBoundaries(plan, input.route, input.context);
     this.assertImportScope(plan, input.route, input.context);
@@ -80,6 +91,7 @@ export class PlanValidatorService {
     this.assertBundleTools(input.plan, input.selectedBundle, { allowPlannerInjectedQualityTools: true });
     this.assertWriteApproval(input.plan);
     this.assertVolumeCharacterCandidateSelection(input.plan);
+    this.assertPlatformPlanningProfileKeys(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
     this.assertImportScope(input.plan, input.route, input.context);
   }
@@ -120,6 +132,25 @@ export class PlanValidatorService {
     });
     if (invalid.length) {
       throw new Error('PlanValidator blocked persist_volume_character_candidates without explicit approvedCandidateIds/approvedCandidateNames or approveAll=true.');
+    }
+  }
+
+  private assertPlatformPlanningProfileKeys(plan: AgentPlanSpec): void {
+    const keyedOutlineSteps: Array<{ stepNo: number; key: string }> = [];
+    for (const step of plan.steps) {
+      const key = step.args?.platformPlanningProfileKey;
+      if (key === undefined || key === null || key === '') continue;
+      if (!isPlatformPlanningProfileKey(key)) {
+        throw new Error(`PlanValidator blocked invalid platformPlanningProfileKey at step ${step.stepNo}: ${String(key)}.`);
+      }
+      if (PLATFORM_AWARE_OUTLINE_TOOLS.has(step.tool)) keyedOutlineSteps.push({ stepNo: step.stepNo, key });
+    }
+
+    const distinct = [...new Set(keyedOutlineSteps.map((item) => item.key))];
+    if (distinct.length <= 1) return;
+    const entersOutlinePersistChain = plan.steps.some((step) => OUTLINE_PERSIST_TOOLS.has(step.tool));
+    if (entersOutlinePersistChain) {
+      throw new Error(`PlanValidator blocked conflicting platformPlanningProfileKey values in one outline persistence chain: ${distinct.join(', ')}.`);
     }
   }
 
