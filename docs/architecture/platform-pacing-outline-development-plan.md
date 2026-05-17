@@ -1,6 +1,6 @@
 # 平台节奏驱动卷纲与章节细纲开发计划
 
-> 状态：待实现开发计划
+> 状态：P0-P5 已完成；P6 为后续可选扩展
 > 日期：2026-05-17
 > 任务前缀：`PPO`，即 Platform Pacing Outline
 > 范围：卷大纲、单元故事、逐章章节细纲、章节细纲 LLM 质量复核、项目创作档案平台配置
@@ -482,10 +482,10 @@ flowchart TD
 
 ### 7.6 回归测试
 
-- [ ] `pnpm --dir apps/api test:agent`
-- [ ] `pnpm --dir apps/api build`
-- [ ] `pnpm --dir apps/web build`
-- [ ] `git diff --check`
+- [x] `pnpm --dir apps/api test:agent`
+- [x] `pnpm --dir apps/api build`
+- [x] `pnpm --dir apps/web build`
+- [x] `git diff --check`
 
 如需 Web/UI 真实测试，必须按项目要求使用根目录 Docker Compose 启动程序，不使用单独前端 dev server 代替。
 
