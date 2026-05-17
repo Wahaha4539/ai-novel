@@ -427,11 +427,12 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 4000),
       '',
-      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有 storyUnitPlan 字段）：',
+      '平台节奏策略（项目内部创作参考，不代表官方标准；必须落入 storyUnitPlan.planningPrinciple、purposeMix、mainlineSegments、units 和 chapterAllocation，不得新增顶层字段）：',
       this.safeJson({
         key: platformPlanningProfile.key,
         name: platformPlanningProfile.name,
         marketPositioning: platformPlanningProfile.marketPositioning,
+        storyUnitDirectives: platformPlanningProfile.storyUnitDirectives,
         defaults: platformPlanningProfile.defaults,
       }, 2000),
       '',

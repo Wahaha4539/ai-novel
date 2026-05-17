@@ -101,8 +101,34 @@ test('story units prompt uses inspect context platform profile when explicit key
     context: contextWithDefaultFanqie(),
   }, 1, 4, { volumeNo: 1, chapterCount: 4, narrativePlan: {} });
 
-  assert.match(prompt, /平台规划画像/);
+  assert.match(prompt, /平台节奏策略/);
   assert.match(prompt, /"key": "fanqie_like"/);
+});
+
+test('story units prompt injects distinct story unit directives for major planning profiles', () => {
+  const tool = new GenerateStoryUnitsPreviewTool({} as never);
+  const expectations: Array<[string, RegExp]> = [
+    ['fanqie_like', /回报周期/],
+    ['qidian_like', /成长台阶/],
+    ['jinjiang_like', /关系推进/],
+    ['feilu_like', /概念卖点/],
+    ['zhihu_story_like', /误判加深/],
+  ];
+
+  for (const [key, expectedDirective] of expectations) {
+    const prompt = (tool as unknown as {
+      buildUserPrompt(args: Record<string, unknown>, volumeNo: number, chapterCount: number, volumeOutline: Record<string, unknown>): string;
+    }).buildUserPrompt({
+      context: contextWithDefaultFanqie(),
+      platformPlanningProfileKey: key,
+    }, 1, 4, { volumeNo: 1, chapterCount: 4, narrativePlan: {} });
+
+    assert.match(prompt, /storyUnitDirectives/);
+    assert.match(prompt, expectedDirective, `${key} should inject its story unit strategy`);
+    assert.match(prompt, /planningPrinciple/);
+    assert.match(prompt, /chapterAllocation/);
+    assert.match(prompt, /不得新增顶层字段/);
+  }
 });
 
 test('chapter outline prompt uses explicit platform key over inspect context profile', () => {

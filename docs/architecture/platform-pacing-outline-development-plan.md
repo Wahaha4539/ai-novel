@@ -279,7 +279,7 @@ flowchart TD
     - prompt 明确要求平台策略落入 `volume.narrativePlan` 现有字段，不新增顶层字段。
     - 已补番茄向、起点向、晋江向、飞卢向、知乎故事向的卷级策略快照断言。
 
-- [ ] PPO-P2-002 单元故事注入平台策略
+- [x] PPO-P2-002 单元故事注入平台策略
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/generate-story-units-preview.tool.ts`
   - 任务：
@@ -289,6 +289,9 @@ flowchart TD
     - 生成的 `storyUnitPlan.planningPrinciple` 和 `purposeMix` 能体现目标画像策略。
     - `chapterAllocation` 仍连续覆盖 `1..chapterCount`。
     - 不在 storyUnitPlan 中偷偷新增未进入卷级候选的重要角色。
+  - 实施记录：
+    - `generate_story_units_preview` 已注入 `storyUnitDirectives` 和默认节奏参数，并要求策略落入 `storyUnitPlan.planningPrinciple`、`purposeMix`、`units` 和 `chapterAllocation`。
+    - 已补番茄向、起点向、晋江向、飞卢向、知乎故事向的单元故事策略快照断言。
 
 - [ ] PPO-P2-003 单章细纲注入平台策略
   - 文件：
