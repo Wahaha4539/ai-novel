@@ -15,6 +15,7 @@ export interface ChapterOutlineQualityReviewOptions {
   task: string;
   target: Record<string, unknown>;
   output: unknown;
+  plotMechanismCandidates?: unknown;
   volumeSummary: unknown;
   storyUnitSlice: unknown;
   characterSourceWhitelist: unknown;
@@ -90,6 +91,7 @@ export function buildChapterOutlineQualityReviewMessages(options: ChapterOutline
           'Do not rewrite content. Report specific failed points with chapterNo, path, message, suggestion, and short evidence.',
         ],
         volumeSummary: options.volumeSummary,
+        plotMechanismCandidates: options.plotMechanismCandidates ?? [],
         storyUnitSlice: options.storyUnitSlice,
         characterSourceWhitelist: options.characterSourceWhitelist,
         outlineOutput: options.output,
@@ -123,6 +125,8 @@ export function buildChapterOutlineQualityRubric(): string[] {
     'Reader hook and foreshadow: hook, concreteClues, laterUse, handoffToNextChapter, and nextImmediatePressure should carry a concrete question, cost, clue, emotional sting, or rule/world change. Reject only if they are so generic that the next chapter cannot know what to carry forward.',
     'Continuity: entryState, exitState, handoffToNextChapter, openLoops, closedLoops, and continuityState must let adjacent chapters connect without guessing.',
     'Character execution: cast functions, actionBeatRefs, sceneBeatRefs, entryState, and exitState must match the chapter action. Temporary characters must remain one-off unless explicitly marked needs_approval upstream.',
+    'Plot mechanisms: when candidate plot mechanisms are provided, any used mechanism must serve the chapter objective, create an irreversible information/relationship/resource/risk/status/knowledge/world-rule change, preserve character consistency, and be rewritten into current-story causality rather than pasted as mechanism source text.',
+    'Plot mechanisms are optional planning assets. Do not reject merely because no mechanism is used; reject only when a used mechanism is decorative, pasted, inconsistent, or fails to affect outline/actionBeats/sceneBeats/concreteClues/characterShift/irreversibleConsequence/handoffToNextChapter.',
     'Reject as error only for semantic gaps that would force the next writer/LLM to invent major missing plot action or continuity. Use warnings for weaker but still draftable writing.',
   ];
 }

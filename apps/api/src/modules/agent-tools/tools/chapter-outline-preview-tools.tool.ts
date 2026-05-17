@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { StructuredLogger } from '../../../common/logging/structured-logger';
 import { LlmGatewayService, LlmJsonInvalidError } from '../../llm/llm-gateway.service';
 import type { LlmChatMessage, LlmChatOptions } from '../../llm/dto/llm-chat.dto';
 import { DEFAULT_LLM_TIMEOUT_MS } from '../../llm/llm-timeout.constants';
 import { BaseTool, ToolContext } from '../base-tool';
+import { PlotMechanismsService, type PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
 import type { ToolManifestV2 } from '../tool-manifest.types';
 import type { ChapterOutlineBatchQualityReview } from './chapter-outline-batch-contracts';
 import { assertCompleteChapterCraftBrief } from './chapter-craft-brief-contracts';
@@ -142,7 +143,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     sideEffects: this.sideEffects,
   };
 
-  constructor(private readonly llm: LlmGatewayService) {}
+  constructor(
+    private readonly llm: LlmGatewayService,
+    @Optional() private readonly plotMechanismsService?: PlotMechanismsService,
+  ) {}
 
   async run(args: GenerateChapterOutlinePreviewInput, context: ToolContext): Promise<ChapterOutlinePreviewOutput> {
     const volumeNo = this.positiveInt(args.volumeNo, 'volumeNo') ?? 1;
@@ -161,9 +165,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       timeoutMs: streamPhaseTimeoutMs(CHAPTER_OUTLINE_PREVIEW_LLM_TIMEOUT_MS),
     });
     const previousUnitChapters = this.collectPreviousUnitChapters(args, context, volumeNo, chapterNo, chapterCount);
+    const plotMechanismCandidates = await this.loadPlotMechanismCandidates(context.projectId);
     const messages = [
       { role: 'system' as const, content: this.buildSystemPrompt() },
-      { role: 'user' as const, content: this.buildUserPrompt(args, volumeNo, chapterNo, chapterCount, previousUnitChapters) },
+      { role: 'user' as const, content: this.buildUserPrompt(args, volumeNo, chapterNo, chapterCount, previousUnitChapters, plotMechanismCandidates) },
     ];
     const maxTokens = chapterOutlinePreviewOutputTokenBudget();
     const jsonSchema = this.buildResponseJsonSchema();
@@ -176,6 +181,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       chapterCount,
       previousChapterNo: Number(this.asRecord(args.previousChapter).chapterNo) || null,
       previousUnitChapterNos: previousUnitChapters.map((chapter) => Number(this.asRecord(chapter).chapterNo)).filter((item) => Number.isInteger(item)),
+      plotMechanismCandidateCount: plotMechanismCandidates.length,
       timeoutMs: CHAPTER_OUTLINE_PREVIEW_LLM_TIMEOUT_MS,
       timeoutKind: 'stream_idle',
       streamIdleTimeoutMs: CHAPTER_OUTLINE_PREVIEW_LLM_TIMEOUT_MS,
@@ -254,7 +260,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
         logger: this.logger,
       });
       let regeneratedForQuality = false;
-      let qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context);
+      let qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates);
       if (!qualityReview.valid) {
         regeneratedForQuality = true;
         await context.updateProgress?.({
@@ -274,6 +280,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
             qualityReview,
             characterCatalog,
             previousUnitChapters,
+            plotMechanismCandidates,
           });
         const regenerationResponse = await this.chatChapterOutlineJson(
           regenerationMessages,
@@ -338,7 +345,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
           initialModel: regenerationResponse.result.model,
           logger: this.logger,
         });
-        qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context);
+        qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates);
         if (!qualityReview.valid) {
           throw new Error(`generate_chapter_outline_preview LLM quality validation failed after retry: ${formatChapterOutlineQualityIssues(qualityReview)}`);
         }
@@ -461,11 +468,13 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     chapterCount: number,
     characterCatalog: CharacterReferenceCatalog,
     context: ToolContext,
+    plotMechanismCandidates: PlotMechanismCandidate[] = [],
   ): Promise<ChapterOutlineBatchQualityReview> {
     return reviewChapterOutlineQuality(this.llm, context, {
       task: 'Review this generated single chapter outline before it can enter approval/write or downstream drafting flow.',
       target: { volumeNo, chapterCount, chapterNo, chapterRange: { start: chapterNo, end: chapterNo } },
       output: this.compactQualityReviewOutput(output),
+      plotMechanismCandidates: this.compactPlotMechanismCandidates(plotMechanismCandidates),
       volumeSummary: this.compactVolumeForPrompt(output.volume),
       storyUnitSlice: output.chapter.craftBrief?.storyUnit ?? args.storyUnitPlan ?? {},
       characterSourceWhitelist: {
@@ -758,6 +767,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     qualityReview: ChapterOutlineBatchQualityReview;
     characterCatalog: CharacterReferenceCatalog;
     previousUnitChapters: unknown[];
+    plotMechanismCandidates: PlotMechanismCandidate[];
   }): Array<{ role: 'system' | 'user'; content: string }> {
     return [
       {
@@ -777,6 +787,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
           target: { volumeNo: input.volumeNo, chapterNo: input.chapterNo, chapterCount: input.chapterCount },
           qualityRubric: buildChapterOutlineQualityRubric(),
           qualityIssuesToFix: input.qualityReview.issues.filter((issue) => issue.severity === 'error'),
+          plotMechanismCandidates: this.compactPlotMechanismCandidates(input.plotMechanismCandidates),
           rejectedOutput: this.compactQualityReviewOutput(input.rejectedOutput),
           volume: this.compactVolumeForPrompt(input.rejectedOutput.volume),
           storyUnit: input.rejectedOutput.chapter.craftBrief?.storyUnit ?? input.args.storyUnitPlan ?? null,
@@ -792,6 +803,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
             'Every chapter must include title, objective, conflict, hook, outline, expectedWordCount, and complete craftBrief.',
             'Every craftBrief.actionBeats item must be a concrete executable beat with actor, visible action, object/target, obstacle or result.',
             'Every sceneBeats.visibleAction must describe a visible action that can be drafted directly into prose.',
+            'If using plot mechanisms, rewrite 1-3 candidates into outline/craftBrief causality; do not paste mechanism source text. If none fit, leave them unused and say why in risks.',
             'Maintain entryState, exitState, handoffToNextChapter, openLoops, closedLoops, and continuityState so adjacent chapters can continue.',
           ],
           requiredJsonShape: { volume: this.compactVolumeForPrompt(input.rejectedOutput.volume), chapter: input.rejectedOutput.chapter, risks: [] },
@@ -955,6 +967,8 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '生成前先在内部完成章节设计检查，但不要把检查项作为额外字段输出；所有结果必须落入 objective、conflict、hook、outline 和 craftBrief 现有字段。',
       '章节设计检查包含：主要事件链、主角表层目标与深层驱动力、外部/关系/认知阻碍、冲突升级、读者期待点、伏笔或情绪锚点、章末钩子。',
       'outline、actionBeats、sceneBeats 必须呈现递进链：开场处境或目标 -> 触发冲突 -> 阻力升级或权威/代价显形 -> 转折/发现/失控 -> 不可逆结果和下一章压力；可按题材调整，但不能是并列流水账。',
+      '候选剧情机制是只读计划资产，不是正文模板，也不是 LLM 失败后的补剧情 fallback。若用户提示中提供候选机制，每章最多选择 1-3 个，必须改写进本章 outline、craftBrief.actionBeats、sceneBeats、concreteClues、characterShift、irreversibleConsequence、handoffToNextChapter 等现有字段；不得新增 craftBrief 字段。',
+      '如果候选剧情机制都不适合当前章，可以不用，并在 risks 中说明原因；不得为了使用机制牺牲人物一致性，不得硬贴机制原文。',
       'visibleGoal 写主角眼前可执行目标；hiddenEmotion 写更深层恐惧、渴望、自我怀疑或认知裂缝；coreConflict 和 sceneBeats.obstacle 写清阻碍如何逼迫选择。',
       'craftBrief 必须包含 visibleGoal、hiddenEmotion、coreConflict、mainlineTask、subplotTasks、storyUnit、actionBeats、sceneBeats、concreteClues、dialogueSubtext、characterShift、irreversibleConsequence、progressTypes、entryState、exitState、openLoops、closedLoops、handoffToNextChapter、continuityState。',
       'craftBrief 必须包含 characterExecution：povCharacter、cast、relationshipBeats、newMinorCharacters。',
@@ -977,7 +991,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     ].join('\n');
   }
 
-  private buildUserPrompt(args: GenerateChapterOutlinePreviewInput, volumeNo: number, chapterNo: number, chapterCount: number, previousUnitChapters: unknown[] = []): string {
+  private buildUserPrompt(args: GenerateChapterOutlinePreviewInput, volumeNo: number, chapterNo: number, chapterCount: number, previousUnitChapters: unknown[] = [], plotMechanismCandidates: PlotMechanismCandidate[] = []): string {
     const context = this.asRecord(args.context);
     const project = this.asRecord(context.project);
     const volumes = Array.isArray(context.volumes) ? context.volumes.map((item) => this.asRecord(item)) : [];
@@ -1044,10 +1058,38 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '- 写清冲突升级：至少让一个压力从小到大升级，并在 sceneBeats.obstacle、turningPoint、partResult 中落到可见动作和结果。',
       '- 写清读者期待点与伏笔锚点：hook、concreteClues、laterUse 要服务后续回收、反转、情绪刺点或世界观问题。',
       '',
+      '候选剧情机制（只读计划资产，不是正文模板；最多选 1-3 个，也可以不用）：',
+      this.safeJson(this.compactPlotMechanismCandidates(plotMechanismCandidates), 10000),
+      '机制使用要求：',
+      '- 必须服务本章 objective、conflict、hook 或 craftBrief，不得随机拼贴。',
+      '- 必须带来信息、关系、资源、风险、地位、认知或世界规则变化之一，并落到不可逆后果或下一章压力。',
+      '- 不得牺牲人物一致性，不得把机制原文复制成正文式段落。',
+      '- 如果没有合适机制，可以不使用，并在 risks 中说明。',
+      '',
       `请严格只返回第 ${chapterNo} 章，不要输出章节数组；chapterNo 必须是 ${chapterNo}，volumeNo 必须是 ${volumeNo}，volume.chapterCount 必须是 ${chapterCount}。`,
       '本章 craftBrief.storyUnit 必须使用上方“本章应承接的单元故事”的 unitId、chapterRange 和主线段服务关系；不要在章节细纲里创造新的单元故事或新的主线段。',
       '若上下文不足，把风险写入 risks，但仍输出完整单章细纲和 craftBrief。',
     ].join('\n');
+  }
+
+  private async loadPlotMechanismCandidates(projectId: string): Promise<PlotMechanismCandidate[]> {
+    if (!this.plotMechanismsService) return [];
+    const result = await this.plotMechanismsService.selectCandidates({ projectId, limit: 12 });
+    return result.candidates.slice(0, 12);
+  }
+
+  private compactPlotMechanismCandidates(candidates: PlotMechanismCandidate[]): Array<Record<string, unknown>> {
+    return candidates.slice(0, 12).map((candidate) => ({
+      id: candidate.id,
+      patternType: candidate.patternType,
+      name: candidate.name,
+      applicableScenes: candidate.applicableScenes.slice(0, 8),
+      structure: candidate.structure,
+      pacingAdvice: candidate.pacingAdvice,
+      emotionalAdvice: candidate.emotionalAdvice,
+      conflictAdvice: candidate.conflictAdvice,
+      sourceTrace: candidate.sourceTrace,
+    }));
   }
 
   private collectPreviousUnitChapters(args: GenerateChapterOutlinePreviewInput, context: ToolContext, volumeNo: number, chapterNo: number, chapterCount: number): unknown[] {

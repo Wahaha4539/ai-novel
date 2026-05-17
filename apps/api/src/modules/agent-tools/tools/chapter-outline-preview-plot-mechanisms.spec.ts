@@ -1,0 +1,385 @@
+import assert from 'node:assert/strict';
+import type { ToolContext } from '../base-tool';
+import { buildChapterOutlineQualityRubric } from './chapter-outline-quality-review';
+import { GenerateChapterOutlinePreviewTool } from './chapter-outline-preview-tools.tool';
+import type { PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
+
+type TestCase = { name: string; run: () => void | Promise<void> };
+
+const tests: TestCase[] = [];
+
+function test(name: string, run: TestCase['run']) {
+  tests.push({ name, run });
+}
+
+function candidate(index: number, overrides: Partial<PlotMechanismCandidate> = {}): PlotMechanismCandidate {
+  return {
+    id: `candidate-${index}`,
+    patternType: 'plot_mystery',
+    name: `公平线索翻转 ${index}`,
+    applicableScenes: ['clue', 'chapter-middle'],
+    structure: { mechanism: `第 ${index} 个机制：可见线索在阻力升级后改变含义。` },
+    pacingAdvice: { intensity: 3, bestPosition: ['middle'] },
+    emotionalAdvice: { targetMood: ['suspense'], tonalRisk: '不要靠藏信息制造反转。' },
+    conflictAdvice: { avoid: ['unfair hidden clue'], pressureSource: '证词矛盾' },
+    sourceTrace: { sourceType: 'chapter_pattern', sourceId: `candidate-${index}`, projectId: 'project-a' },
+    ...overrides,
+  };
+}
+
+function createToolHarness(input: {
+  candidates?: PlotMechanismCandidate[];
+  chapterResponses?: unknown[];
+  qualityResponses?: unknown[];
+}) {
+  const generationPrompts: string[] = [];
+  const qualityPrompts: string[] = [];
+  const selectInputs: unknown[] = [];
+  const chapterResponses = [...(input.chapterResponses ?? [{ chapter: createOutlineChapter(1), risks: [] }])];
+  const qualityResponses = [...(input.qualityResponses ?? [passingQualityReview()])];
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: Record<string, unknown>) {
+      const schema = options.jsonSchema as Record<string, unknown> | undefined;
+      if (schema?.name === 'chapter_outline_quality_review') {
+        qualityPrompts.push(messages[1]?.content ?? '');
+        return { data: qualityResponses.shift() ?? passingQualityReview(), result: { model: 'mock-quality' } };
+      }
+      generationPrompts.push(messages[1]?.content ?? '');
+      return {
+        data: chapterResponses.shift() ?? { chapter: createOutlineChapter(1), risks: [] },
+        result: { model: 'mock-generation', usage: { total_tokens: 88 }, rawPayloadSummary: { finishReason: 'stop' } },
+      };
+    },
+  };
+  const plotMechanismsService = {
+    async selectCandidates(args: unknown) {
+      selectInputs.push(args);
+      const candidates = input.candidates ?? [];
+      return {
+        candidates,
+        diagnostics: { totalActive: candidates.length, returned: candidates.length, capped: false },
+      };
+    },
+  };
+  return {
+    tool: new GenerateChapterOutlinePreviewTool(llm as never, plotMechanismsService as never),
+    generationPrompts,
+    qualityPrompts,
+    selectInputs,
+  };
+}
+
+function context(): ToolContext {
+  return {
+    agentRunId: 'run-plot-mechanism-outline',
+    projectId: 'project-a',
+    mode: 'plan',
+    approved: false,
+    outputs: {},
+    policy: {},
+  };
+}
+
+function outlineArgs(chapterNo = 1) {
+  return {
+    context: {
+      project: { title: '逆潮脊梁', genre: '悬疑', tone: '克制' },
+      characters: [{ name: '林澈' }, { name: '沈栖' }],
+    },
+    volumeOutline: createVolumeOutline(4),
+    instruction: '生成单章细纲',
+    volumeNo: 1,
+    chapterNo,
+    chapterCount: 4,
+  };
+}
+
+function createVolumeOutline(chapterCount: number) {
+  return {
+    volumeNo: 1,
+    title: '旧闸棚账册',
+    synopsis: '林澈追查旧闸棚账册缺页。',
+    objective: '拿到可公开的账册证据。',
+    chapterCount,
+    narrativePlan: createNarrativePlan(chapterCount),
+  };
+}
+
+function createNarrativePlan(chapterCount: number) {
+  return {
+    storyUnits: [{
+      unitId: 'v1_unit_01',
+      title: '旧闸棚账册',
+      chapterRange: { start: 1, end: chapterCount },
+      localGoal: '拿到账册被改的第一份证据',
+      localConflict: '巡检处封锁账房并登记所有靠近者',
+      serviceFunctions: ['mainline', 'relationship_shift', 'foreshadow'],
+      payoff: '林澈带走半页账纸但名字进入临检记录',
+      stateChangeAfterUnit: '调查从传闻变成可追查证据',
+    }],
+    characterPlan: createCharacterPlan(chapterCount),
+  };
+}
+
+function createCharacterPlan(chapterCount: number) {
+  return {
+    existingCharacterArcs: [
+      {
+        characterName: '林澈',
+        roleInVolume: '追查账册缺页的人',
+        entryState: '只握有传闻和一枚铜扣',
+        volumeGoal: '查清东闸封锁背后的真实名单',
+        pressure: '巡检处持续封锁账册',
+        keyChoices: ['是否公开半页账纸'],
+        firstActiveChapter: 1,
+        lastActiveChapter: chapterCount,
+        endState: '确认东闸名单与失踪案直接相关',
+      },
+      {
+        characterName: '沈栖',
+        roleInVolume: '在制度内协助主角的人',
+        entryState: '只愿在规则边界内提供有限帮助',
+        volumeGoal: '保护同僚并避免无辜者被牵连',
+        pressure: '巡检处要求她交出调阅记录',
+        keyChoices: ['是否隐瞒半页账纸去向'],
+        firstActiveChapter: 1,
+        lastActiveChapter: chapterCount,
+        endState: '愿意为林澈承担一次记录风险',
+      },
+    ],
+    newCharacterCandidates: [],
+    relationshipArcs: [{
+      participants: ['林澈', '沈栖'],
+      startState: '互相试探',
+      turnChapterNos: [1],
+      endState: '建立有限信任',
+    }],
+    roleCoverage: {
+      mainlineDrivers: ['林澈'],
+      antagonistPressure: ['沈栖'],
+      emotionalCounterweights: ['沈栖'],
+      expositionCarriers: ['沈栖'],
+    },
+  };
+}
+
+function createOutlineChapter(chapterNo: number, overrides: Record<string, unknown> = {}) {
+  return {
+    chapterNo,
+    volumeNo: 1,
+    title: `第 ${chapterNo} 章`,
+    objective: '核对半页账纸的真实来源',
+    conflict: '巡检处登记表和沈栖证词互相冲突',
+    hook: '半页账纸背面的旧签名指向下一章压力',
+    outline: '1. 林澈在旧闸棚核对半页账纸。\n2. 沈栖阻止他公开证据。\n3. 两人发现签名顺序被改。',
+    expectedWordCount: 2600,
+    craftBrief: createCraftBrief(chapterNo),
+    ...overrides,
+  };
+}
+
+function createCraftBrief(chapterNo: number) {
+  return {
+    visibleGoal: '核对半页账纸的真实来源',
+    hiddenEmotion: '林澈害怕证据再次被制度抹掉',
+    coreConflict: '公开证据会暴露沈栖的调阅风险',
+    mainlineTask: '确认旧闸棚账册缺页与东闸名单有关',
+    subplotTasks: ['推进林澈和沈栖的有限信任'],
+    storyUnit: {
+      unitId: 'v1_unit_01',
+      title: '旧闸棚账册',
+      chapterRange: { start: 1, end: 4 },
+      chapterRole: '入局',
+      localGoal: '拿到账册被改的第一份证据',
+      localConflict: '巡检处封锁账房并登记所有靠近者',
+      serviceFunctions: ['mainline', 'relationship_shift', 'foreshadow'],
+      mainlineContribution: '半页账纸从传闻变成可核对证据',
+      characterContribution: '林澈从冲动公开转向先保护证据链',
+      relationshipContribution: '沈栖用一次冒险调阅换取有限信任',
+      worldOrThemeContribution: '展示旧闸棚调阅制度如何制造沉默',
+      unitPayoff: '林澈带走半页账纸但名字进入临检记录',
+      stateChangeAfterUnit: '调查从传闻变成可追查证据',
+    },
+    actionBeats: [
+      '林澈在旧闸棚灯下核对半页账纸，发现签名缺口和登记时辰对不上。',
+      '沈栖拦住他公开证据，指出巡检处会立刻追查调阅人。',
+      '两人改为复制签名顺序，确认旧签名会把下一章压力引向东闸名单。',
+    ],
+    sceneBeats: [
+      sceneBeat('arc-1', '1/3', '旧闸棚账房', '林澈核对半页账纸', '登记表缺页挡住证据链', '沈栖认出签名缺口', '证据从传闻变成可核对对象'),
+      sceneBeat('arc-2', '2/3', '账房后门', '沈栖阻止林澈公开证据', '巡检处脚步逼近', '林澈同意先保护调阅记录', '两人关系从互疑转为临时协作'),
+      sceneBeat('arc-3', '3/3', '旧闸棚外廊', '两人复制签名顺序', '雨水开始泡开账纸墨迹', '旧签名露出东闸名单缩写', '下一章必须追查名单原件'),
+    ],
+    characterExecution: {
+      povCharacter: '林澈',
+      cast: [
+        castMember('林澈', [1, 3], ['arc-1', 'arc-3']),
+        castMember('沈栖', [2, 3], ['arc-2', 'arc-3']),
+      ],
+      relationshipBeats: [{
+        participants: ['林澈', '沈栖'],
+        publicStateBefore: '互相试探',
+        trigger: '沈栖冒险指出签名缺口',
+        shift: '林澈承认她是在保护证据链',
+        publicStateAfter: '临时协作',
+      }],
+      newMinorCharacters: [],
+    },
+    concreteClues: [{ name: '半页账纸旧签名', sensoryDetail: '雨水泡开墨迹后露出东闸缩写', laterUse: '下一章追查东闸名单原件' }],
+    dialogueSubtext: '两人都在试探对方是否愿意承担记录风险',
+    characterShift: '林澈从急于公开转为先保护证据链',
+    irreversibleConsequence: '林澈名字进入临检记录，巡检处下一章会追查他',
+    progressTypes: ['info', 'relationship_shift'],
+    entryState: '林澈只握有半页账纸和传闻',
+    exitState: '林澈掌握东闸缩写但暴露在临检记录中',
+    openLoops: ['东闸名单原件在哪里'],
+    closedLoops: ['半页账纸确实来自旧闸棚账册'],
+    handoffToNextChapter: '下一章必须在巡检处追查临检记录前找到东闸名单原件',
+    continuityState: {
+      characterPositions: ['林澈和沈栖离开旧闸棚外廊'],
+      activeThreats: ['巡检处追查调阅记录'],
+      ownedClues: ['半页账纸旧签名'],
+      relationshipChanges: ['林澈和沈栖建立临时协作'],
+      nextImmediatePressure: '巡检处会沿临检记录追到林澈',
+    },
+  };
+}
+
+function sceneBeat(sceneArcId: string, scenePart: string, location: string, visibleAction: string, obstacle: string, turningPoint: string, partResult: string) {
+  return {
+    sceneArcId,
+    scenePart,
+    continuesFromChapterNo: null,
+    continuesToChapterNo: null,
+    location,
+    participants: ['林澈', '沈栖'],
+    localGoal: '确认半页账纸来源',
+    visibleAction,
+    obstacle,
+    turningPoint,
+    partResult,
+    sensoryAnchor: '潮湿账纸和旧墨味',
+  };
+}
+
+function castMember(characterName: string, actionBeatRefs: number[], sceneBeatRefs: string[]) {
+  return {
+    characterName,
+    source: 'existing',
+    functionInChapter: '推动账纸证据链',
+    visibleGoal: '保护可核对证据',
+    pressure: '巡检处追查调阅记录',
+    actionBeatRefs,
+    sceneBeatRefs,
+    entryState: '谨慎试探',
+    exitState: '承担临检压力',
+  };
+}
+
+function passingQualityReview() {
+  return { valid: true, summary: 'Chapter outline is draftable.', issues: [] };
+}
+
+function failingQualityReview() {
+  return {
+    valid: false,
+    summary: 'Plot mechanism was pasted without irreversible consequence.',
+    issues: [{
+      severity: 'error',
+      chapterNo: 1,
+      path: 'chapter.craftBrief.irreversibleConsequence',
+      message: 'The used plot mechanism does not create an irreversible chapter result.',
+      suggestion: 'Regenerate the chapter so the mechanism changes evidence, relationship, risk, or next pressure.',
+      evidence: 'No concrete consequence is visible.',
+    }],
+  };
+}
+
+test('generate_chapter_outline_preview prompt includes plot mechanism candidates and sourceTrace', async () => {
+  const harness = createToolHarness({ candidates: [candidate(1, { name: '证词互相打架' })] });
+
+  const result = await harness.tool.run(outlineArgs(), context());
+
+  assert.equal(result.chapter.chapterNo, 1);
+  assert.deepEqual(harness.selectInputs, [{ projectId: 'project-a', limit: 12 }]);
+  assert.match(harness.generationPrompts[0], /候选剧情机制/);
+  assert.match(harness.generationPrompts[0], /证词互相打架/);
+  assert.match(harness.generationPrompts[0], /sourceTrace/);
+  assert.match(harness.generationPrompts[0], /最多选 1-3 个/);
+  assert.match(harness.qualityPrompts[0], /plotMechanismCandidates/);
+  assert.match(harness.qualityPrompts[0], /Plot mechanisms/);
+});
+
+test('generate_chapter_outline_preview runs normally when plot mechanism candidates are empty', async () => {
+  const harness = createToolHarness({ candidates: [] });
+
+  const result = await harness.tool.run(outlineArgs(), context());
+
+  assert.equal(result.chapter.craftBrief?.irreversibleConsequence, '林澈名字进入临检记录，巡检处下一章会追查他');
+  assert.match(harness.generationPrompts[0], /候选剧情机制/);
+  assert.match(harness.generationPrompts[0], /\[\]/);
+});
+
+test('generate_chapter_outline_preview truncates excessive plot mechanism candidates in prompt', async () => {
+  const harness = createToolHarness({ candidates: Array.from({ length: 15 }, (_, index) => candidate(index + 1)) });
+
+  await harness.tool.run(outlineArgs(), context());
+
+  assert.match(harness.generationPrompts[0], /candidate-12/);
+  assert.doesNotMatch(harness.generationPrompts[0], /candidate-13/);
+});
+
+test('generate_chapter_outline_preview regenerates once after plot mechanism quality failure', async () => {
+  const harness = createToolHarness({
+    candidates: [candidate(1)],
+    chapterResponses: [
+      { chapter: createOutlineChapter(1, { title: '初版细纲' }), risks: [] },
+      { chapter: createOutlineChapter(1, { title: '重生细纲' }), risks: [] },
+    ],
+    qualityResponses: [failingQualityReview(), passingQualityReview()],
+  });
+
+  const result = await harness.tool.run(outlineArgs(), context());
+
+  assert.equal(result.chapter.title, '重生细纲');
+  assert.equal(harness.generationPrompts.length, 2);
+  assert.equal(harness.qualityPrompts.length, 2);
+  assert.match(result.risks.join('\n'), /requested one regeneration/);
+});
+
+test('generate_chapter_outline_preview throws when plot mechanism quality retry still fails', async () => {
+  const harness = createToolHarness({
+    candidates: [candidate(1)],
+    chapterResponses: [
+      { chapter: createOutlineChapter(1, { title: '初版细纲' }), risks: [] },
+      { chapter: createOutlineChapter(1, { title: '重试细纲' }), risks: [] },
+    ],
+    qualityResponses: [failingQualityReview(), failingQualityReview()],
+  });
+
+  await assert.rejects(
+    () => harness.tool.run(outlineArgs(), context()),
+    /quality validation failed after retry/,
+  );
+  assert.equal(harness.generationPrompts.length, 2);
+  assert.equal(harness.qualityPrompts.length, 2);
+});
+
+test('chapter outline quality rubric keeps plot mechanism checks in LLM rubric', () => {
+  const rubric = buildChapterOutlineQualityRubric().join('\n');
+
+  assert.match(rubric, /Plot mechanisms/);
+  assert.match(rubric, /Do not reject merely because no mechanism is used/);
+});
+
+async function main() {
+  for (const item of tests) {
+    await item.run();
+    console.log(`ok - ${item.name}`);
+  }
+}
+
+void main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

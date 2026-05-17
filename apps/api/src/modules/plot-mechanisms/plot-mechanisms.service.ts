@@ -14,6 +14,22 @@ export interface SelectPlotMechanismCandidatesInput {
   limit?: unknown;
 }
 
+export interface PlotMechanismCandidate {
+  id: string;
+  patternType: string;
+  name: string;
+  applicableScenes: string[];
+  structure: Record<string, unknown>;
+  pacingAdvice: Record<string, unknown>;
+  emotionalAdvice: Record<string, unknown>;
+  conflictAdvice: Record<string, unknown>;
+  sourceTrace: {
+    sourceType: 'chapter_pattern';
+    sourceId: string;
+    projectId: string;
+  };
+}
+
 @Injectable()
 export class PlotMechanismsService {
   constructor(

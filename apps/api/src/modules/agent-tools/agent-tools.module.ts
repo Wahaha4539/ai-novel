@@ -51,6 +51,7 @@ import { PersistWorldbuildingTool } from './tools/persist-worldbuilding.tool';
 import { PlotConsistencyCheckTool } from './tools/plot-consistency-check.tool';
 import { PolishChapterTool } from './tools/polish-chapter.tool';
 import { PostProcessChapterTool } from './tools/postprocess-chapter.tool';
+import { PlotMechanismsModule } from '../plot-mechanisms/plot-mechanisms.module';
 import { ReadSourceDocumentTool } from './tools/read-source-document.tool';
 import { ReportResultTool } from './tools/report-result.tool';
 import { RebuildMemoryTool } from './tools/rebuild-memory.tool';
@@ -72,7 +73,7 @@ import { ToolRegistryService } from './tool-registry.service';
 import { RelationshipGraphService } from './relationship-graph.service';
 
 @Module({
-  imports: [PrismaModule, LlmModule, GenerationModule, ValidationModule, MemoryModule, FactsModule, GuidedModule, QualityReportsModule, ScoringModule],
+  imports: [PrismaModule, LlmModule, GenerationModule, ValidationModule, MemoryModule, FactsModule, GuidedModule, QualityReportsModule, ScoringModule, PlotMechanismsModule],
   providers: [ToolRegistryService, RelationshipGraphService, EchoReportTool, ResolveChapterTool, ResolveCharacterTool, CharacterConsistencyCheckTool, PlotConsistencyCheckTool, CollectChapterContextTool, CollectTaskContextTool, GenerateContinuityPreviewTool, ValidateContinuityChangesTool, PersistContinuityChangesTool, GenerateTimelinePreviewTool, AlignChapterTimelinePreviewTool, ValidateTimelinePreviewTool, PersistTimelineEventsTool, WriteChapterTool, RewriteChapterTool, WriteChapterSeriesTool, PostProcessChapterTool, PolishChapterTool, FactValidationTool, AutoRepairChapterTool, AiQualityReviewTool, ExtractChapterFactsTool, RebuildMemoryTool, ReviewMemoryTool, InspectProjectContextTool, GenerateGuidedStepPreviewTool, ValidateGuidedStepPreviewTool, PersistGuidedStepResultTool, GenerateVolumeOutlinePreviewTool, GenerateStoryUnitsPreviewTool, PersistStoryUnitsTool, GenerateOutlinePreviewTool, SegmentChapterOutlineBatchesTool, GenerateChapterOutlineBatchPreviewTool, MergeChapterOutlineBatchPreviewsTool, GenerateChapterOutlinePreviewTool, MergeChapterOutlinePreviewsTool, GenerateWorldbuildingPreviewTool, GenerateStoryBiblePreviewTool, ValidateOutlineTool, ValidateWorldbuildingTool, ValidateStoryBibleTool, PersistWorldbuildingTool, PersistStoryBibleTool, PersistOutlineTool, PersistVolumeOutlineTool, PersistVolumeCharacterCandidatesTool, GenerateChapterCraftBriefPreviewTool, ValidateChapterCraftBriefTool, PersistChapterCraftBriefTool, ReviseChapterPassagePreviewTool, ApplyChapterPassageRevisionTool, ListSceneCardsTool, GenerateSceneCardsPreviewTool, ValidateSceneCardsTool, PersistSceneCardsTool, UpdateSceneCardTool, ScoreChapterCraftBriefTool, ReadSourceDocumentTool, AnalyzeSourceTextTool, BuildImportBriefTool, BuildImportPreviewTool, GenerateImportProjectProfilePreviewTool, GenerateImportOutlinePreviewTool, GenerateImportCharactersPreviewTool, GenerateImportWorldbuildingPreviewTool, GenerateImportWritingRulesPreviewTool, MergeImportPreviewsTool, CrossTargetConsistencyCheckTool, ValidateImportedAssetsTool, PersistProjectAssetsTool, ReportResultTool],
   exports: [ToolRegistryService],
 })
