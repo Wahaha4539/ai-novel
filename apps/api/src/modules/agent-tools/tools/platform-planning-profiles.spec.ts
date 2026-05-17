@@ -5,6 +5,7 @@ import {
   getPlatformPlanningProfile,
   isPlatformPlanningProfileKey,
   resolvePlatformPlanningProfile,
+  resolveToolPlatformPlanningProfile,
   validateCreativeProfilePlatformPlanningConfig,
 } from './platform-planning-profiles';
 import { PLATFORM_PROFILE_KEYS, isPlatformProfileKey } from '../../scoring/scoring-contracts';
@@ -172,6 +173,26 @@ test('planning profiles map only shared keys to existing scoring profiles', () =
   assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.qimao_like, undefined);
   assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.feilu_like, undefined);
   assert.equal(SCORING_PROFILE_BY_PLANNING_PROFILE.zhihu_story_like, undefined);
+});
+
+test('tool platform resolver prefers explicit key over inspect context profile', () => {
+  const contextProfile = getPlatformPlanningProfile('fanqie_like');
+  const profile = resolveToolPlatformPlanningProfile({
+    explicitKey: 'qidian_like',
+    context: { platformPlanningProfile: contextProfile },
+  });
+
+  assert.equal(profile.key, 'qidian_like');
+});
+
+test('tool platform resolver uses inspect context platform profile when explicit key is missing', () => {
+  const contextProfile = getPlatformPlanningProfile('zhihu_story_like');
+  const profile = resolveToolPlatformPlanningProfile({
+    context: { platformPlanningProfile: contextProfile },
+  });
+
+  assert.equal(profile.key, 'zhihu_story_like');
+  assert.match(profile.marketPositioning, /短篇悬念/);
 });
 
 for (const item of tests) {

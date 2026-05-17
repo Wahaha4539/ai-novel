@@ -10,6 +10,7 @@ import type { ToolManifestV2 } from '../tool-manifest.types';
 import { recordToolLlmUsage } from './import-preview-llm-usage';
 import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
 import { normalizeWithLlmRepair } from './structured-output-repair';
+import { resolveToolPlatformPlanningProfile } from './platform-planning-profiles';
 import {
   STORY_UNIT_MAINLINE_RELATIONS,
   STORY_UNIT_PURPOSES,
@@ -29,6 +30,7 @@ interface GenerateStoryUnitsPreviewInput {
   chapterCount?: number;
   densityPreference?: string;
   purposeMix?: Record<string, unknown> | Array<Record<string, unknown>>;
+  platformPlanningProfileKey?: string;
 }
 
 export interface StoryUnitsPreviewOutput {
@@ -57,6 +59,7 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       chapterCount: { type: 'number' as const },
       densityPreference: { type: 'string' as const },
       purposeMix: { type: ['object', 'array'] as const },
+      platformPlanningProfileKey: { type: 'string' as const },
     },
   };
   outputSchema = {
@@ -96,6 +99,7 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       volumeOutline: { source: 'previous_step', description: '可选。若用户明确重写卷大纲，可传 generate_volume_outline_preview.output.volume；否则工具会从 inspect_project_context.output.volumes 中读取目标卷。' },
       instruction: { source: 'user_message', description: '保留用户对单元故事密度、支线类型和人物情感的要求。' },
       chapterCount: { source: 'user_message', description: '若用户后续要章节细分，传入目标章节数；输出必须包含独立 chapterAllocation。' },
+      platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
     },
     examples: [
       {
@@ -403,6 +407,10 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
 
   private buildUserPrompt(args: GenerateStoryUnitsPreviewInput, volumeNo: number, chapterCount?: number, resolvedVolumeOutline: Record<string, unknown> = {}): string {
     const context = this.asRecord(args.context);
+    const platformPlanningProfile = resolveToolPlatformPlanningProfile({
+      explicitKey: args.platformPlanningProfileKey,
+      context,
+    });
     const project = this.asRecord(context.project);
     const explicitVolumeOutline = this.asRecord(args.volumeOutline);
     const volumeOutline = Object.keys(resolvedVolumeOutline).length ? resolvedVolumeOutline : explicitVolumeOutline;
@@ -418,6 +426,14 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       '',
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 4000),
+      '',
+      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有 storyUnitPlan 字段）：',
+      this.safeJson({
+        key: platformPlanningProfile.key,
+        name: platformPlanningProfile.name,
+        marketPositioning: platformPlanningProfile.marketPositioning,
+        defaults: platformPlanningProfile.defaults,
+      }, 2000),
       '',
       '上游卷大纲（必须先拆解其中的卷主线，再承接支线、角色规划和伏笔；不要重写卷大纲）：',
       this.safeJson(volumeOutline, 7000),

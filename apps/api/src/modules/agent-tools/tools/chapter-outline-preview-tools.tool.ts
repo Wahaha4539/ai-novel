@@ -18,6 +18,7 @@ import { ChapterContinuityState, ChapterCraftBrief, ChapterSceneBeat, ChapterSto
 import { recordToolLlmUsage } from './import-preview-llm-usage';
 import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
 import { assertChapterCharacterExecution, assertVolumeCharacterPlan, type CharacterReferenceCatalog } from './outline-character-contracts';
+import { resolveToolPlatformPlanningProfile } from './platform-planning-profiles';
 import { assertVolumeStoryUnitPlan, storyUnitForChapter, storyUnitServiceFunctions, type VolumeStoryUnitPlan } from './story-unit-contracts';
 import { normalizeWithLlmRepair } from './structured-output-repair';
 
@@ -41,6 +42,7 @@ interface GenerateChapterOutlinePreviewInput {
   chapterCount?: number;
   previousChapter?: Record<string, unknown>;
   previousUnitChapters?: unknown[];
+  platformPlanningProfileKey?: string;
 }
 
 interface MergeChapterOutlinePreviewsInput {
@@ -77,6 +79,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       chapterCount: { type: 'number' as const },
       previousChapter: { type: 'object' as const },
       previousUnitChapters: { type: 'array' as const, items: { type: 'object' as const } },
+      platformPlanningProfileKey: { type: 'string' as const },
     },
   };
   outputSchema = {
@@ -121,6 +124,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       chapterCount: { source: 'user_message', description: '目标全卷总章节数，用于 volume.chapterCount 和单元故事范围。' },
       previousChapter: { source: 'previous_step', description: '上一章 generate_chapter_outline_preview.output.chapter，用于接力连续性。' },
       previousUnitChapters: { source: 'runtime', description: '可选；同一 storyUnit 中已生成的前序单章细纲。工具也会从 ToolContext.outputs 自动收集并过滤同单元章节。' },
+      platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
     },
     examples: [
       {
@@ -993,6 +997,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
 
   private buildUserPrompt(args: GenerateChapterOutlinePreviewInput, volumeNo: number, chapterNo: number, chapterCount: number, previousUnitChapters: unknown[] = [], plotMechanismCandidates: PlotMechanismCandidate[] = []): string {
     const context = this.asRecord(args.context);
+    const platformPlanningProfile = resolveToolPlatformPlanningProfile({
+      explicitKey: args.platformPlanningProfileKey,
+      context,
+    });
     const project = this.asRecord(context.project);
     const volumes = Array.isArray(context.volumes) ? context.volumes.map((item) => this.asRecord(item)) : [];
     const upstreamVolumeOutline = this.asRecord(args.volumeOutline);
@@ -1012,6 +1020,14 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '',
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 3000),
+      '',
+      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有章节细纲和 craftBrief 字段）：',
+      this.safeJson({
+        key: platformPlanningProfile.key,
+        name: platformPlanningProfile.name,
+        marketPositioning: platformPlanningProfile.marketPositioning,
+        defaults: platformPlanningProfile.defaults,
+      }, 2000),
       '',
       '上游卷大纲（必须承接其主线、支线、角色规划和伏笔；不要重写卷级结构）：',
       this.safeJson({ volumeNo, title: targetVolume.title, synopsis: targetVolume.synopsis, objective: targetVolume.objective, narrativePlan: targetVolume.narrativePlan }, 4000),

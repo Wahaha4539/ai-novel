@@ -243,7 +243,7 @@ flowchart TD
     - `inspect_project_context` 已输出 `creativeProfile` 和解析后的 `platformPlanningProfile`。
     - 已新增定向测试覆盖项目默认番茄向、无创作档案回退通用长篇、自定义画像从 `generationDefaults.platformPlanningProfile` 解析。
 
-- [ ] PPO-P1-002 支持显式平台参数覆盖上下文默认值
+- [x] PPO-P1-002 支持显式平台参数覆盖上下文默认值
   - 文件：
     - `generate_volume_outline_preview.tool.ts`
     - `generate_story_units_preview.tool.ts`
@@ -255,6 +255,9 @@ flowchart TD
   - 验收：
     - `platformPlanningProfileKey=qidian_like` 时，即使项目默认是番茄向，也按起点向注入提示。
     - 缺少显式参数时使用 inspect 上下文中的平台画像。
+  - 实施记录：
+    - 三个生成工具已新增可选 `platformPlanningProfileKey` 输入，并通过统一 helper 解析显式 key、inspect 上下文画像和项目默认值。
+    - 已新增工具输入测试覆盖显式 key 覆盖项目默认值，以及缺省时使用 inspect 上下文画像。
 
 ### P2：卷纲、单元故事、逐章细纲 prompt 注入
 

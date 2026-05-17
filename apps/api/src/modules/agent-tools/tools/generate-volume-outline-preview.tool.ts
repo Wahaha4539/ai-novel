@@ -10,6 +10,7 @@ import { recordToolLlmUsage } from './import-preview-llm-usage';
 import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
 import { VOLUME_CHARACTER_ROLE_TYPES, type CharacterReferenceCatalog } from './outline-character-contracts';
 import { assertVolumeNarrativePlan } from './outline-narrative-contracts';
+import { resolveToolPlatformPlanningProfile } from './platform-planning-profiles';
 import { normalizeWithLlmRepair } from './structured-output-repair';
 
 const VOLUME_OUTLINE_PREVIEW_LLM_TIMEOUT_MS = DEFAULT_LLM_TIMEOUT_MS;
@@ -21,6 +22,7 @@ interface GenerateVolumeOutlinePreviewInput {
   instruction?: string;
   volumeNo?: number;
   chapterCount?: number;
+  platformPlanningProfileKey?: string;
 }
 
 export interface VolumeOutlinePreviewOutput {
@@ -40,6 +42,7 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       instruction: { type: 'string' as const },
       volumeNo: { type: 'number' as const },
       chapterCount: { type: 'number' as const },
+      platformPlanningProfileKey: { type: 'string' as const },
     },
   };
   outputSchema = {
@@ -75,6 +78,7 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       instruction: { source: 'user_message', description: '保留用户对卷号、章节数、节奏、风格和结构的要求。' },
       volumeNo: { source: 'user_message', description: '目标卷号。' },
       chapterCount: { source: 'user_message', description: '目标全卷章节数；只用于校验卷级角色/伏笔章节节点，不在本工具内固定单元故事范围。' },
+      platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
     },
     examples: [
       {
@@ -429,6 +433,10 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
 
   private buildUserPrompt(args: GenerateVolumeOutlinePreviewInput, volumeNo: number, chapterCount: number): string {
     const context = this.asRecord(args.context);
+    const platformPlanningProfile = resolveToolPlatformPlanningProfile({
+      explicitKey: args.platformPlanningProfileKey,
+      context,
+    });
     const project = this.asRecord(context.project);
     const volumes = Array.isArray(context.volumes) ? context.volumes.map((item) => this.asRecord(item)) : [];
     const targetVolume = volumes.find((item) => Number(item.volumeNo) === volumeNo) ?? {};
@@ -453,6 +461,14 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       '',
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 5000),
+      '',
+      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有卷纲字段）：',
+      this.safeJson({
+        key: platformPlanningProfile.key,
+        name: platformPlanningProfile.name,
+        marketPositioning: platformPlanningProfile.marketPositioning,
+        defaults: platformPlanningProfile.defaults,
+      }, 2000),
       '',
       '现有目标卷信息（只作定位和承接；若用户要求重写，应重新生成完整卷纲）：',
       this.safeJson({ volumeNo, title: targetVolume.title, synopsis: targetVolume.synopsis, objective: targetVolume.objective, chapterCount: targetVolume.chapterCount, narrativePlan: targetVolume.narrativePlan }, 4000),

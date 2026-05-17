@@ -69,6 +69,11 @@ export interface ValidateCreativeProfilePlatformPlanningInput {
   generationDefaults?: Record<string, unknown> | null;
 }
 
+export interface ResolveToolPlatformPlanningProfileInput {
+  explicitKey?: unknown;
+  context?: unknown;
+}
+
 export class PlatformPlanningProfileError extends Error {
   constructor(message: string) {
     super(message);
@@ -531,6 +536,45 @@ export function validateCreativeProfilePlatformPlanningConfig(input: ValidateCre
   }
 }
 
+export function resolveToolPlatformPlanningProfile(input: ResolveToolPlatformPlanningProfileInput): PlatformPlanningProfile {
+  const context = asRecord(input.context);
+  const creativeProfile = asRecord(context.creativeProfile);
+  const generationDefaults = asRecord(creativeProfile.generationDefaults);
+
+  if (input.explicitKey !== undefined && input.explicitKey !== null && input.explicitKey !== '') {
+    return resolvePlatformPlanningProfile({
+      explicitKey: input.explicitKey,
+      projectGenerationDefaults: generationDefaults,
+    });
+  }
+
+  if (context.platformPlanningProfile !== undefined && context.platformPlanningProfile !== null) {
+    return normalizeResolvedPlatformPlanningProfile(context.platformPlanningProfile);
+  }
+
+  return resolvePlatformPlanningProfile({
+    projectPlatformTarget: creativeProfile.platformTarget,
+    projectGenerationDefaults: generationDefaults,
+  });
+}
+
+export function normalizeResolvedPlatformPlanningProfile(value: unknown): PlatformPlanningProfile {
+  const record = requireRecord(value, 'platformPlanningProfile');
+  const key = assertPlatformPlanningProfileKey(record.key, 'platformPlanningProfile.key');
+  return {
+    key,
+    name: requireNonEmptyString(record.name, 'platformPlanningProfile.name'),
+    version: requireNonEmptyString(record.version, 'platformPlanningProfile.version'),
+    disclaimer: requireNonEmptyString(record.disclaimer, 'platformPlanningProfile.disclaimer'),
+    marketPositioning: requireNonEmptyString(record.marketPositioning, 'platformPlanningProfile.marketPositioning'),
+    volumeDirectives: requireNonEmptyStringArray(record.volumeDirectives, 'platformPlanningProfile.volumeDirectives'),
+    storyUnitDirectives: requireNonEmptyStringArray(record.storyUnitDirectives, 'platformPlanningProfile.storyUnitDirectives'),
+    chapterDirectives: requireNonEmptyStringArray(record.chapterDirectives, 'platformPlanningProfile.chapterDirectives'),
+    qualityRubricAdditions: requireNonEmptyStringArray(record.qualityRubricAdditions, 'platformPlanningProfile.qualityRubricAdditions'),
+    defaults: normalizeDefaults(record.defaults ?? {}),
+  };
+}
+
 function normalizeOptionalKey(value: unknown, field: string): PlatformPlanningProfileKey | null {
   if (value === undefined || value === null || value === '') return null;
   return assertPlatformPlanningProfileKey(value, field);
@@ -612,6 +656,12 @@ function requireRecord(value: unknown, field: string): Record<string, unknown> {
     throw new PlatformPlanningProfileError(`${field} must be a JSON object.`);
   }
   return value as Record<string, unknown>;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
 }
 
 function requireNonEmptyString(value: unknown, field: string): string {
