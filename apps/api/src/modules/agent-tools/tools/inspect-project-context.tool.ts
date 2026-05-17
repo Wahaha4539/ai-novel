@@ -2,9 +2,26 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BaseTool, ToolContext } from '../base-tool';
 import type { ToolManifestV2 } from '../tool-manifest.types';
+import {
+  PlatformPlanningProfile,
+  resolvePlatformPlanningProfile,
+} from './platform-planning-profiles';
 
 interface InspectProjectContextOutput {
   project: { id: string; title: string; genre: string | null; theme: string | null; tone: string | null; synopsis: string | null; outline: string | null };
+  creativeProfile: {
+    audienceType: string | null;
+    platformTarget: string | null;
+    sellingPoints: string[];
+    pacingPreference: string | null;
+    targetWordCount: number | null;
+    chapterWordCount: number | null;
+    contentRating: string | null;
+    centralConflict: Record<string, unknown>;
+    generationDefaults: Record<string, unknown>;
+    validationDefaults: Record<string, unknown>;
+  };
+  platformPlanningProfile: PlatformPlanningProfile;
   volumes: Array<{ id: string; volumeNo: number; title: string | null; synopsis: string | null; objective: string | null; chapterCount: number | null; narrativePlan: unknown }>;
   existingChapters: Array<{ chapterNo: number; title: string | null; objective: string | null; conflict: string | null; outline: string | null }>;
   characters: Array<{
@@ -46,9 +63,11 @@ export class InspectProjectContextTool implements BaseTool<Record<string, never>
   inputSchema = { type: 'object' as const };
   outputSchema = {
     type: 'object' as const,
-    required: ['project', 'volumes', 'existingChapters', 'characters', 'relationships', 'characterStates', 'lorebookEntries'],
+    required: ['project', 'creativeProfile', 'platformPlanningProfile', 'volumes', 'existingChapters', 'characters', 'relationships', 'characterStates', 'lorebookEntries'],
     properties: {
       project: { type: 'object' as const },
+      creativeProfile: { type: 'object' as const },
+      platformPlanningProfile: { type: 'object' as const },
       volumes: { type: 'array' as const },
       existingChapters: { type: 'array' as const },
       characters: { type: 'array' as const },
@@ -82,7 +101,8 @@ export class InspectProjectContextTool implements BaseTool<Record<string, never>
     const project = await this.prisma.project.findUnique({ where: { id: context.projectId } });
     if (!project) throw new NotFoundException(`项目不存在：${context.projectId}`);
 
-    const [volumes, chapters, characters, relationshipEdges, characterStates, lorebookEntries] = await Promise.all([
+    const [creativeProfile, volumes, chapters, characters, relationshipEdges, characterStates, lorebookEntries] = await Promise.all([
+      this.findCreativeProfile(context.projectId),
       this.prisma.volume.findMany({ where: { projectId: context.projectId }, orderBy: { volumeNo: 'asc' }, take: 12 }),
       this.prisma.chapter.findMany({ where: { projectId: context.projectId }, orderBy: { chapterNo: 'asc' }, take: 200 }),
       this.prisma.character.findMany({ where: { projectId: context.projectId }, orderBy: { createdAt: 'asc' }, take: 60 }),
@@ -91,9 +111,16 @@ export class InspectProjectContextTool implements BaseTool<Record<string, never>
       this.prisma.lorebookEntry.findMany({ where: { projectId: context.projectId, status: 'active' }, orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }], take: 30 }),
     ]);
     const relationshipAnchors = this.buildRelationshipAnchors(relationshipEdges);
+    const creativeProfileOutput = this.formatCreativeProfile(creativeProfile);
+    const platformPlanningProfile = resolvePlatformPlanningProfile({
+      projectPlatformTarget: creativeProfileOutput.platformTarget,
+      projectGenerationDefaults: creativeProfileOutput.generationDefaults,
+    });
 
     return {
       project: { id: project.id, title: project.title, genre: project.genre, theme: project.theme, tone: project.tone, synopsis: project.synopsis, outline: project.outline },
+      creativeProfile: creativeProfileOutput,
+      platformPlanningProfile,
       volumes: volumes.map((item) => ({ id: item.id, volumeNo: item.volumeNo, title: item.title, synopsis: item.synopsis, objective: item.objective, chapterCount: item.chapterCount, narrativePlan: item.narrativePlan })),
       existingChapters: chapters.map((item) => ({ chapterNo: item.chapterNo, title: item.title, objective: item.objective, conflict: item.conflict, outline: item.outline })),
       characters: characters.map((item) => ({
@@ -158,5 +185,41 @@ export class InspectProjectContextTool implements BaseTool<Record<string, never>
     return Array.isArray(value)
       ? value.map((item) => Number(item)).filter((item) => Number.isInteger(item))
       : [];
+  }
+
+  private async findCreativeProfile(projectId: string) {
+    return await this.prisma.projectCreativeProfile?.findUnique({ where: { projectId } }) ?? null;
+  }
+
+  private formatCreativeProfile(profile: {
+    audienceType: string | null;
+    platformTarget: string | null;
+    sellingPoints: unknown;
+    pacingPreference: string | null;
+    targetWordCount: number | null;
+    chapterWordCount: number | null;
+    contentRating: string | null;
+    centralConflict: unknown;
+    generationDefaults: unknown;
+    validationDefaults: unknown;
+  } | null): InspectProjectContextOutput['creativeProfile'] {
+    return {
+      audienceType: profile?.audienceType ?? null,
+      platformTarget: profile?.platformTarget ?? null,
+      sellingPoints: this.stringArray(profile?.sellingPoints),
+      pacingPreference: profile?.pacingPreference ?? null,
+      targetWordCount: profile?.targetWordCount ?? null,
+      chapterWordCount: profile?.chapterWordCount ?? null,
+      contentRating: profile?.contentRating ?? null,
+      centralConflict: this.jsonObject(profile?.centralConflict),
+      generationDefaults: this.jsonObject(profile?.generationDefaults),
+      validationDefaults: this.jsonObject(profile?.validationDefaults),
+    };
+  }
+
+  private jsonObject(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : {};
   }
 }

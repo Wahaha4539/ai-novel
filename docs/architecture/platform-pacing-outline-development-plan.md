@@ -228,7 +228,7 @@ flowchart TD
 
 目标：让生成工具通过统一上下文拿到创作档案和平台规划画像。
 
-- [ ] PPO-P1-001 扩展 `inspect_project_context` 输出
+- [x] PPO-P1-001 扩展 `inspect_project_context` 输出
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/inspect-project-context.tool.ts`
   - 任务：
@@ -239,6 +239,9 @@ flowchart TD
     - 项目有 `platformTarget=fanqie_like` 时，上下文包含番茄向规划画像。
     - 项目没有创作档案时，上下文包含通用长篇画像。
     - 该工具仍保持只读，不写数据库。
+  - 实施记录：
+    - `inspect_project_context` 已输出 `creativeProfile` 和解析后的 `platformPlanningProfile`。
+    - 已新增定向测试覆盖项目默认番茄向、无创作档案回退通用长篇、自定义画像从 `generationDefaults.platformPlanningProfile` 解析。
 
 - [ ] PPO-P1-002 支持显式平台参数覆盖上下文默认值
   - 文件：
