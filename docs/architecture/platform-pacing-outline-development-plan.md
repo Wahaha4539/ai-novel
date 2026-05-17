@@ -363,7 +363,7 @@ flowchart TD
     - Planner 系统提示已加入 `platformPlanningProfileKey` 结构化输出指导和全部合法 key；平台自然语言别名仍由 LLM Planner 判断，后端未新增关键词解析。
     - 已补 guidance 测试覆盖番茄向、起点向、晋江向、知乎故事向示例和“不新增后端关键词解析”约束。
 
-- [ ] PPO-P4-002 更新 outline tool bundle 指导
+- [x] PPO-P4-002 更新 outline tool bundle 指导
   - 文件：
     - `apps/api/src/modules/agent-runs/planner-graph/tool-bundles/outline.tool-bundle.ts`
   - 任务：
@@ -372,6 +372,9 @@ flowchart TD
     - 保持逐章 `generate_chapter_outline_preview` -> `merge_chapter_outline_previews` -> `persist_outline`。
   - 验收：
     - 规划 60 章番茄向章节细纲时，计划中没有 `segment_chapter_outline_batches`、`generate_chapter_outline_batch_preview`、`merge_chapter_outline_batch_previews`。
+  - 实施记录：
+    - outline tool bundle 已补平台画像只影响生成策略和质量复核的说明。
+    - chapter outline bundle 已明确即使平台画像或 60 章任务也必须保持逐章 `generate_chapter_outline_preview` -> `merge_chapter_outline_previews` -> `persist_outline`，并继续 deny batch 工具。
 
 - [ ] PPO-P4-003 PlanValidator 保护平台参数
   - 文件：

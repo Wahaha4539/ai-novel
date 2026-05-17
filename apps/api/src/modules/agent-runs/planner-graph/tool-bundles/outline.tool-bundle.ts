@@ -10,6 +10,7 @@ export const outlineToolBundles: ToolBundleDefinition[] = [
     deniedToolNames: ['segment_chapter_outline_batches', 'generate_chapter_outline_batch_preview', 'merge_chapter_outline_batch_previews', 'generate_chapter_outline_preview', 'merge_chapter_outline_previews', 'persist_outline', 'write_chapter', 'write_chapter_series'],
     plannerGuidance: [
       'Only create or rewrite the volume-level outline.',
+      'Platform planning profiles only affect generation strategy and LLM quality rubric; pass platformPlanningProfileKey when the user explicitly asks for one, but keep outputs in the existing volume fields.',
       'Generate or refresh volume.narrativePlan.characterPlan.newCharacterCandidates together with the volume outline so important new roles are planned as candidates, not invented later as chapter-only temporary characters.',
       'Do not persist volume character candidates to the official Character table unless the user explicitly asks to save all or selected candidates; then persist_volume_character_candidates must include approveAll=true or approvedCandidateIds/approvedCandidateNames.',
       'Do not split into chapter outlines unless the route explicitly asks for chapter planning.',
@@ -27,8 +28,10 @@ export const outlineToolBundles: ToolBundleDefinition[] = [
       'Only generate_volume_outline_preview and generate_story_units_preview when the user explicitly asks to rebuild volume planning, re-split the volume, change chapterCount, or plan from scratch.',
       'If the chapter-outline request explicitly asks to add/expand roles or says the current cast is too small for the book, first generate_volume_outline_preview to refresh characterPlan.newCharacterCandidates, then generate_story_units_preview, and pass the generated volumeOutline/storyUnitPlan into every generate_chapter_outline_preview step.',
       'When the user says the plot is watery, asks for comedy, suspense, burning points, satisfying beats, or asks to choose bridges from the plot mechanism library, call select_plot_mechanisms before generate_chapter_outline_preview and pass the user instruction forward; the generation tool will still write only outline/craftBrief preview fields.',
+      'Platform planning profiles only affect generation strategy and LLM quality rubric. Pass the same platformPlanningProfileKey into generate_volume_outline_preview, generate_story_units_preview, and every generate_chapter_outline_preview step when a platform is explicit.',
       'Chapter outlines may reference important new roles only as characterExecution.cast.source=volume_candidate from volume.narrativePlan.characterPlan.newCharacterCandidates; do not let important long-running roles appear as minor_temporary.',
       'Use one generate_chapter_outline_preview step per target chapter for every chapter-outline plan, including long 60-chapter volumes, then merge_chapter_outline_previews.',
+      'Never switch to segment_chapter_outline_batches, generate_chapter_outline_batch_preview, or merge_chapter_outline_batch_previews because of a platform profile or a 60-chapter request.',
       'If target chapterCount differs from the target volume chapterCount in context, rebuild generate_volume_outline_preview and generate_story_units_preview first, then pass volumeOutline and storyUnitPlan into every single-chapter preview step and merge_chapter_outline_previews.',
       'Do not use segmented batch tools for planner-generated chapter outlines; the per-chapter calls keep each LLM JSON response small enough for dense craftBrief data.',
       'Do not append a terminal validate_outline step for chapter splitting; PlanValidator must catch count/range/reference issues up front, and each chapter plus merge tool validates generated structure before approved persist_outline.',
@@ -44,6 +47,7 @@ export const outlineToolBundles: ToolBundleDefinition[] = [
     deniedToolNames: ['segment_chapter_outline_batches', 'generate_chapter_outline_batch_preview', 'merge_chapter_outline_batch_previews', 'generate_chapter_outline_preview', 'merge_chapter_outline_previews', 'persist_outline', 'write_chapter', 'write_chapter_series'],
     plannerGuidance: [
       'Generate or rewrite independent storyUnitPlan for a volume.',
+      'Platform planning profiles only affect storyUnitPlan strategy and later LLM quality rubric; pass platformPlanningProfileKey when explicit and keep output in existing storyUnitPlan fields.',
       'When the user explicitly asks for both a volume outline and story units, first generate_volume_outline_preview, persist_volume_outline after approval, then generate_story_units_preview with volumeOutline from the generated volume and persist_story_units.',
       'If the user only asks for story units, do not rewrite the volume outline.',
       'Persist with persist_story_units only after user approval.',
