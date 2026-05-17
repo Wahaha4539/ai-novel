@@ -394,7 +394,7 @@ flowchart TD
 
 目标：让用户能在项目创作档案中清楚设置平台画像。
 
-- [ ] PPO-P5-001 平台定位改为下拉选项
+- [x] PPO-P5-001 平台定位改为下拉选项
   - 文件：
     - `apps/web/components/CreativeProfilePanel.tsx`
   - 任务：
@@ -406,6 +406,9 @@ flowchart TD
     - 选择起点向后，`platformTarget` 保存为 `qidian_like`。
     - 选择知乎故事向后，`platformTarget` 保存为 `zhihu_story_like`。
     - UI 展示免责声明：这是项目内部创作画像，不代表平台官方标准。
+  - 实施记录：
+    - `CreativeProfilePanel` 已将平台定位改为保存后端 key 的下拉选项，覆盖全部内置规划画像和 `custom`。
+    - 已补前端轻量测试脚本，校验完整选项、下拉控件和项目内部创作画像免责声明。
 
 - [ ] PPO-P5-002 展示当前平台画像说明
   - 文件：

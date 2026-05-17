@@ -1,0 +1,30 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const componentPath = path.join(__dirname, '..', 'components', 'CreativeProfilePanel.tsx');
+const source = fs.readFileSync(componentPath, 'utf8');
+
+const requiredKeys = [
+  'generic_longform',
+  'fanqie_like',
+  'qidian_like',
+  'jinjiang_like',
+  'qimao_like',
+  'feilu_like',
+  'zongheng_like',
+  'hongxiu_xiaoxiang_like',
+  'zhihu_story_like',
+  'published_literary',
+  'custom',
+];
+
+for (const key of requiredKeys) {
+  assert.match(source, new RegExp(`key: '${key}'`), `missing platform planning profile option ${key}`);
+}
+
+assert.match(source, /function PlatformProfileSelect/);
+assert.doesNotMatch(source, /TextField label="平台定位" value=\{form\.platformTarget\}/);
+assert.match(source, /项目内部创作画像，不代表任何平台官方标准。/);
+
+console.log('creative profile platform options: ok');

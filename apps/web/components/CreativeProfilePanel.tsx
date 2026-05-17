@@ -2,6 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { ProjectSummary } from '../types/dashboard';
 import { useCreativeProfile } from '../hooks/useCreativeProfile';
 
+const PLATFORM_PLANNING_PROFILE_OPTIONS = [
+  { key: 'generic_longform', label: '通用长篇' },
+  { key: 'fanqie_like', label: '番茄向' },
+  { key: 'qidian_like', label: '起点向' },
+  { key: 'jinjiang_like', label: '晋江向' },
+  { key: 'qimao_like', label: '七猫向' },
+  { key: 'feilu_like', label: '飞卢向' },
+  { key: 'zongheng_like', label: '纵横向' },
+  { key: 'hongxiu_xiaoxiang_like', label: '红袖 / 潇湘向' },
+  { key: 'zhihu_story_like', label: '知乎故事向' },
+  { key: 'published_literary', label: '出版文学向' },
+  { key: 'custom', label: '自定义画像' },
+] as const;
+
+type PlatformPlanningProfileKey = (typeof PLATFORM_PLANNING_PROFILE_OPTIONS)[number]['key'];
+
 interface Props {
   selectedProject?: ProjectSummary;
   selectedProjectId: string;
@@ -28,7 +44,7 @@ export function CreativeProfilePanel({ selectedProject, selectedProjectId }: Pro
     if (!profile) return;
     setForm({
       audienceType: profile.audienceType ?? '',
-      platformTarget: profile.platformTarget ?? '',
+      platformTarget: isPlatformPlanningProfileKey(profile.platformTarget) ? profile.platformTarget : '',
       sellingPoints: (profile.sellingPoints ?? []).join(', '),
       pacingPreference: profile.pacingPreference ?? '',
       targetWordCount: profile.targetWordCount ? String(profile.targetWordCount) : '',
@@ -84,7 +100,7 @@ export function CreativeProfilePanel({ selectedProject, selectedProjectId }: Pro
 
           <div className="grid grid-cols-2 gap-4">
             <TextField label="读者定位" value={form.audienceType} onChange={(value) => updateField('audienceType', value)} />
-            <TextField label="平台定位" value={form.platformTarget} onChange={(value) => updateField('platformTarget', value)} />
+            <PlatformProfileSelect value={form.platformTarget} onChange={(value) => updateField('platformTarget', value)} />
             <TextField label="爽点" value={form.sellingPoints} onChange={(value) => updateField('sellingPoints', value)} />
             <TextField label="节奏偏好" value={form.pacingPreference} onChange={(value) => updateField('pacingPreference', value)} />
             <TextField label="总字数目标" value={form.targetWordCount} onChange={(value) => updateField('targetWordCount', value)} type="number" />
@@ -108,6 +124,23 @@ export function CreativeProfilePanel({ selectedProject, selectedProjectId }: Pro
   );
 }
 
+function PlatformProfileSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>平台定位</span>
+      <select className="input-field" value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">未指定</option>
+        {PLATFORM_PLANNING_PROFILE_OPTIONS.map((option) => (
+          <option key={option.key} value={option.key}>{option.label}</option>
+        ))}
+      </select>
+      <span className="block text-[11px] leading-relaxed mt-1" style={{ color: 'var(--text-dim)' }}>
+        项目内部创作画像，不代表任何平台官方标准。
+      </span>
+    </label>
+  );
+}
+
 function TextField({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
   return (
     <label className="block">
@@ -128,6 +161,10 @@ function JsonField({ label, value, onChange }: { label: string; value: string; o
 
 function emptyToNull(value: string) {
   return value.trim() || null;
+}
+
+function isPlatformPlanningProfileKey(value: string | null | undefined): value is PlatformPlanningProfileKey {
+  return PLATFORM_PLANNING_PROFILE_OPTIONS.some((option) => option.key === value);
 }
 
 function parsePositiveInt(value: string) {
