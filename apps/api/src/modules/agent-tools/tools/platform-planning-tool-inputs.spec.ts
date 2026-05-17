@@ -140,9 +140,35 @@ test('chapter outline prompt uses explicit platform key over inspect context pro
     platformPlanningProfileKey: 'zhihu_story_like',
   }, 1, 1, 4);
 
-  assert.match(prompt, /平台规划画像/);
+  assert.match(prompt, /平台节奏策略/);
   assert.match(prompt, /"key": "zhihu_story_like"/);
   assert.doesNotMatch(prompt, /"key": "fanqie_like"/);
+});
+
+test('chapter outline prompt injects distinct chapter directives for major planning profiles', () => {
+  const tool = new GenerateChapterOutlinePreviewTool({} as never);
+  const expectations: Array<[string, RegExp]> = [
+    ['fanqie_like', /章末追读/],
+    ['qidian_like', /规则压力/],
+    ['jinjiang_like', /情绪潜台词/],
+    ['feilu_like', /主角优势/],
+    ['zhihu_story_like', /信息差/],
+  ];
+
+  for (const [key, expectedDirective] of expectations) {
+    const prompt = (tool as unknown as {
+      buildUserPrompt(args: Record<string, unknown>, volumeNo: number, chapterNo: number, chapterCount: number): string;
+    }).buildUserPrompt({
+      context: contextWithDefaultFanqie(),
+      platformPlanningProfileKey: key,
+    }, 1, 1, 4);
+
+    assert.match(prompt, /chapterDirectives/);
+    assert.match(prompt, expectedDirective, `${key} should inject its chapter strategy`);
+    assert.match(prompt, /craftBrief\.actionBeats/);
+    assert.match(prompt, /platformScore/);
+    assert.match(prompt, /platformTags/);
+  }
 });
 
 for (const item of tests) {

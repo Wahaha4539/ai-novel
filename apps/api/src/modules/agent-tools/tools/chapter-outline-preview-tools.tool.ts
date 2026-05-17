@@ -1021,11 +1021,12 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 3000),
       '',
-      '平台规划画像（项目内部创作参考，不代表官方标准；后续策略必须落入现有章节细纲和 craftBrief 字段）：',
+      '平台节奏策略（项目内部创作参考，不代表官方标准；必须落入 objective、conflict、hook、outline、craftBrief.actionBeats、sceneBeats、irreversibleConsequence、handoffToNextChapter 等现有字段；不得新增 platformScore、platformTags 或其他平台专用内容字段）：',
       this.safeJson({
         key: platformPlanningProfile.key,
         name: platformPlanningProfile.name,
         marketPositioning: platformPlanningProfile.marketPositioning,
+        chapterDirectives: platformPlanningProfile.chapterDirectives,
         defaults: platformPlanningProfile.defaults,
       }, 2000),
       '',

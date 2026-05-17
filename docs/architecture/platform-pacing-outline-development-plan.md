@@ -293,7 +293,7 @@ flowchart TD
     - `generate_story_units_preview` 已注入 `storyUnitDirectives` 和默认节奏参数，并要求策略落入 `storyUnitPlan.planningPrinciple`、`purposeMix`、`units` 和 `chapterAllocation`。
     - 已补番茄向、起点向、晋江向、飞卢向、知乎故事向的单元故事策略快照断言。
 
-- [ ] PPO-P2-003 单章细纲注入平台策略
+- [x] PPO-P2-003 单章细纲注入平台策略
   - 文件：
     - `apps/api/src/modules/agent-tools/tools/chapter-outline-preview-tools.tool.ts`
   - 任务：
@@ -304,6 +304,10 @@ flowchart TD
     - 不同画像的章节细纲能体现各自单章执行重点。
     - 番茄向、起点向、晋江向、飞卢向、知乎故事向各有至少一条 prompt 快照或 LLM mock 测试。
     - `Chapter.craftBrief` 仍通过完整性校验。
+  - 实施记录：
+    - `generate_chapter_outline_preview` 已注入 `chapterDirectives` 和默认节奏参数。
+    - prompt 明确要求平台策略落入 `objective`、`conflict`、`hook`、`outline`、`craftBrief.actionBeats`、`sceneBeats`、`irreversibleConsequence`、`handoffToNextChapter` 等现有字段，并禁止新增 `platformScore`、`platformTags`。
+    - 已补番茄向、起点向、晋江向、飞卢向、知乎故事向的单章策略快照断言。
 
 ### P3：平台语义质量复核
 
