@@ -106,6 +106,8 @@ test('generate_power_system_preview returns a Story Bible power_system candidate
     messages[0].content,
     /metadata\.powerSystem\.costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls must be arrays of strings/,
   );
+  assert.match(messages[0].content, /Every candidate returned by this tool must be entryType="power_system"/);
+  assert.match(messages[1].content, /Max candidates: 1/);
 });
 
 test('generate_power_system_preview throws when candidates are empty', async () => {
@@ -276,6 +278,21 @@ test('generate_power_system_preview throws when costsAndLimits is not an array',
   await assert.rejects(
     () => tool.run({ instruction: 'Design the power system.' }, toolContext),
     /costsAndLimits must be an array/,
+  );
+});
+
+test('generate_power_system_preview throws when an included candidate is not power_system', async () => {
+  const output = validLlmOutput();
+  const secondCandidate = {
+    ...output.candidates[0],
+    title: 'Bridge Institution',
+    entryType: 'institution',
+  };
+  const { tool } = createTool({ ...output, candidates: [output.candidates[0], secondCandidate] });
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design the power system.', maxCandidates: 2 }, toolContext),
+    /candidates\[1\]\.entryType must be power_system/,
   );
 });
 

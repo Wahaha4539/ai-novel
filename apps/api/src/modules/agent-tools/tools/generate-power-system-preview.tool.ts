@@ -96,7 +96,7 @@ export class GeneratePowerSystemPreviewTool implements BaseTool<GeneratePowerSys
       context: { source: 'previous_step', description: 'Project and task context from inspect_project_context or collect_task_context.' },
       instruction: { source: 'user_message', description: 'The user request and constraints for the power system.' },
       focus: { source: 'literal', description: 'Optional focus areas such as outline, locked_world_facts, lorebook, characters, factions.' },
-      maxCandidates: { source: 'literal', description: 'Maximum Story Bible candidates to preview. Defaults to 3; the first candidate must be entryType=power_system.' },
+      maxCandidates: { source: 'literal', description: 'Maximum power_system Story Bible candidates to preview. Defaults to 1; every returned candidate must be entryType=power_system.' },
     },
     examples: [
       {
@@ -127,7 +127,7 @@ export class GeneratePowerSystemPreviewTool implements BaseTool<GeneratePowerSys
   constructor(private readonly llm: LlmGatewayService) {}
 
   async run(args: GeneratePowerSystemPreviewInput, context: ToolContext): Promise<StoryBiblePreviewOutput> {
-    const maxCandidates = Math.min(8, Math.max(1, Number(args.maxCandidates) || 3));
+    const maxCandidates = Math.min(8, Math.max(1, Number(args.maxCandidates) || 1));
     const focus = this.stringArray(args.focus);
     const instruction = this.requiredText(args.instruction, 'instruction');
     await context.updateProgress?.({
@@ -146,7 +146,9 @@ export class GeneratePowerSystemPreviewTool implements BaseTool<GeneratePowerSys
             'You are the AI Novel power system planning agent. Return JSON only, no Markdown.',
             'Generate planned Story Bible assets for LorebookEntry storage, not chapter prose and not outline rewrites.',
             'Return exactly this top-level shape: {"candidates":[...],"assumptions":[...],"risks":[...]}.',
+            'Return no more than Max candidates candidates. When Max candidates is 1, the candidates array must contain exactly one item.',
             'Every candidate must include non-empty title, entryType, summary, content, impactAnalysis, lockedFactHandling, tags, triggerKeywords, relatedEntityIds, priority, relatedExistingFacts, and metadata.',
+            'Every candidate returned by this tool must be entryType="power_system". Do not create supporting institution, plot_safety, rule, or social impact candidates; include those details inside the power_system content and metadata.',
             'The first candidate must be entryType="power_system". Its content must be complete prose written by you, not a placeholder.',
             'The first candidate metadata.powerSystem must include source, coreRule, levels, branches, costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls.',
             'levels must contain at least 3 items. Each level must include name, order, capabilityChange, promotionRequirement, failureCost, and narrativeFunction. order starts at 1 and is continuous.',
@@ -196,6 +198,9 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 26000)}`,
     const instruction = this.requiredText(args.instruction, 'instruction');
     const contextSources = this.extractContextSources(args.context).slice(0, 12);
     const candidates = rawCandidates.map((raw, index) => this.normalizeCandidate(raw, index, instruction, focus, contextSources, context));
+    candidates.forEach((candidate, index) => {
+      if (candidate.entryType !== 'power_system') throw new Error(`generate_power_system_preview candidates[${index}].entryType must be power_system.`);
+    });
     this.assertPowerSystemCandidate(candidates[0]);
 
     return {
