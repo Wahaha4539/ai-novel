@@ -5,6 +5,7 @@ import { normalizeLorebookEntryType } from '../../lorebook/lorebook-entry-types'
 import { BaseTool, ToolContext } from '../base-tool';
 import type { ToolManifestV2 } from '../tool-manifest.types';
 import type { StoryBiblePreviewCandidate, StoryBiblePreviewOutput, StoryBibleSourceTrace } from './generate-story-bible-preview.tool';
+import { normalizeWithLlmRepair } from './structured-output-repair';
 
 export type PropSystemScope = 'book' | 'volume' | 'character' | 'chapter';
 export type PropNarrativeLevel = 'book' | 'volume' | 'character' | 'chapter' | 'scene';
@@ -242,7 +243,77 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     );
 
     await context.updateProgress?.({ phase: 'validating', phaseMessage: 'Validating prop system preview structure', progressCurrent: quantity.targetTotalCount, progressTotal: quantity.targetTotalCount });
-    return this.normalize(data, args, context, quantity);
+    return normalizeWithLlmRepair({
+      toolName: this.name,
+      loggerEventPrefix: 'prop_system_preview',
+      llm: this.llm,
+      context,
+      data,
+      normalize: (candidate) => this.normalize(candidate as PropSystemLlmOutput, args, context, quantity),
+      shouldRepair: ({ error, data: invalidOutput }) => this.shouldRepairPropSystemOutput(invalidOutput, error),
+      buildRepairMessages: ({ invalidOutput, validationError }) =>
+        this.buildRepairMessages(invalidOutput, validationError, args, quantity, instruction, focus),
+      progress: {
+        phaseMessage: 'Repairing prop system preview structure',
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+      },
+      llmOptions: {
+        appStep: 'generate_prop_system_preview_repair',
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+        temperature: 0.1,
+        maxTokens: Math.min(16000, quantity.maxStoryBibleCandidates * 900 + quantity.targetTotalCount * 250 + 2600),
+      },
+      maxRepairAttempts: 1,
+    });
+  }
+
+  private shouldRepairPropSystemOutput(data: unknown, error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/propSystem\.scope/.test(message)) return false;
+    const output = this.asRecord(data) ?? {};
+    const propSystem = this.asRecord(output.propSystem) ?? {};
+    if (!Object.keys(propSystem).length) return false;
+    const hasPropLayer = ['bookLevelProps', 'volumeLevelProps', 'characterBoundProps', 'chapterPropGuidelines']
+      .some((key) => Array.isArray(propSystem[key]));
+    const storyBiblePreview = this.asRecord(output.storyBiblePreview) ?? {};
+    const hasCandidates = Array.isArray(storyBiblePreview.candidates) || Array.isArray(output.candidates);
+    return hasPropLayer && hasCandidates;
+  }
+
+  private buildRepairMessages(
+    invalidOutput: unknown,
+    validationError: string,
+    args: GeneratePropSystemPreviewInput,
+    quantity: QuantityPlan,
+    instruction: string,
+    focus: string[],
+  ): Array<{ role: 'system' | 'user'; content: string }> {
+    return [
+      {
+        role: 'system',
+        content: [
+          'You are a JSON structure repair agent for an AI Novel prop-system preview. Return JSON only, no Markdown.',
+          'Repair only local structural omissions named by the validation error. Preserve the existing prop items, Story Bible candidate prose, constraints, payoff plans, risks, and scene-only items.',
+          'Do not invent new prop content, do not add placeholder props, and do not turn scene-only props into Story Bible candidates.',
+          'If the invalid output does not contain enough existing prop content to repair safely, return it unchanged so validation still fails.',
+          'The repaired output must keep this top-level shape: {"propSystem":{...},"storyBiblePreview":{"candidates":[...]},"sceneOnlyCandidates":[...],"assumptions":[...],"risks":[...]}.',
+        ].join('\n'),
+      },
+      {
+        role: 'user',
+        content: JSON.stringify({
+          validationError,
+          requestedScope: quantity.scope,
+          volumeNo: args.volumeNo ?? null,
+          chapterNo: args.chapterNo ?? null,
+          characterName: args.characterName ?? null,
+          instruction,
+          focus,
+          invalidOutput,
+          requiredLocalFix: 'If propSystem.scope is missing, set it exactly to requestedScope while preserving all existing creative content.',
+        }),
+      },
+    ];
   }
 
   private normalize(data: PropSystemLlmOutput, args: GeneratePropSystemPreviewInput, context: ToolContext, quantity: QuantityPlan): PropSystemPreviewOutput {

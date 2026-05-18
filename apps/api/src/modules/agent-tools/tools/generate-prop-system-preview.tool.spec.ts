@@ -95,22 +95,24 @@ function validLlmOutput(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createLlm(response: unknown | Error) {
+function createLlm(response: unknown | Error | Array<unknown | Error>) {
   const calls: Array<{ messages: unknown; options: Record<string, unknown> }> = [];
+  const responses = Array.isArray(response) ? response : [response];
   return {
     calls,
     async chatJson(messages: unknown, options: Record<string, unknown>) {
+      const next = responses[Math.min(calls.length, responses.length - 1)];
       calls.push({ messages, options });
-      if (response instanceof Error) throw response;
+      if (next instanceof Error) throw next;
       return {
-        data: response,
-        result: { text: JSON.stringify(response), model: 'mock-model', usage: { total_tokens: 10 }, elapsedMs: 1 },
+        data: next,
+        result: { text: JSON.stringify(next), model: 'mock-model', usage: { total_tokens: 10 }, elapsedMs: 1 },
       };
     },
   };
 }
 
-function createTool(response: unknown | Error = validLlmOutput()) {
+function createTool(response: unknown | Error | Array<unknown | Error> = validLlmOutput()) {
   const llm = createLlm(response);
   return { tool: new GeneratePropSystemPreviewTool(llm as never), llm };
 }
@@ -142,6 +144,34 @@ test('generate_prop_system_preview returns layered prop system and item Story Bi
   assert.match(messages[0].content, /not a small list of isolated prop names/);
   assert.match(messages[0].content, /entryType="item"/);
   assert.match(messages[1].content, /Target total prop slots: 4/);
+});
+
+test('generate_prop_system_preview repairs missing propSystem.scope through LLM', async () => {
+  const missingScope = validLlmOutput({
+    propSystem: {
+      allocationRationale: 'Allocate props across every required layer while preserving existing prop content.',
+      bookLevelProps: [planItem('Ancient Jade Token', 'book', true)],
+      volumeLevelProps: [planItem('Salt Bridge Badge', 'volume', true)],
+      characterBoundProps: [planItem('Sister Key', 'character', true)],
+      chapterPropGuidelines: [guideline('Temporary Evidence Tools')],
+    },
+  });
+  const { tool, llm } = createTool([missingScope, validLlmOutput()]);
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+  }, toolContext);
+
+  assert.equal(output.propSystem.scope, 'book');
+  assert.equal(output.storyBiblePreview.candidates.length, 2);
+  assert.equal(llm.calls.length, 2);
+  assert.equal(llm.calls[1].options.appStep, 'generate_prop_system_preview_repair');
+  const repairMessages = llm.calls[1].messages as Array<{ role: string; content: string }>;
+  assert.match(repairMessages[0].content, /Repair only local structural omissions/);
+  assert.match(repairMessages[1].content, /requestedScope/);
 });
 
 test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {
