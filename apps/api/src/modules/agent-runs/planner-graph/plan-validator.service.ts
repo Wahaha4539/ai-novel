@@ -63,6 +63,10 @@ const PERSIST_VOLUME_CHARACTER_CANDIDATES_TOOL = 'persist_volume_character_candi
 const PERSIST_VOLUME_OUTLINE_TOOL = 'persist_volume_outline';
 const PERSIST_OUTLINE_TOOL = 'persist_outline';
 const PERSIST_STORY_UNITS_TOOL = 'persist_story_units';
+const GENERATE_POWER_SYSTEM_PREVIEW_TOOL = 'generate_power_system_preview';
+const VALIDATE_POWER_SYSTEM_PREVIEW_TOOL = 'validate_power_system_preview';
+const VALIDATE_STORY_BIBLE_TOOL = 'validate_story_bible';
+const PERSIST_STORY_BIBLE_TOOL = 'persist_story_bible';
 const PLATFORM_AWARE_OUTLINE_TOOLS = new Set([
   GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL,
   GENERATE_STORY_UNITS_PREVIEW_TOOL,
@@ -234,6 +238,64 @@ export class PlanValidatorService {
     if (route.domain === 'timeline' && !route.needsPersistence) {
       this.rejectTools(tools, ['persist_timeline_events'], 'timeline preview route');
     }
+    if (route.intent === 'power_system_design') {
+      this.assertPowerSystemDesignBoundaries(plan);
+    }
+  }
+
+  private assertPowerSystemDesignBoundaries(plan: AgentPlanSpec): void {
+    const tools = new Set(plan.steps.map((step) => step.tool));
+    this.rejectTools(
+      tools,
+      [
+        'write_chapter',
+        'write_chapter_series',
+        'rewrite_chapter',
+        'polish_chapter',
+        'generate_outline_preview',
+        GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL,
+        GENERATE_STORY_UNITS_PREVIEW_TOOL,
+        GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL,
+        MERGE_CHAPTER_OUTLINE_PREVIEWS_TOOL,
+        PERSIST_VOLUME_OUTLINE_TOOL,
+        PERSIST_OUTLINE_TOOL,
+        PERSIST_STORY_UNITS_TOOL,
+      ],
+      'power_system_design route',
+    );
+
+    const generateStepNo = this.firstStepNo(plan, GENERATE_POWER_SYSTEM_PREVIEW_TOOL);
+    if (!generateStepNo) {
+      throw new Error('PlanValidator blocked power_system_design plan without generate_power_system_preview.');
+    }
+
+    const persistSteps = plan.steps.filter((step) => step.tool === PERSIST_STORY_BIBLE_TOOL);
+    if (!persistSteps.length) return;
+
+    const powerValidationStepNo = this.firstStepNo(plan, VALIDATE_POWER_SYSTEM_PREVIEW_TOOL);
+    if (!powerValidationStepNo) {
+      throw new Error('PlanValidator blocked power_system_design persist_story_bible without validate_power_system_preview.');
+    }
+    if (powerValidationStepNo <= generateStepNo) {
+      throw new Error('PlanValidator blocked power_system_design plan where validate_power_system_preview runs before generate_power_system_preview.');
+    }
+
+    const storyBibleValidationStepNo = this.firstStepNo(plan, VALIDATE_STORY_BIBLE_TOOL);
+    if (!storyBibleValidationStepNo) {
+      throw new Error('PlanValidator blocked power_system_design persist_story_bible without validate_story_bible.');
+    }
+    if (storyBibleValidationStepNo <= powerValidationStepNo) {
+      throw new Error('PlanValidator blocked power_system_design plan where validate_story_bible runs before validate_power_system_preview.');
+    }
+
+    for (const persistStep of persistSteps) {
+      if (!persistStep.requiresApproval) {
+        throw new Error('PlanValidator blocked power_system_design persist_story_bible without requiresApproval=true.');
+      }
+      if (persistStep.stepNo <= storyBibleValidationStepNo) {
+        throw new Error('PlanValidator blocked power_system_design plan where persist_story_bible runs before power system and Story Bible validation.');
+      }
+    }
   }
 
   private assertImportScope(plan: AgentPlanSpec, route?: RouteDecision, context?: AgentContextV2): void {
@@ -265,6 +327,10 @@ export class PlanValidatorService {
   private rejectTools(actualTools: Set<string>, deniedTools: string[], label: string): void {
     const found = deniedTools.filter((tool) => actualTools.has(tool));
     if (found.length) throw new Error(`PlanValidator blocked ${label} tools: ${found.join(', ')}`);
+  }
+
+  private firstStepNo(plan: AgentPlanSpec, tool: string): number | undefined {
+    return plan.steps.find((step) => step.tool === tool)?.stepNo;
   }
 
   private assertOutlineChapterSplitCompleteness(plan: AgentPlanSpec, route: RouteDecision, context?: AgentContextV2): void {
