@@ -60,6 +60,7 @@ import { ValidateGuidedStepPreviewTool } from './tools/validate-guided-step-prev
 import { ValidateImportedAssetsTool } from './tools/validate-imported-assets.tool';
 import { ValidateOutlineTool } from './tools/validate-outline.tool';
 import { ValidatePowerSystemPreviewTool } from './tools/validate-power-system-preview.tool';
+import { ValidatePropSystemPreviewTool } from './tools/validate-prop-system-preview.tool';
 import { ValidateStoryBibleTool } from './tools/validate-story-bible.tool';
 import { ValidateTimelinePreviewTool } from './tools/validate-timeline-preview.tool';
 import { ValidateWorldbuildingTool } from './tools/validate-worldbuilding.tool';
@@ -121,6 +122,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly validateWorldbuildingTool: ValidateWorldbuildingTool,
     private readonly validateStoryBibleTool: ValidateStoryBibleTool,
     private readonly validatePowerSystemPreviewTool: ValidatePowerSystemPreviewTool,
+    private readonly validatePropSystemPreviewTool: ValidatePropSystemPreviewTool,
     private readonly persistWorldbuildingTool: PersistWorldbuildingTool,
     private readonly persistStoryBibleTool: PersistStoryBibleTool,
     private readonly persistOutlineTool: PersistOutlineTool,
@@ -200,6 +202,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.validateWorldbuildingTool);
     this.register(this.validateStoryBibleTool);
     this.register(this.validatePowerSystemPreviewTool);
+    this.register(this.validatePropSystemPreviewTool);
     this.register(this.persistWorldbuildingTool);
     this.register(this.persistStoryBibleTool);
     this.register(this.persistOutlineTool);

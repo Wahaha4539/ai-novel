@@ -74,6 +74,7 @@ const constructorToolNames = [
   'validate_worldbuilding',
   'validate_story_bible',
   'validate_power_system_preview',
+  'validate_prop_system_preview',
   'persist_worldbuilding',
   'persist_story_bible',
   'persist_outline',
@@ -112,10 +113,14 @@ registry.onModuleInit();
 
 assert.equal(registry.get('generate_power_system_preview')?.name, 'generate_power_system_preview');
 assert.equal(registry.get('validate_power_system_preview')?.name, 'validate_power_system_preview');
+assert.equal(registry.get('generate_prop_system_preview')?.name, 'generate_prop_system_preview');
+assert.equal(registry.get('validate_prop_system_preview')?.name, 'validate_prop_system_preview');
 
-const manifests = registry.listManifestsForPlanner(['generate_power_system_preview', 'validate_power_system_preview']);
-assert.deepEqual(manifests.map((manifest) => manifest.name), ['generate_power_system_preview', 'validate_power_system_preview']);
+const manifests = registry.listManifestsForPlanner(['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview']);
+assert.deepEqual(manifests.map((manifest) => manifest.name), ['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview']);
 assert.equal(manifests[0].requiresApproval, false);
 assert.equal(manifests[1].requiresApproval, false);
+assert.equal(manifests[2].requiresApproval, false);
+assert.equal(manifests[3].requiresApproval, false);
 
 console.log('power system tool registry: ok');
