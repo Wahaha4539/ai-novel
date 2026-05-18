@@ -220,7 +220,7 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
             'metadata.propSystem.narrativeLevel for Story Bible candidates must be book, volume, character, or chapter; scene-only props are not Story Bible candidates.',
             'Do not claim planned props already appeared in chapter text unless the supplied context says they appeared. Do not overwrite locked facts.',
             'Do not use template placeholders such as Prop 1, Mysterious Item, TBD, or fill-in-later prose.',
-            'Keep every field concise and specific: one sentence for summaries, constraints, payoffPlan, and riskNotes is enough.',
+            'Keep every field concise and specific: one sentence for summaries, payoffPlan, and each constraints/riskNotes array item is enough.',
           ].join('\n'),
         },
         {
@@ -773,6 +773,7 @@ ${JSON.stringify(promptContext, null, 2).slice(0, 12000)}`,
   }
 
   private stringArray(value: unknown): string[] {
+    if (typeof value === 'string' && value.trim().length > 0) return [value.trim()];
     return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()))] : [];
   }
 

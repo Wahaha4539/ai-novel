@@ -305,6 +305,61 @@ test('generate_prop_system_preview normalizes explicit prop-system alias fields 
   assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
 });
 
+test('generate_prop_system_preview normalizes single-string constraints and risk notes without adding content', async () => {
+  const stringCandidate = candidate('String Constraint Relic', 0, {
+    metadata: {
+      sourceKind: 'planned_story_bible_asset',
+      propSystem: {
+        propCategory: 'identity_token',
+        secondaryRoles: 'memory_anchor',
+        narrativeLevel: 'book',
+        ownerOrFaction: 'Test owner',
+        firstAppearanceSuggestion: 'Appears after approval as a planned book-level prop.',
+        payoffPlan: 'Returns when the owner relationship is revealed.',
+        constraints: 'It can reveal a clue only after a visible cost.',
+        riskNotes: 'Do not treat it as already present in existing chapters.',
+      },
+    },
+  });
+  const { tool } = createTool(validLlmOutput({
+    propSystem: {
+      scope: 'book',
+      allocationRationale: 'Allocate props across every required layer while preserving concise strings from the model.',
+      bookLevelProps: [{
+        ...planItem('Book String Prop', 'book', true),
+        constraints: 'It can only be used after paying a visible cost.',
+        riskNotes: 'Keep it compatible with locked facts.',
+      }],
+      volumeLevelProps: [planItem('Volume Prop', 'volume', true)],
+      characterBoundProps: [planItem('Character Prop', 'character', true)],
+      chapterPropGuidelines: [{
+        ...guideline('Temporary String Tools'),
+        constraints: 'Use only for local scene pressure.',
+        riskNotes: 'Keep it out of Story Bible by default.',
+      }],
+    },
+    storyBiblePreview: {
+      candidates: [stringCandidate, candidate('Standard Relic', 1)],
+    },
+  }));
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+  }, toolContext);
+
+  assert.deepEqual(output.propSystem.bookLevelProps[0].constraints, ['It can only be used after paying a visible cost.']);
+  assert.deepEqual(output.propSystem.bookLevelProps[0].riskNotes, ['Keep it compatible with locked facts.']);
+  assert.deepEqual(output.propSystem.chapterPropGuidelines[0].constraints, ['Use only for local scene pressure.']);
+  assert.deepEqual(output.propSystem.chapterPropGuidelines[0].riskNotes, ['Keep it out of Story Bible by default.']);
+  const propMetadata = output.storyBiblePreview.candidates[0].metadata.propSystem as any;
+  assert.deepEqual(propMetadata.secondaryRoles, ['memory_anchor']);
+  assert.deepEqual(propMetadata.constraints, ['It can reveal a clue only after a visible cost.']);
+  assert.deepEqual(propMetadata.riskNotes, ['Do not treat it as already present in existing chapters.']);
+});
+
 test('generate_prop_system_preview accepts concise candidate content and scene-only narrativeUse shape', async () => {
   const conciseContent = 'Records a concrete staged clue.';
   const sceneNarrativeUse = 'This prop creates local rescue pressure without becoming a hard fact.';
