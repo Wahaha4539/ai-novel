@@ -161,6 +161,43 @@ test('generate_prop_system_preview returns layered prop system and item Story Bi
   assert.match(messages[1].content, /Target total prop slots: 4/);
 });
 
+test('generate_prop_system_preview compacts nested project and task context before prompting', async () => {
+  const { tool, llm } = createTool();
+  const longDraft = 'draft-detail '.repeat(2000);
+
+  await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+    context: {
+      projectContext: {
+        project: {
+          title: 'Bridge Novel',
+          outline: 'book outline '.repeat(120),
+        },
+        volumes: [{ volumeNo: 1, title: 'Black Ridge', synopsis: 'volume synopsis '.repeat(120) }],
+      },
+      taskContext: {
+        projectDigest: {
+          title: 'Bridge Novel',
+          theme: 'shared burden',
+        },
+        chapters: [{ chapterNo: 1, title: 'Gate', objective: 'enter camp', latestDraftExcerpt: longDraft }],
+        worldFacts: [{ title: 'Locked Bridge Fact', locked: true, content: 'locked fact content '.repeat(80) }],
+      },
+    },
+  }, toolContext);
+
+  const messages = llm.calls[0].messages as Array<{ role: string; content: string }>;
+  assert.match(messages[1].content, /Project context summary/);
+  assert.match(messages[1].content, /Bridge Novel/);
+  assert.match(messages[1].content, /Locked Bridge Fact/);
+  assert.doesNotMatch(messages[1].content, /latestDraftExcerpt/);
+  assert.ok(messages[1].content.length < 15000);
+  assert.equal(llm.calls[0].options.maxTokens, 3720);
+});
+
 test('generate_prop_system_preview repairs missing propSystem.scope through LLM', async () => {
   const missingScope = validLlmOutput({
     propSystem: {

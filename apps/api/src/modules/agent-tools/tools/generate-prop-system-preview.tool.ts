@@ -191,6 +191,8 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
     const quantity = this.quantityPlan(args);
     const focus = this.stringArray(args.focus);
     const instruction = this.requiredText(args.instruction, 'instruction');
+    const promptContext = this.promptContext(args.context);
+    const maxOutputTokens = this.maxOutputTokens(quantity);
     await context.updateProgress?.({
       phase: 'calling_llm',
       phaseMessage: 'Generating layered prop system preview',
@@ -218,6 +220,7 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
             'metadata.propSystem.narrativeLevel for Story Bible candidates must be book, volume, character, or chapter; scene-only props are not Story Bible candidates.',
             'Do not claim planned props already appeared in chapter text unless the supplied context says they appeared. Do not overwrite locked facts.',
             'Do not use template placeholders such as Prop 1, Mysterious Item, TBD, or fill-in-later prose.',
+            'Keep every field concise and specific: one sentence for summaries, constraints, payoffPlan, and riskNotes is enough.',
           ].join('\n'),
         },
         {
@@ -231,13 +234,13 @@ Focus: ${focus.join(', ') || 'prop_system'}
 Target total prop slots: ${quantity.targetTotalCount}
 Max Story Bible item candidates: ${quantity.maxStoryBibleCandidates}
 Minimum Story Bible item candidates for this request: ${quantity.minStoryBibleCandidates}
-Project context:
-${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
+Project context summary:
+${JSON.stringify(promptContext, null, 2).slice(0, 12000)}`,
         },
       ],
       {
         appStep: 'generate_prop_system_preview',
-        maxTokens: Math.min(16000, quantity.maxStoryBibleCandidates * 900 + quantity.targetTotalCount * 250 + 2600),
+        maxTokens: maxOutputTokens,
         timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
         retries: PROP_SYSTEM_PREVIEW_LLM_RETRIES,
         jsonMode: true,
@@ -263,7 +266,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
         appStep: 'generate_prop_system_preview_repair',
         timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
         temperature: 0.1,
-        maxTokens: Math.min(16000, quantity.maxStoryBibleCandidates * 900 + quantity.targetTotalCount * 250 + 2600),
+        maxTokens: maxOutputTokens,
       },
       maxRepairAttempts: 1,
     });
@@ -630,6 +633,116 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
         title: this.text(item.title, '') || this.text(item.summary, '') || undefined,
         locked: item.locked === true || this.text(item.status, '') === 'locked',
       }));
+  }
+
+  private promptContext(value: unknown): Record<string, unknown> {
+    const root = this.asRecord(value) ?? {};
+    const taskContext = this.asRecord(root.taskContext) ?? root;
+    const projectContext = this.asRecord(root.projectContext) ?? {};
+    const projectDigest = this.compactRecord({
+      ...this.projectDigest(this.asRecord(projectContext.project)),
+      ...this.projectDigest(this.asRecord(projectContext.projectDigest)),
+      ...this.projectDigest(this.asRecord(root.projectDigest)),
+      ...this.projectDigest(this.asRecord(taskContext.projectDigest)),
+    });
+    return this.compactRecord({
+      projectDigest,
+      volumes: this.compactArray(taskContext.volumes ?? projectContext.volumes, 8, (item) => this.compactRecord({
+        volumeNo: item.volumeNo,
+        title: this.shortText(item.title, 80),
+        chapterCount: item.chapterCount,
+        objective: this.shortText(item.objective, 260),
+        synopsis: this.shortText(item.synopsis, 420),
+      })),
+      chapters: this.compactArray(taskContext.chapters, 8, (item) => this.compactRecord({
+        chapterNo: item.chapterNo,
+        title: this.shortText(item.title, 80),
+        objective: this.shortText(item.objective, 220),
+        conflict: this.shortText(item.conflict, 220),
+        outline: this.shortText(item.outline, 360),
+      })),
+      characters: this.compactArray(taskContext.characters ?? projectContext.characters, 12, (item) => this.compactRecord({
+        name: this.shortText(item.name, 80),
+        roleType: this.shortText(item.roleType, 120),
+        motivation: this.shortText(item.motivation, 180),
+        personalityCore: this.shortText(item.personalityCore, 160),
+      })),
+      plotEvents: this.compactArray(taskContext.plotEvents, 12, (item) => this.compactRecord({
+        title: this.shortText(item.title, 100),
+        chapterNo: item.chapterNo,
+        eventType: this.shortText(item.eventType, 80),
+        description: this.shortText(item.description, 220),
+        participants: this.stringArray(item.participants).slice(0, 6),
+      })),
+      worldFacts: this.compactArray(taskContext.worldFacts ?? taskContext.lorebookEntries ?? projectContext.lorebookEntries, 20, (item) => this.compactRecord({
+        title: this.shortText(item.title, 100),
+        entryType: this.shortText(item.entryType, 40),
+        locked: item.locked === true,
+        summary: this.shortText(item.summary, 220) || this.shortText(item.content, 220),
+      })),
+      memoryChunks: this.compactArray(taskContext.memoryChunks, 10, (item) => this.compactRecord({
+        memoryType: this.shortText(item.memoryType, 80),
+        sourceType: this.shortText(item.sourceType, 80),
+        summary: this.shortText(item.summary, 220) || this.shortText(item.content, 220),
+      })),
+      relationshipGraph: this.compactArray(taskContext.relationshipGraph, 8, (item) => this.compactRecord({
+        source: this.shortText(item.source, 80),
+        target: this.shortText(item.target, 80),
+        relationType: this.shortText(item.relationType, 80),
+        evidence: this.shortText(item.evidence, 180),
+      })),
+      constraints: this.stringArray(taskContext.constraints).slice(0, 8),
+      diagnostics: this.compactRecord({
+        focus: this.stringArray(this.asRecord(taskContext.diagnostics)?.focus).slice(0, 12),
+        missingContext: this.stringArray(this.asRecord(taskContext.diagnostics)?.missingContext).slice(0, 8),
+      }),
+    });
+  }
+
+  private projectDigest(value?: Record<string, unknown>): Record<string, unknown> {
+    if (!value) return {};
+    return this.compactRecord({
+      title: this.shortText(value.title, 120),
+      genre: this.shortText(value.genre, 180),
+      theme: this.shortText(value.theme, 320),
+      tone: this.shortText(value.tone, 220),
+      synopsis: this.shortText(value.synopsis, 700),
+      outline: this.shortText(value.outline, 900),
+    });
+  }
+
+  private compactArray(
+    value: unknown,
+    limit: number,
+    mapItem: (item: Record<string, unknown>) => Record<string, unknown>,
+  ): Record<string, unknown>[] {
+    if (!Array.isArray(value)) return [];
+    return value
+      .slice(0, limit)
+      .map((item) => this.asRecord(item))
+      .filter((item): item is Record<string, unknown> => Boolean(item))
+      .map(mapItem)
+      .filter((item) => Object.keys(item).length > 0);
+  }
+
+  private compactRecord(value: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(value).filter(([, item]) => {
+        if (item === undefined || item === null || item === '') return false;
+        if (Array.isArray(item)) return item.length > 0;
+        if (this.asRecord(item)) return Object.keys(item as Record<string, unknown>).length > 0;
+        return true;
+      }),
+    );
+  }
+
+  private shortText(value: unknown, maxLength: number): string | undefined {
+    const text = this.text(value, '');
+    return text ? this.compactText(text, maxLength) : undefined;
+  }
+
+  private maxOutputTokens(quantity: QuantityPlan): number {
+    return Math.min(12000, quantity.maxStoryBibleCandidates * 420 + quantity.targetTotalCount * 120 + 2400);
   }
 
   private compactText(value: string, maxLength: number): string {
