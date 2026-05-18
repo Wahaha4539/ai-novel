@@ -130,6 +130,7 @@ assert.ok(bundle.deniedToolNames?.includes('persist_outline'));
 assert.ok(bundle.deniedToolNames?.includes('persist_volume_outline'));
 assert.match(bundle.plannerGuidance.join('\n'), /validate_prop_system_preview before validate_story_bible/);
 assert.match(bundle.plannerGuidance.join('\n'), /persist_story_bible.*approval/);
+assert.match(bundle.plannerGuidance.join('\n'), /30-50 total prop slots and 15-25 Story Bible item candidates/);
 
 const bundleRegistry = new ToolBundleRegistry({
   list: () => constructorToolNames.map(stubTool),

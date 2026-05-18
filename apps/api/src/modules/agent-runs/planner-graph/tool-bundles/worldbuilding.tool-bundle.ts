@@ -103,6 +103,7 @@ export const worldbuildingToolBundles: ToolBundleDefinition[] = [
     plannerGuidance: [
       'Use this bundle only for prop_system_design under worldbuilding/story_bible.',
       'Plan inspect_project_context and collect_task_context before generate_prop_system_preview so the prop system can fit the outline, characters, existing Lorebook items, and locked facts.',
+      'For book scope without an explicit numeric target from the user, keep generate_prop_system_preview near its defaults: 30-50 total prop slots and 15-25 Story Bible item candidates. Do not escalate to 60/35 only because the user says not just a few props.',
       'Always run validate_prop_system_preview before validate_story_bible.',
       'Do not write chapter prose, rewrite chapters, polish chapters, or persist outlines from this bundle.',
       'persist_story_bible is the only persistence step and must require user approval.',
