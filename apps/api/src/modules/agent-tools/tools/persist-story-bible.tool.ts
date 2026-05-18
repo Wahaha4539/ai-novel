@@ -61,6 +61,11 @@ interface PersistDecision {
 
 const STORY_BIBLE_TYPE_VALUES = [...STORY_BIBLE_ENTRY_TYPES];
 const STORY_BIBLE_TYPE_SET = new Set<string>(STORY_BIBLE_TYPE_VALUES);
+const ACCEPTED_PREVIEW_ORIGIN_TOOLS = new Set([
+  'generate_story_bible_preview',
+  'generate_power_system_preview',
+  'generate_prop_system_preview',
+]);
 
 @Injectable()
 export class PersistStoryBibleTool implements BaseTool<PersistStoryBibleInput, PersistStoryBibleOutput> {
@@ -331,8 +336,9 @@ export class PersistStoryBibleTool implements BaseTool<PersistStoryBibleInput, P
       if (!writeEntry) errors.push(`${title || candidateId} is missing an approved validate_story_bible writePreview entry`);
       if (this.normalizeTitle(this.text(accepted.title, '')) !== this.normalizeTitle(title)) errors.push(`${candidateId} title does not match validate_story_bible accepted output`);
       if (this.normalizeEntryType(accepted.entryType) !== entryType) errors.push(`${candidateId} entryType does not match validate_story_bible accepted output`);
-      if (this.text(sourceTrace?.sourceKind, '') !== 'planned_story_bible_asset' || this.text(sourceTrace?.originTool, '') !== 'generate_story_bible_preview' || this.text(sourceTrace?.agentRunId, '') !== context.agentRunId) {
-        errors.push(`${title || candidateId} sourceTrace is not from generate_story_bible_preview in the current agent run`);
+      const originTool = this.text(sourceTrace?.originTool, '');
+      if (this.text(sourceTrace?.sourceKind, '') !== 'planned_story_bible_asset' || !ACCEPTED_PREVIEW_ORIGIN_TOOLS.has(originTool) || this.text(sourceTrace?.agentRunId, '') !== context.agentRunId) {
+        errors.push(`${title || candidateId} sourceTrace is not from an approved Story Bible preview origin in the current agent run`);
       }
       if (!this.sameSourceTrace(sourceTrace, this.asRecord(accepted.sourceTrace))) errors.push(`${candidateId} sourceTrace does not match validate_story_bible accepted output`);
       if (writeEntry) {

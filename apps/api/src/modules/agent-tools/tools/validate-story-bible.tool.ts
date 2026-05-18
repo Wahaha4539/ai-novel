@@ -308,6 +308,7 @@ export class ValidateStoryBibleTool implements BaseTool<ValidateStoryBibleInput,
   }
 
   private buildAfter(candidate: StoryBiblePreviewCandidate, entryType: string): Record<string, unknown> {
+    const candidateMetadata = this.safeCandidateMetadata(candidate.metadata);
     return {
       title: this.text(candidate.title, ''),
       entryType,
@@ -317,7 +318,11 @@ export class ValidateStoryBibleTool implements BaseTool<ValidateStoryBibleInput,
       triggerKeywords: this.stringArray(candidate.triggerKeywords),
       relatedEntityIds: this.stringArray(candidate.relatedEntityIds),
       priority: this.priority(candidate.priority),
-      metadata: { sourceKind: 'planned_story_bible_asset', sourceTrace: candidate.sourceTrace },
+      metadata: {
+        ...candidateMetadata,
+        sourceKind: 'planned_story_bible_asset',
+        sourceTrace: candidate.sourceTrace,
+      },
     };
   }
 
@@ -358,6 +363,15 @@ export class ValidateStoryBibleTool implements BaseTool<ValidateStoryBibleInput,
     const record = this.asRecord(metadata);
     if (!record) return false;
     return record.locked === true || record.isLocked === true || this.text(record.lockState, '') === 'locked' || this.text(record.status, '') === 'locked';
+  }
+
+  private safeCandidateMetadata(metadata: unknown): Record<string, unknown> {
+    const record = { ...(this.asRecord(metadata) ?? {}) };
+    delete record.locked;
+    delete record.isLocked;
+    delete record.lockState;
+    delete record.status;
+    return record;
   }
 
   private isLockedEntry(entry: ExistingLorebookEntry): boolean {
