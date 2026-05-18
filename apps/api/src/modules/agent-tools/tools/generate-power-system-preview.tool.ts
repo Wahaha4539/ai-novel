@@ -145,6 +145,8 @@ export class GeneratePowerSystemPreviewTool implements BaseTool<GeneratePowerSys
           content: [
             'You are the AI Novel power system planning agent. Return JSON only, no Markdown.',
             'Generate planned Story Bible assets for LorebookEntry storage, not chapter prose and not outline rewrites.',
+            'Return exactly this top-level shape: {"candidates":[...],"assumptions":[...],"risks":[...]}.',
+            'Every candidate must include non-empty title, entryType, summary, content, tags, triggerKeywords, relatedEntityIds, priority, and metadata.',
             'The first candidate must be entryType="power_system". Its content must be complete prose written by you, not a placeholder.',
             'The first candidate metadata.powerSystem must include source, coreRule, levels, branches, costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls.',
             'levels must contain at least 3 items. Each level must include name, order, capabilityChange, promotionRequirement, failureCost, and narrativeFunction. order starts at 1 and is continuous.',

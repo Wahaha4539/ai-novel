@@ -172,6 +172,15 @@ test('generate_power_system_preview throws when content is missing', async () =>
   );
 });
 
+test('generate_power_system_preview throws when summary is missing', async () => {
+  const { tool } = createTool(validLlmOutput({ summary: '   ' }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design the power system.' }, toolContext),
+    /summary must be a non-empty string/,
+  );
+});
+
 test('generate_power_system_preview throws when coreRule is missing', async () => {
   const output = validLlmOutput({
     metadata: {
