@@ -9,4 +9,14 @@ export class ListPlotMechanismCandidatesQueryDto {
   @IsString()
   @MaxLength(10)
   limit?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  limitPerCategory?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  maxTotal?: string;
 }

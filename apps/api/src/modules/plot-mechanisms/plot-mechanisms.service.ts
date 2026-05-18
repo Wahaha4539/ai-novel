@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { NovelCacheService } from '../../common/cache/novel-cache.service';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ImportPlotMechanismSeedsDto } from './dto/import-plot-mechanism-seeds.dto';
 import { PLOT_MECHANISM_PATTERN_TYPES, PLOT_MECHANISM_PATTERN_TYPE_SET } from './plot-mechanism.constants';
-import { normalizePlotMechanismSeed, parsePlotMechanismSeedMarkdown } from './plot-mechanism-seed-parser';
+import { normalizePlotMechanismSeed, parsePlotMechanismSeedMarkdown, type NormalizedPlotMechanismSeed } from './plot-mechanism-seed-parser';
 
+const BUILT_IN_SEED_RELATIVE_PATH = path.join('docs', 'seed-data', 'plot-mechanism-library-seed.md');
 const DEFAULT_PLOT_MECHANISM_LIMIT = 12;
 const DEFAULT_PLOT_MECHANISM_SUMMARY_LIMIT_PER_CATEGORY = 50;
 const MAX_PLOT_MECHANISM_SUMMARY_LIMIT_PER_CATEGORY = 50;
-const MAX_PLOT_MECHANISM_SUMMARY_TOTAL = 150;
+const MAX_PLOT_MECHANISM_SUMMARY_TOTAL = 500;
 
 export interface SelectPlotMechanismCandidatesInput {
   projectId: string;
@@ -30,6 +30,12 @@ export interface GetPlotMechanismCandidatesByIdsInput {
   limit?: unknown;
 }
 
+export interface PlotMechanismSourceTrace {
+  sourceType: 'built_in_seed';
+  sourceId: string;
+  scope: 'global';
+}
+
 export interface PlotMechanismSummary {
   id: string;
   patternType: string;
@@ -48,11 +54,7 @@ export interface PlotMechanismSummary {
     targetMood: string[];
     avoid: string[];
   };
-  sourceTrace: {
-    sourceType: 'chapter_pattern';
-    sourceId: string;
-    projectId: string;
-  };
+  sourceTrace: PlotMechanismSourceTrace;
 }
 
 export interface PlotMechanismCandidate {
@@ -64,56 +66,14 @@ export interface PlotMechanismCandidate {
   pacingAdvice: Record<string, unknown>;
   emotionalAdvice: Record<string, unknown>;
   conflictAdvice: Record<string, unknown>;
-  sourceTrace: {
-    sourceType: 'chapter_pattern';
-    sourceId: string;
-    projectId: string;
-  };
+  sourceTrace: PlotMechanismSourceTrace;
 }
 
 @Injectable()
 export class PlotMechanismsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly cacheService: NovelCacheService,
-  ) {}
+  private builtInCandidatesCache?: PlotMechanismCandidate[];
 
-  async importSeeds(projectId: string, dto: ImportPlotMechanismSeedsDto) {
-    await this.assertProjectExists(projectId);
-
-    const rawSeeds = this.resolveImportSeeds(dto);
-    if (!rawSeeds.length) {
-      throw new BadRequestException('No plot mechanism seeds were provided.');
-    }
-
-    const rows = rawSeeds.map((seed, index) => {
-      const normalized = normalizePlotMechanismSeed(seed, index);
-      return {
-        projectId,
-        patternType: normalized.patternType,
-        name: normalized.name,
-        applicableScenes: normalized.applicableScenes as Prisma.InputJsonValue,
-        structure: normalized.structure as Prisma.InputJsonValue,
-        pacingAdvice: normalized.pacingAdvice as Prisma.InputJsonValue,
-        emotionalAdvice: normalized.emotionalAdvice as Prisma.InputJsonValue,
-        conflictAdvice: normalized.conflictAdvice as Prisma.InputJsonValue,
-        status: 'draft',
-        metadata: normalized.metadata as Prisma.InputJsonValue,
-      };
-    });
-
-    const created = [];
-    for (const data of rows) {
-      created.push(await this.prisma.chapterPattern.create({ data }));
-    }
-
-    await this.cacheService.deleteProjectRecallResults(projectId);
-    return {
-      importedCount: created.length,
-      status: 'draft',
-      patterns: created,
-    };
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async selectCandidates(input: SelectPlotMechanismCandidatesInput) {
     const projectId = this.requiredProjectId(input.projectId);
@@ -121,31 +81,17 @@ export class PlotMechanismsService {
 
     const limit = this.normalizeLimit(input.limit);
     const patternTypes = this.normalizeRequestedCategories(input.requestedCategories);
-    const where: Prisma.ChapterPatternWhereInput = {
-      projectId,
-      status: 'active',
-      patternType: { in: patternTypes },
-    };
-
-    const [totalActive, rows] = await Promise.all([
-      this.prisma.chapterPattern.count({ where }),
-      this.prisma.chapterPattern.findMany({
-        where,
-        orderBy: [{ updatedAt: 'desc' }],
-        take: limit,
-      }),
-    ]);
-
-    const candidates = rows
-      .map((row) => this.normalizeCandidate(row, projectId))
-      .filter((row): row is NonNullable<ReturnType<PlotMechanismsService['normalizeCandidate']>> => Boolean(row));
+    const matching = this.loadBuiltInCandidates().filter((candidate) => patternTypes.includes(candidate.patternType));
+    const candidates = matching.slice(0, limit);
 
     return {
       candidates,
       diagnostics: {
-        totalActive,
+        totalActive: matching.length,
+        totalAvailable: matching.length,
         returned: candidates.length,
-        capped: totalActive > limit,
+        capped: matching.length > candidates.length,
+        scope: 'global' as const,
       },
     };
   }
@@ -157,36 +103,25 @@ export class PlotMechanismsService {
     const patternTypes = this.normalizeRequestedCategories(input.requestedCategories);
     const limitPerCategory = this.normalizeSummaryLimit(input.limitPerCategory);
     const maxTotal = this.normalizeSummaryTotal(input.maxTotal);
-    const where: Prisma.ChapterPatternWhereInput = {
-      projectId,
-      status: 'active',
-      patternType: { in: patternTypes },
-    };
-
-    const [totalActive, groupedRows] = await Promise.all([
-      this.prisma.chapterPattern.count({ where }),
-      Promise.all(patternTypes.map((patternType) =>
-        this.prisma.chapterPattern.findMany({
-          where: { projectId, status: 'active', patternType },
-          orderBy: [{ updatedAt: 'desc' }],
-          take: limitPerCategory,
-        }),
-      )),
-    ]);
-
-    const rows = groupedRows.flat().slice(0, maxTotal);
-    const summaries = rows
-      .map((row) => this.normalizeSummary(row, projectId))
-      .filter((row): row is NonNullable<ReturnType<PlotMechanismsService['normalizeSummary']>> => Boolean(row));
+    const candidates = this.loadBuiltInCandidates();
+    const matching = candidates.filter((candidate) => patternTypes.includes(candidate.patternType));
+    const perCategory = patternTypes.flatMap((patternType) =>
+      candidates
+        .filter((candidate) => candidate.patternType === patternType)
+        .slice(0, limitPerCategory),
+    );
+    const summaries = perCategory.slice(0, maxTotal).map((candidate) => this.normalizeSummary(candidate));
 
     return {
       summaries,
       diagnostics: {
-        totalActive,
+        totalActive: matching.length,
+        totalAvailable: matching.length,
         returned: summaries.length,
-        capped: totalActive > rows.length,
+        capped: matching.length > summaries.length,
         limitPerCategory,
         maxTotal,
+        scope: 'global' as const,
       },
     };
   }
@@ -199,7 +134,7 @@ export class PlotMechanismsService {
     if (!ids.length) {
       return {
         candidates: [],
-        diagnostics: { requested: 0, returned: 0 },
+        diagnostics: { requested: 0, returned: 0, scope: 'global' as const },
       };
     }
 
@@ -208,22 +143,10 @@ export class PlotMechanismsService {
       throw new BadRequestException(`ids cannot contain more than ${limit} plot mechanisms.`);
     }
 
-    const rows = await this.prisma.chapterPattern.findMany({
-      where: {
-        projectId,
-        status: 'active',
-        id: { in: ids },
-      },
-    });
-    const candidatesById = new Map<string, PlotMechanismCandidate>();
-    for (const row of rows) {
-      const candidate = this.normalizeCandidate(row, projectId);
-      if (candidate) candidatesById.set(candidate.id, candidate);
-    }
-
+    const candidatesById = new Map(this.loadBuiltInCandidates().map((candidate) => [candidate.id, candidate]));
     const missing = ids.filter((id) => !candidatesById.has(id));
     if (missing.length) {
-      throw new BadRequestException(`Requested plot mechanism ids are not active in this project or failed structure validation: ${missing.join(', ')}`);
+      throw new BadRequestException(`Requested plot mechanism ids are not available in the built-in global library: ${missing.join(', ')}`);
     }
 
     const candidates = ids.map((id) => candidatesById.get(id)).filter((item): item is PlotMechanismCandidate => Boolean(item));
@@ -232,52 +155,58 @@ export class PlotMechanismsService {
       diagnostics: {
         requested: ids.length,
         returned: candidates.length,
+        scope: 'global' as const,
       },
     };
   }
 
-  private resolveImportSeeds(dto: ImportPlotMechanismSeedsDto): unknown[] {
-    const seeds = Array.isArray(dto.seeds) ? dto.seeds : [];
-    const markdownSeeds = typeof dto.markdown === 'string' && dto.markdown.trim()
-      ? parsePlotMechanismSeedMarkdown(dto.markdown)
-      : [];
-    return [...seeds, ...markdownSeeds];
+  private loadBuiltInCandidates(): PlotMechanismCandidate[] {
+    if (this.builtInCandidatesCache) return this.builtInCandidatesCache;
+
+    const seedPath = this.resolveBuiltInSeedPath();
+    const markdown = readFileSync(seedPath, 'utf8');
+    const seeds = parsePlotMechanismSeedMarkdown(markdown);
+    if (!seeds.length) {
+      throw new Error(`Built-in plot mechanism seed file contains no parseable rows: ${seedPath}`);
+    }
+
+    const candidates = seeds.map((seed, index) => this.normalizeBuiltInCandidate(normalizePlotMechanismSeed(seed, index), index));
+    const duplicateIds = candidates
+      .map((candidate) => candidate.id)
+      .filter((id, index, ids) => ids.indexOf(id) !== index);
+    if (duplicateIds.length) {
+      throw new Error(`Built-in plot mechanism seed file contains duplicate ids: ${[...new Set(duplicateIds)].join(', ')}`);
+    }
+
+    this.builtInCandidatesCache = candidates;
+    return candidates;
   }
 
-  private normalizeCandidate(row: Record<string, unknown>, projectId: string) {
-    if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(String(row.patternType))) return undefined;
-    const applicableScenes = this.stringArray(row.applicableScenes);
-    const structure = this.jsonObject(row.structure);
-    const pacingAdvice = this.jsonObject(row.pacingAdvice);
-    const emotionalAdvice = this.jsonObject(row.emotionalAdvice);
-    const conflictAdvice = this.jsonObject(row.conflictAdvice);
-    if (!applicableScenes || !structure || !pacingAdvice || !emotionalAdvice || !conflictAdvice) return undefined;
-
-    const id = typeof row.id === 'string' ? row.id : '';
-    const patternType = typeof row.patternType === 'string' ? row.patternType : '';
-    const name = typeof row.name === 'string' ? row.name : '';
-    if (!id || !patternType || !name) return undefined;
-
+  private normalizeBuiltInCandidate(seed: NormalizedPlotMechanismSeed, index: number): PlotMechanismCandidate {
+    const id = this.builtInCandidateId(seed, index);
     return {
       id,
-      patternType,
-      name,
-      applicableScenes,
-      structure,
-      pacingAdvice,
-      emotionalAdvice,
-      conflictAdvice,
+      patternType: seed.patternType,
+      name: seed.name,
+      applicableScenes: seed.applicableScenes,
+      structure: seed.structure,
+      pacingAdvice: seed.pacingAdvice,
+      emotionalAdvice: seed.emotionalAdvice,
+      conflictAdvice: seed.conflictAdvice,
       sourceTrace: {
-        sourceType: 'chapter_pattern' as const,
+        sourceType: 'built_in_seed',
         sourceId: id,
-        projectId,
+        scope: 'global',
       },
     };
   }
 
-  private normalizeSummary(row: Record<string, unknown>, projectId: string) {
-    const candidate = this.normalizeCandidate(row, projectId);
-    if (!candidate) return undefined;
+  private builtInCandidateId(seed: NormalizedPlotMechanismSeed, index: number): string {
+    const seedId = seed.seedId?.trim() || `seed-${index + 1}`;
+    return `${seed.patternType}:${seedId}`;
+  }
+
+  private normalizeSummary(candidate: PlotMechanismCandidate): PlotMechanismSummary {
     return {
       id: candidate.id,
       patternType: candidate.patternType,
@@ -303,6 +232,19 @@ export class PlotMechanismsService {
     };
   }
 
+  private resolveBuiltInSeedPath(): string {
+    const candidates = [
+      path.resolve(process.cwd(), BUILT_IN_SEED_RELATIVE_PATH),
+      path.resolve(process.cwd(), '..', '..', BUILT_IN_SEED_RELATIVE_PATH),
+      path.resolve(__dirname, '..', '..', '..', '..', '..', BUILT_IN_SEED_RELATIVE_PATH),
+    ];
+    const seedPath = candidates.find((candidate) => existsSync(candidate));
+    if (!seedPath) {
+      throw new Error(`Built-in plot mechanism seed file not found. Tried: ${candidates.join(', ')}`);
+    }
+    return seedPath;
+  }
+
   private normalizeRequestedCategories(value: unknown): string[] {
     if (value === undefined || value === null || value === '') return [...PLOT_MECHANISM_PATTERN_TYPES];
     const raw = Array.isArray(value) ? value : String(value).split(',');
@@ -312,7 +254,7 @@ export class PlotMechanismsService {
     if (invalid.length) {
       throw new BadRequestException(`requestedCategories contains unsupported plot mechanism patternType: ${invalid.join(', ')}`);
     }
-    return requested;
+    return [...new Set(requested)];
   }
 
   private normalizeLimit(value: unknown): number {
@@ -363,11 +305,6 @@ export class PlotMechanismsService {
   private stringArray(value: unknown): string[] | undefined {
     if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) return undefined;
     return value.map((item) => item.trim()).filter(Boolean);
-  }
-
-  private jsonObject(value: unknown): Record<string, unknown> | undefined {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    return value as Record<string, unknown>;
   }
 
   private optionalTextField(record: Record<string, unknown>, key: string): Record<string, string> {

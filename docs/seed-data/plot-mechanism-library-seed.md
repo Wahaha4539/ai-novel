@@ -2,15 +2,15 @@
 
 > 状态：结构化高质量种子库
 > 最后更新：2026-05-18
-> 用途：为 `ChapterPattern` 或未来 `PlotMechanism` 提供初始剧情机制。
+> 用途：作为全项目共享的内置剧情机制参考库，供 LLM 在章节细纲和 `Chapter.craftBrief` 规划时选择、改写和审查。
 > 约束：这些机制是只读计划资产，不是正文模板；不得在 LLM 失败、超时、结构不完整或质量审查失败后，被程序确定性拼接成可审批、可写入的小说内容。
 
 ## 使用说明
 
-每条机制都按“触发 -> 升级 -> 转折 -> 回收”的因果链编写。导入时建议映射为：
+每条机制都按“触发 -> 升级 -> 转折 -> 回收”的因果链编写。后端运行时直接解析本文档，不需要导入到项目；字段映射为：
 
-- `category` -> `ChapterPattern.patternType`
-- `name` -> `ChapterPattern.name`
+- `category` -> `patternType`
+- `name` -> `name`
 - `适用场景` / `标签` -> `applicableScenes` / `metadata.tags`
 - `机制概况`、`触发条件`、`升级方式`、`转折点`、`回收结果` -> `structure.premise/trigger/escalation/turn/payoff`
 - `适用位置`、`强度` -> `pacingAdvice.bestPosition/intensity`

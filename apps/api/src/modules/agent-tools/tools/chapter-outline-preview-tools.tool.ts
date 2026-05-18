@@ -1,11 +1,11 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { StructuredLogger } from '../../../common/logging/structured-logger';
 import { LlmGatewayService, LlmJsonInvalidError } from '../../llm/llm-gateway.service';
 import type { LlmChatMessage, LlmChatOptions } from '../../llm/dto/llm-chat.dto';
 import { DEFAULT_LLM_TIMEOUT_MS } from '../../llm/llm-timeout.constants';
 import { BaseTool, ToolContext } from '../base-tool';
 import { PLOT_MECHANISM_PATTERN_TYPE_SET } from '../../plot-mechanisms/plot-mechanism.constants';
-import { PlotMechanismsService, type PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
+import type { PlotMechanismCandidate } from '../../plot-mechanisms/plot-mechanisms.service';
 import type { ToolManifestV2 } from '../tool-manifest.types';
 import type { ChapterOutlineBatchQualityReview } from './chapter-outline-batch-contracts';
 import { assertCompleteChapterCraftBrief } from './chapter-craft-brief-contracts';
@@ -150,10 +150,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     sideEffects: this.sideEffects,
   };
 
-  constructor(
-    private readonly llm: LlmGatewayService,
-    @Optional() private readonly plotMechanismsService?: PlotMechanismsService,
-  ) {}
+  constructor(private readonly llm: LlmGatewayService) {}
 
   async run(args: GenerateChapterOutlinePreviewInput, context: ToolContext): Promise<ChapterOutlinePreviewOutput> {
     const volumeNo = this.positiveInt(args.volumeNo, 'volumeNo') ?? 1;
@@ -1119,13 +1116,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     if (Object.prototype.hasOwnProperty.call(args, 'plotMechanismCandidates')) {
       return this.normalizeProvidedPlotMechanismCandidates(args.plotMechanismCandidates, projectId);
     }
-    return this.loadPlotMechanismCandidates(projectId);
-  }
-
-  private async loadPlotMechanismCandidates(projectId: string): Promise<PlotMechanismCandidate[]> {
-    if (!this.plotMechanismsService) return [];
-    const result = await this.plotMechanismsService.selectCandidates({ projectId, limit: 12 });
-    return result.candidates.slice(0, 12);
+    return [];
   }
 
   private normalizeProvidedPlotMechanismCandidates(value: unknown, projectId: string): PlotMechanismCandidate[] {
@@ -1135,7 +1126,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     return value.slice(0, 12).map((item, index) => this.normalizeProvidedPlotMechanismCandidate(item, index, projectId));
   }
 
-  private normalizeProvidedPlotMechanismCandidate(value: unknown, index: number, projectId: string): PlotMechanismCandidate {
+  private normalizeProvidedPlotMechanismCandidate(value: unknown, index: number, _projectId: string): PlotMechanismCandidate {
     const label = `plotMechanismCandidates[${index}]`;
     const record = this.asRecord(value);
     const id = this.requiredProvidedText(record.id, `${label}.id`);
@@ -1155,9 +1146,9 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     const sourceTrace = this.asRecord(record.sourceTrace);
     const sourceType = this.requiredProvidedText(sourceTrace.sourceType, `${label}.sourceTrace.sourceType`);
     const sourceId = this.requiredProvidedText(sourceTrace.sourceId, `${label}.sourceTrace.sourceId`);
-    const sourceProjectId = this.requiredProvidedText(sourceTrace.projectId, `${label}.sourceTrace.projectId`);
-    if (sourceType !== 'chapter_pattern' || sourceId !== id || sourceProjectId !== projectId) {
-      throw new Error(`generate_chapter_outline_preview ${label}.sourceTrace must point to the current project ChapterPattern.`);
+    const scope = this.requiredProvidedText(sourceTrace.scope, `${label}.sourceTrace.scope`);
+    if (sourceType !== 'built_in_seed' || sourceId !== id || scope !== 'global') {
+      throw new Error(`generate_chapter_outline_preview ${label}.sourceTrace must point to the global built-in plot mechanism seed.`);
     }
     return {
       id,
@@ -1169,9 +1160,9 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       emotionalAdvice,
       conflictAdvice,
       sourceTrace: {
-        sourceType: 'chapter_pattern',
+        sourceType: 'built_in_seed',
         sourceId,
-        projectId: sourceProjectId,
+        scope: 'global',
       },
     };
   }

@@ -75,7 +75,7 @@ interface IdSelectionResult {
 @Injectable()
 export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsInput, SelectPlotMechanismsOutput> {
   name = 'select_plot_mechanisms';
-  description = 'Read-only LLM-assisted selection of active plot mechanism candidates for chapter outline or Chapter.craftBrief planning. It does not write database records or prose.';
+  description = 'Read-only LLM-assisted selection from the global built-in plot mechanism library for chapter outline or Chapter.craftBrief planning. It does not write database records or prose.';
   inputSchema = {
     type: 'object' as const,
     properties: {
@@ -113,10 +113,10 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
   manifest: ToolManifestV2 = {
     name: this.name,
     displayName: '挑选剧情机制',
-    description: '让 LLM 先选择机制分类，再阅读所选分类的轻量概况并挑选机制 ID，最后只返回这些 ID 对应的 active 详情和 sourceTrace；工具只读，不写库，不生成正文。',
+    description: '让 LLM 先选择机制分类，再阅读所选分类的全局内置轻量概况并挑选机制 ID，最后只返回这些 ID 对应的详情和 sourceTrace；工具只读，不写库，不生成正文。',
     whenToUse: [
       '用户说剧情不水、加搞笑、加悬疑、加燃点、加爽点、从剧情库挑桥段时，先用本工具选择机制，再生成或重写章节细纲/Chapter.craftBrief。',
-      '需要在章节规划前从剧情机制库中挑 1-3 个只读计划资产时使用。',
+      '需要在章节规划前从全局共享剧情机制库中挑 1-3 个只读计划资产时使用。',
     ],
     whenNotToUse: [
       '用户要求写正文时仍走 write_chapter 或 write_chapter_series。',
@@ -179,7 +179,7 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
 
     if (!summaryResult.summaries.length) {
       return this.emptyOutput(categorySelection, categorySelectionSource, [
-        '所选分类下没有当前项目 active 剧情机制；草稿和归档机制不会进入生成召回。',
+        '所选分类下没有全局内置剧情机制；本次不向后续生成工具传入机制详情。',
       ], summaryResult.diagnostics.totalActive, summaryResult.diagnostics.capped);
     }
 
@@ -192,7 +192,7 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
         selectionRationale: idSelection.selectionRationale,
         riskNotes: [
           ...idSelection.riskNotes,
-          'LLM 判断没有足够贴合本章的 active 机制；后续生成可以不用机制，并在 risks 中说明原因。',
+          'LLM 判断没有足够贴合本章的全局内置机制；后续生成可以不用机制，并在 risks 中说明原因。',
         ],
         sourceTrace: [],
         diagnostics: {
@@ -310,8 +310,8 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
       {
         role: 'system',
         content: [
-          '你是剧情机制库的只读选择器。你会看到所选分类下的轻量概况目录，请挑选适合当前章节规划的机制 ID。',
-          '只能基于给出的 active summaries 选择 ID；不要编造 ID，不要生成正文，不要把机制原文当模板。',
+          '你是剧情机制库的只读选择器。你会看到所选分类下的全局内置轻量概况目录，请挑选适合当前章节规划的机制 ID。',
+          '只能基于给出的 built-in summaries 选择 ID；不要编造 ID，不要生成正文，不要把机制原文当模板。',
           '如果没有合适机制，selectedIds 返回空数组并在 riskNotes 说明。',
           '只返回严格 JSON，字段为 selectedIds、selectionRationale、riskNotes。',
         ].join('\n'),
@@ -369,7 +369,7 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
   private idSelectionJsonSchema(availableIds: string[], selectedLimit: number) {
     return {
       name: 'plot_mechanism_id_selection',
-      description: 'LLM semantic ID selection from active plot mechanism summaries.',
+      description: 'LLM semantic ID selection from global built-in plot mechanism summaries.',
       strict: true,
       schema: {
         type: 'object',
@@ -414,7 +414,7 @@ export class SelectPlotMechanismsTool implements BaseTool<SelectPlotMechanismsIn
     const available = new Set(availableIds);
     const invalid = selectedIds.filter((id) => !available.has(id));
     if (invalid.length) {
-      throw new BadRequestException(`selectedIds contains ids outside the active summary list: ${invalid.join(', ')}`);
+      throw new BadRequestException(`selectedIds contains ids outside the built-in summary list: ${invalid.join(', ')}`);
     }
     const selectionRationale = this.requiredStringArray(record.selectionRationale, 'selectionRationale');
     const riskNotes = this.optionalStringArray(record.riskNotes, 'riskNotes');

@@ -1,6 +1,3 @@
-import type { ChapterPattern } from '../types/dashboard';
-import type { ChapterPatternFormData } from '../hooks/useContinuityActions';
-
 export const PLOT_MECHANISM_PATTERN_TYPES = [
   'plot_funny',
   'plot_meme',
@@ -14,7 +11,6 @@ export const PLOT_MECHANISM_PATTERN_TYPES = [
   'plot_adventure',
 ] as const;
 
-export const PLOT_MECHANISM_STATUS_OPTIONS = ['draft', 'active', 'archived'] as const;
 export const PLOT_MECHANISM_POSITION_OPTIONS = ['opening', 'early', 'middle', 'late', 'climax', 'ending', 'handoff'] as const;
 export const PLOT_MECHANISM_STRUCTURE_FIELDS = [
   { key: 'premise', shortLabel: '概', label: '机制概况', hint: '一句话说清：这个机制让局面发生什么变化' },
@@ -43,12 +39,6 @@ export const PLOT_MECHANISM_PATTERN_TYPE_LABELS: Record<(typeof PLOT_MECHANISM_P
   plot_adventure: '冒险/探索',
 };
 
-export const PLOT_MECHANISM_STATUS_LABELS: Record<(typeof PLOT_MECHANISM_STATUS_OPTIONS)[number], string> = {
-  draft: '草稿',
-  active: '已启用',
-  archived: '已归档',
-};
-
 export const PLOT_MECHANISM_POSITION_LABELS: Record<(typeof PLOT_MECHANISM_POSITION_OPTIONS)[number], string> = {
   opening: '开篇',
   early: '前段',
@@ -59,10 +49,48 @@ export const PLOT_MECHANISM_POSITION_LABELS: Record<(typeof PLOT_MECHANISM_POSIT
   handoff: '章末交接',
 };
 
+export type PlotMechanismSourceTrace = {
+  sourceType: 'built_in_seed';
+  sourceId: string;
+  scope: 'global';
+};
+
+export type PlotMechanismSummary = {
+  id: string;
+  patternType: string;
+  name: string;
+  applicableScenes: string[];
+  overview: {
+    premise?: string;
+    mechanism?: string;
+    trigger?: string;
+    turn?: string;
+    payoff?: string;
+  };
+  fitHints: {
+    bestPosition: string[];
+    intensity?: number;
+    targetMood: string[];
+    avoid: string[];
+  };
+  sourceTrace: PlotMechanismSourceTrace;
+};
+
+export type PlotMechanismCandidate = {
+  id: string;
+  patternType: string;
+  name: string;
+  applicableScenes: string[];
+  structure: Record<string, unknown>;
+  pacingAdvice: Record<string, unknown>;
+  emotionalAdvice: Record<string, unknown>;
+  conflictAdvice: Record<string, unknown>;
+  sourceTrace?: PlotMechanismSourceTrace;
+};
+
 export type PlotMechanismDraft = {
   patternType: string;
   name: string;
-  status: string;
   applicableScenes: string[];
   tags: string[];
   bestPosition: string[];
@@ -82,9 +110,7 @@ export type PlotMechanismDraft = {
 
 export type PlotMechanismFilters = {
   query?: string;
-  status?: string;
   category?: string;
-  tag?: string;
   scene?: string;
   position?: string;
   risk?: string;
@@ -94,24 +120,12 @@ export type PlotMechanismFilters = {
 
 export type PlotMechanismStructureKey = (typeof PLOT_MECHANISM_STRUCTURE_FIELDS)[number]['key'];
 
-export type PlotMechanismRequest =
-  | { method: 'POST'; path: string; body: ChapterPatternFormData }
-  | { method: 'PATCH'; path: string; body: Partial<ChapterPatternFormData> }
-  | { method: 'DELETE'; path: string };
-
 const PLOT_MECHANISM_PATTERN_TYPE_SET = new Set<string>(PLOT_MECHANISM_PATTERN_TYPES);
-const PLOT_MECHANISM_STATUS_SET = new Set<string>(PLOT_MECHANISM_STATUS_OPTIONS);
 const PLOT_MECHANISM_POSITION_SET = new Set<string>(PLOT_MECHANISM_POSITION_OPTIONS);
 
 export function plotMechanismCategoryLabel(value: string): string {
   return PLOT_MECHANISM_PATTERN_TYPE_SET.has(value)
     ? PLOT_MECHANISM_PATTERN_TYPE_LABELS[value as (typeof PLOT_MECHANISM_PATTERN_TYPES)[number]]
-    : value;
-}
-
-export function plotMechanismStatusLabel(value: string): string {
-  return PLOT_MECHANISM_STATUS_SET.has(value)
-    ? PLOT_MECHANISM_STATUS_LABELS[value as (typeof PLOT_MECHANISM_STATUS_OPTIONS)[number]]
     : value;
 }
 
@@ -149,7 +163,6 @@ export function createEmptyPlotMechanismDraft(): PlotMechanismDraft {
   return {
     patternType: 'plot_mystery',
     name: '',
-    status: 'draft',
     applicableScenes: [],
     tags: [],
     bestPosition: [],
@@ -168,157 +181,86 @@ export function createEmptyPlotMechanismDraft(): PlotMechanismDraft {
   };
 }
 
-export function isPlotMechanismPattern(pattern: Pick<ChapterPattern, 'patternType' | 'metadata'>): boolean {
-  return PLOT_MECHANISM_PATTERN_TYPE_SET.has(pattern.patternType) || recordValue(pattern.metadata).plotMechanism === true;
-}
-
-export function plotMechanismDraftFromPattern(pattern: ChapterPattern): PlotMechanismDraft {
-  const structure = recordValue(pattern.structure);
-  const pacingAdvice = recordValue(pattern.pacingAdvice);
-  const emotionalAdvice = recordValue(pattern.emotionalAdvice);
-  const conflictAdvice = recordValue(pattern.conflictAdvice);
-  const metadata = recordValue(pattern.metadata);
-
+export function plotMechanismDraftFromSummary(summary: PlotMechanismSummary): PlotMechanismDraft {
   return {
-    patternType: pattern.patternType,
-    name: pattern.name,
-    status: pattern.status,
-    applicableScenes: stringArrayValue(pattern.applicableScenes),
-    tags: stringArrayValue(metadata.tags),
-    bestPosition: stringArrayValue(pacingAdvice.bestPosition),
-    intensity: numberValue(pacingAdvice.intensity, 3),
-    premise: stringValue(structure.premise) || stringValue(structure.mechanism),
-    trigger: stringValue(structure.trigger),
-    escalation: stringValue(structure.escalation),
-    turn: stringValue(structure.turn),
-    payoff: stringValue(structure.payoff),
-    avoid: uniqueStrings([...stringArrayValue(structure.avoid), ...stringArrayValue(conflictAdvice.avoid)]),
-    targetMood: stringArrayValue(emotionalAdvice.targetMood),
-    tonalRisk: stringValue(emotionalAdvice.tonalRisk),
-    pressureSource: stringValue(conflictAdvice.pressureSource),
-    notes: stringValue(metadata.notes),
-    metadata,
+    ...createEmptyPlotMechanismDraft(),
+    patternType: summary.patternType,
+    name: summary.name,
+    applicableScenes: summary.applicableScenes,
+    bestPosition: summary.fitHints.bestPosition,
+    intensity: numberValue(summary.fitHints.intensity, 3),
+    premise: summary.overview.premise || summary.overview.mechanism || '',
+    trigger: summary.overview.trigger || '',
+    turn: summary.overview.turn || '',
+    payoff: summary.overview.payoff || '',
+    avoid: summary.fitHints.avoid,
+    targetMood: summary.fitHints.targetMood,
+    metadata: { sourceTrace: summary.sourceTrace },
   };
 }
 
-export function buildPlotMechanismPayload(draft: PlotMechanismDraft): ChapterPatternFormData {
-  const patternType = requiredText(draft.patternType, '机制分类');
-  if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(patternType)) {
-    throw new Error(`机制分类必须是受支持的剧情机制类型: ${PLOT_MECHANISM_PATTERN_TYPES.join(', ')}`);
-  }
-
-  const status = requiredText(draft.status, '状态');
-  if (!PLOT_MECHANISM_STATUS_SET.has(status)) {
-    throw new Error('状态必须是草稿、已启用或已归档');
-  }
-
-  const name = requiredText(draft.name, '名称');
-  const applicableScenes = normalizeStringArray(draft.applicableScenes, '适用场景');
-  if (!applicableScenes.length) {
-    throw new Error('适用场景至少需要 1 项');
-  }
-
-  const premise = requiredText(draft.premise, 'premise');
-  const intensity = normalizeIntensity(draft.intensity);
-  const tags = normalizeStringArray(draft.tags, '标签', true);
-  const bestPosition = normalizeStringArray(draft.bestPosition, '适用位置', true);
-  const avoid = normalizeStringArray(draft.avoid, 'avoid', true);
-  const targetMood = normalizeStringArray(draft.targetMood, '目标情绪', true);
-  const metadata = recordValue(draft.metadata);
-
+export function plotMechanismDraftFromCandidate(candidate: PlotMechanismCandidate): PlotMechanismDraft {
   return {
-    patternType,
-    name,
-    applicableScenes,
-    status,
-    structure: compactObject({
-      premise,
-      trigger: optionalText(draft.trigger),
-      escalation: optionalText(draft.escalation),
-      turn: optionalText(draft.turn),
-      payoff: optionalText(draft.payoff),
-      avoid,
-    }),
-    pacingAdvice: compactObject({
-      intensity,
-      bestPosition,
-    }),
-    emotionalAdvice: compactObject({
-      targetMood,
-      tonalRisk: optionalText(draft.tonalRisk),
-    }),
-    conflictAdvice: compactObject({
-      pressureSource: optionalText(draft.pressureSource),
-      avoid,
-    }),
-    metadata: compactObject({
-      ...metadata,
-      plotMechanism: true,
-      tags,
-      notes: optionalText(draft.notes),
-    }),
+    ...createEmptyPlotMechanismDraft(),
+    patternType: candidate.patternType,
+    name: candidate.name,
+    applicableScenes: candidate.applicableScenes,
+    bestPosition: stringArrayField(candidate.pacingAdvice, 'bestPosition'),
+    intensity: numberValue(candidate.pacingAdvice.intensity, 3),
+    premise: stringField(candidate.structure, 'premise') || stringField(candidate.structure, 'mechanism'),
+    trigger: stringField(candidate.structure, 'trigger'),
+    escalation: stringField(candidate.structure, 'escalation'),
+    turn: stringField(candidate.structure, 'turn'),
+    payoff: stringField(candidate.structure, 'payoff'),
+    avoid: uniqueStrings([...stringArrayField(candidate.structure, 'avoid'), ...stringArrayField(candidate.conflictAdvice, 'avoid')]),
+    targetMood: stringArrayField(candidate.emotionalAdvice, 'targetMood'),
+    tonalRisk: stringField(candidate.emotionalAdvice, 'tonalRisk'),
+    pressureSource: stringField(candidate.conflictAdvice, 'pressureSource'),
+    metadata: candidate.sourceTrace ? { sourceTrace: candidate.sourceTrace } : {},
   };
 }
 
-export function filterPlotMechanisms(patterns: ChapterPattern[], filters: PlotMechanismFilters): ChapterPattern[] {
+export function filterPlotMechanismSummaries(summaries: PlotMechanismSummary[], filters: PlotMechanismFilters): PlotMechanismSummary[] {
   const query = filters.query?.trim().toLowerCase();
   const minIntensity = filters.minIntensity ?? 1;
   const maxIntensity = filters.maxIntensity ?? 5;
   const risk = filters.risk?.trim().toLowerCase();
 
-  return patterns.filter((pattern) => {
-    if (!isPlotMechanismPattern(pattern)) return false;
-    const draft = plotMechanismDraftFromPattern(pattern);
-    if (filters.status && filters.status !== 'all' && pattern.status !== filters.status) return false;
-    if (filters.category && filters.category !== 'all' && pattern.patternType !== filters.category) return false;
-    if (filters.tag && filters.tag !== 'all' && !draft.tags.includes(filters.tag)) return false;
+  return summaries.filter((summary) => {
+    const draft = plotMechanismDraftFromSummary(summary);
+    if (filters.category && filters.category !== 'all' && summary.patternType !== filters.category) return false;
     if (filters.scene && filters.scene !== 'all' && !draft.applicableScenes.includes(filters.scene)) return false;
     if (filters.position && filters.position !== 'all' && !draft.bestPosition.includes(filters.position)) return false;
     if (draft.intensity < minIntensity || draft.intensity > maxIntensity) return false;
     if (risk && ![draft.tonalRisk, ...draft.avoid].some((value) => value.toLowerCase().includes(risk))) return false;
     if (!query) return true;
     return [
-      pattern.name,
-      pattern.patternType,
+      summary.id,
+      summary.name,
+      summary.patternType,
       draft.premise,
       draft.trigger,
       draft.payoff,
-      ...draft.tags,
       ...draft.applicableScenes,
       ...draft.targetMood,
+      ...draft.avoid,
     ].some((value) => value.toLowerCase().includes(query));
   });
 }
 
-export function buildPlotMechanismCreateRequest(projectId: string, draft: PlotMechanismDraft): PlotMechanismRequest {
-  return {
-    method: 'POST',
-    path: chapterPatternsPath(projectId),
-    body: buildPlotMechanismPayload(draft),
-  };
-}
-
-export function buildPlotMechanismUpdateRequest(projectId: string, patternId: string, draft: PlotMechanismDraft): PlotMechanismRequest {
-  return {
-    method: 'PATCH',
-    path: chapterPatternItemPath(projectId, patternId),
-    body: buildPlotMechanismPayload(draft),
-  };
-}
-
-export function buildPlotMechanismArchiveRequest(projectId: string, patternId: string): PlotMechanismRequest {
-  return {
-    method: 'PATCH',
-    path: chapterPatternItemPath(projectId, patternId),
-    body: { status: 'archived' },
-  };
-}
-
-export function buildPlotMechanismDeleteRequest(projectId: string, patternId: string): PlotMechanismRequest {
-  return {
-    method: 'DELETE',
-    path: chapterPatternItemPath(projectId, patternId),
-  };
+export function buildPlotMechanismSummaryPath(projectId: string, filters: { category?: string; limitPerCategory?: number; maxTotal?: number } = {}): string {
+  const path = `/projects/${requiredProjectId(projectId)}/plot-mechanisms/summaries`;
+  const params = new URLSearchParams();
+  if (filters.category && filters.category !== 'all') {
+    if (!PLOT_MECHANISM_PATTERN_TYPE_SET.has(filters.category)) {
+      throw new Error('筛选分类必须是受支持的剧情机制类型');
+    }
+    params.set('requestedCategories', filters.category);
+  }
+  if (filters.limitPerCategory !== undefined) params.set('limitPerCategory', normalizePositiveInt(filters.limitPerCategory, '每类数量'));
+  if (filters.maxTotal !== undefined) params.set('maxTotal', normalizePositiveInt(filters.maxTotal, '总数量'));
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export function buildPlotMechanismCandidatePath(projectId: string, filters: { category?: string; limit?: number } = {}): string {
@@ -330,11 +272,7 @@ export function buildPlotMechanismCandidatePath(projectId: string, filters: { ca
     }
     params.set('requestedCategories', filters.category);
   }
-  if (filters.limit !== undefined) {
-    const limit = Number(filters.limit);
-    if (!Number.isInteger(limit) || limit < 1) throw new Error('试配数量必须是正整数');
-    params.set('limit', String(limit));
-  }
+  if (filters.limit !== undefined) params.set('limit', normalizePositiveInt(filters.limit, '试配数量'));
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }
@@ -346,73 +284,41 @@ export function buildPlotMechanismTrialFitRequest(projectId: string, filters: { 
   };
 }
 
-export function optionValues(patterns: ChapterPattern[], pick: (draft: PlotMechanismDraft, pattern: ChapterPattern) => string[]): string[] {
-  return uniqueStrings(patterns.filter(isPlotMechanismPattern).flatMap((pattern) => pick(plotMechanismDraftFromPattern(pattern), pattern)));
-}
-
-function chapterPatternsPath(projectId: string): string {
-  return `/projects/${requiredProjectId(projectId)}/chapter-patterns`;
-}
-
-function chapterPatternItemPath(projectId: string, patternId: string): string {
-  const id = requiredText(patternId, '机制 ID');
-  return `${chapterPatternsPath(projectId)}/${id}`;
+export function optionValuesFromSummaries(summaries: PlotMechanismSummary[], pick: (draft: PlotMechanismDraft, summary: PlotMechanismSummary) => string[]): string[] {
+  return uniqueStrings(summaries.flatMap((summary) => pick(plotMechanismDraftFromSummary(summary), summary)));
 }
 
 function requiredProjectId(projectId: string): string {
-  return requiredText(projectId, 'projectId');
+  const text = optionalText(projectId);
+  if (!text) throw new Error('projectId不能为空');
+  return text;
 }
 
-function requiredText(value: unknown, label: string): string {
-  const text = optionalText(value);
-  if (!text) throw new Error(`${label}不能为空`);
-  return text;
+function normalizePositiveInt(value: unknown, label: string): string {
+  const numeric = Number(value);
+  if (!Number.isInteger(numeric) || numeric < 1) throw new Error(`${label}必须是正整数`);
+  return String(numeric);
 }
 
 function optionalText(value: unknown): string | undefined {
   return typeof value === 'string' ? value.trim() || undefined : undefined;
 }
 
-function normalizeStringArray(value: unknown, label: string, optional = false): string[] {
-  if (value === undefined && optional) return [];
-  if (!Array.isArray(value)) throw new Error(`${label}必须是字符串数组`);
-  if (value.some((item) => typeof item !== 'string')) throw new Error(`${label}必须是字符串数组`);
-  return uniqueStrings(value.map((item) => item.trim()).filter(Boolean));
-}
-
-function normalizeIntensity(value: unknown): number {
-  const intensity = Number(value);
-  if (!Number.isInteger(intensity) || intensity < 1 || intensity > 5) {
-    throw new Error('强度必须是 1-5 的整数');
-  }
-  return intensity;
-}
-
 function uniqueStrings(values: string[]): string[] {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
 }
 
-function stringArrayValue(value: unknown): string[] {
-  return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
+function stringField(record: Record<string, unknown>, key: string): string {
+  return typeof record[key] === 'string' ? String(record[key]).trim() : '';
 }
 
-function stringValue(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+function stringArrayField(record: Record<string, unknown>, key: string): string[] {
+  return Array.isArray(record[key])
+    ? (record[key] as unknown[]).map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean)
+    : [];
 }
 
 function numberValue(value: unknown, fallback: number): number {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
-}
-
-function recordValue(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
-function compactObject(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => {
-    if (entry === undefined || entry === null || entry === '') return false;
-    if (Array.isArray(entry) && !entry.length) return false;
-    return true;
-  }));
 }

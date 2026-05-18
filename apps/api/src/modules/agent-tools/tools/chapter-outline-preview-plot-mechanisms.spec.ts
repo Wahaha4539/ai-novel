@@ -22,7 +22,7 @@ function candidate(index: number, overrides: Partial<PlotMechanismCandidate> = {
     pacingAdvice: { intensity: 3, bestPosition: ['middle'] },
     emotionalAdvice: { targetMood: ['suspense'], tonalRisk: '不要靠藏信息制造反转。' },
     conflictAdvice: { avoid: ['unfair hidden clue'], pressureSource: '证词矛盾' },
-    sourceTrace: { sourceType: 'chapter_pattern', sourceId: `candidate-${index}`, projectId: 'project-a' },
+    sourceTrace: { sourceType: 'built_in_seed', sourceId: `candidate-${index}`, scope: 'global' },
     ...overrides,
   };
 }
@@ -34,7 +34,6 @@ function createToolHarness(input: {
 }) {
   const generationPrompts: string[] = [];
   const qualityPrompts: string[] = [];
-  const selectInputs: unknown[] = [];
   const chapterResponses = [...(input.chapterResponses ?? [{ chapter: createOutlineChapter(1), risks: [] }])];
   const qualityResponses = [...(input.qualityResponses ?? [passingQualityReview()])];
   const llm = {
@@ -51,21 +50,10 @@ function createToolHarness(input: {
       };
     },
   };
-  const plotMechanismsService = {
-    async selectCandidates(args: unknown) {
-      selectInputs.push(args);
-      const candidates = input.candidates ?? [];
-      return {
-        candidates,
-        diagnostics: { totalActive: candidates.length, returned: candidates.length, capped: false },
-      };
-    },
-  };
   return {
-    tool: new GenerateChapterOutlinePreviewTool(llm as never, plotMechanismsService as never),
+    tool: new GenerateChapterOutlinePreviewTool(llm as never),
     generationPrompts,
     qualityPrompts,
-    selectInputs,
   };
 }
 
@@ -313,10 +301,9 @@ function failingPlatformQualityReview() {
 test('generate_chapter_outline_preview prompt includes plot mechanism candidates and sourceTrace', async () => {
   const harness = createToolHarness({ candidates: [candidate(1, { name: '证词互相打架' })] });
 
-  const result = await harness.tool.run(outlineArgs(), context());
+  const result = await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: [candidate(1, { name: '证词互相打架' })] }, context());
 
   assert.equal(result.chapter.chapterNo, 1);
-  assert.deepEqual(harness.selectInputs, [{ projectId: 'project-a', limit: 12 }]);
   assert.match(harness.generationPrompts[0], /候选剧情机制/);
   assert.match(harness.generationPrompts[0], /证词互相打架/);
   assert.match(harness.generationPrompts[0], /sourceTrace/);
@@ -327,30 +314,38 @@ test('generate_chapter_outline_preview prompt includes plot mechanism candidates
 
 test('generate_chapter_outline_preview uses selected candidates from upstream select tool without auto recall', async () => {
   const harness = createToolHarness({ candidates: [candidate(1, { name: 'Should not be auto-loaded' })] });
-  const selected = [candidate(7, { id: 'selected-7', name: 'Selected mechanism from LLM tool', sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'selected-7', projectId: 'project-a' } })];
+  const selected = [candidate(7, { id: 'selected-7', name: 'Selected mechanism from LLM tool', sourceTrace: { sourceType: 'built_in_seed', sourceId: 'selected-7', scope: 'global' } })];
 
   await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: selected }, context());
 
-  assert.deepEqual(harness.selectInputs, []);
   assert.match(harness.generationPrompts[0], /Selected mechanism from LLM tool/);
   assert.doesNotMatch(harness.generationPrompts[0], /Should not be auto-loaded/);
 });
 
-test('generate_chapter_outline_preview rejects selected candidates from another project', async () => {
+test('generate_chapter_outline_preview does not auto-recall plot mechanisms when upstream selection is omitted', async () => {
+  const harness = createToolHarness({ candidates: [candidate(1, { name: 'Should not be auto-loaded' })] });
+
+  await harness.tool.run(outlineArgs(), context());
+
+  assert.match(harness.generationPrompts[0], /候选剧情机制/);
+  assert.match(harness.generationPrompts[0], /\[\]/);
+  assert.doesNotMatch(harness.generationPrompts[0], /Should not be auto-loaded/);
+});
+
+test('generate_chapter_outline_preview rejects project-scoped plot mechanism sourceTrace', async () => {
   const harness = createToolHarness({ candidates: [] });
-  const selected = [candidate(8, { id: 'selected-8', sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'selected-8', projectId: 'other-project' } })];
+  const selected = [candidate(8, { id: 'selected-8', sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'selected-8', scope: 'global' } as never })];
 
   await assert.rejects(
     () => harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: selected }, context()),
-    /sourceTrace must point to the current project ChapterPattern/,
+    /sourceTrace must point to the global built-in plot mechanism seed/,
   );
-  assert.deepEqual(harness.selectInputs, []);
 });
 
 test('generate_chapter_outline_preview runs normally when plot mechanism candidates are empty', async () => {
   const harness = createToolHarness({ candidates: [] });
 
-  const result = await harness.tool.run(outlineArgs(), context());
+  const result = await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: [candidate(1)] }, context());
 
   assert.equal(result.chapter.craftBrief?.irreversibleConsequence, '林澈名字进入临检记录，巡检处下一章会追查他');
   assert.match(harness.generationPrompts[0], /候选剧情机制/);
@@ -360,7 +355,7 @@ test('generate_chapter_outline_preview runs normally when plot mechanism candida
 test('generate_chapter_outline_preview truncates excessive plot mechanism candidates in prompt', async () => {
   const harness = createToolHarness({ candidates: Array.from({ length: 15 }, (_, index) => candidate(index + 1)) });
 
-  await harness.tool.run(outlineArgs(), context());
+  await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: Array.from({ length: 15 }, (_, index) => candidate(index + 1)) }, context());
 
   assert.match(harness.generationPrompts[0], /candidate-12/);
   assert.doesNotMatch(harness.generationPrompts[0], /candidate-13/);
@@ -376,7 +371,7 @@ test('generate_chapter_outline_preview regenerates once after plot mechanism qua
     qualityResponses: [failingQualityReview(), passingQualityReview()],
   });
 
-  const result = await harness.tool.run(outlineArgs(), context());
+  const result = await harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: [candidate(1)] }, context());
 
   assert.equal(result.chapter.title, '重生细纲');
   assert.equal(harness.generationPrompts.length, 2);
@@ -395,7 +390,7 @@ test('generate_chapter_outline_preview throws when plot mechanism quality retry 
   });
 
   await assert.rejects(
-    () => harness.tool.run(outlineArgs(), context()),
+    () => harness.tool.run({ ...outlineArgs(), plotMechanismCandidates: [candidate(1)] }, context()),
     /quality validation failed after retry/,
   );
   assert.equal(harness.generationPrompts.length, 2);

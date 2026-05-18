@@ -1,8 +1,8 @@
 # 剧情机制库设计文档
 
 > 状态：设计文档
-> 最后更新：2026-05-17
-> 范围：`ChapterPattern`、`PacingBeat`、`SceneCard`、逐章章节细纲生成、Agent 计划资产召回、前端素材维护
+> 最后更新：2026-05-18
+> 范围：全局内置剧情机制 seed、逐章章节细纲生成、Agent 计划资产召回、前端只读素材浏览
 > 非目标：本设计不把剧情机制当作正文模板，不新增低质量 fallback，不改变当前逐章生成章节细纲的主链路。
 
 ## 1. 背景
@@ -25,9 +25,9 @@
 
 ## 3. 与现有代码的关系
 
-`ChapterPattern` 是当前项目已有的章节模式模型，定义在 `apps/api/prisma/schema.prisma`。它负责存储“章节结构模板”和“适用场景”等计划资产；剧情机制库可以先复用这个模型，用 `patternType` 表示机制类别，用 `structure`、`pacingAdvice`、`emotionalAdvice`、`conflictAdvice` 承载机制卡字段。
+剧情机制库第一阶段不写入 `ChapterPattern`，而是把 `docs/seed-data/plot-mechanism-library-seed.md` 作为全局内置参考库。它不属于某个项目，不需要导入或启用；任意项目在生成章节细纲或 `Chapter.craftBrief` 前，都可以读取同一批只读机制作为 LLM 参考。
 
-`ChapterPatternPanel` 是当前前端维护章节模式的页面，位于 `apps/web/components/ChapterPatternPanel.tsx`。它已经支持创建、编辑、筛选、归档和删除 `ChapterPattern`，因此第一版剧情机制库可以不新增 UI 页面，先通过这个面板维护素材。
+`PlotMechanismsService` 位于 `apps/api/src/modules/plot-mechanisms/plot-mechanisms.service.ts`，负责解析全局 seed 文档、按结构字段和分类白名单做确定性校验、输出轻量概况或详情候选。它只验证调用项目是否存在，不用 `projectId` 过滤机制内容，也不写库、不清缓存。
 
 `GenerateChapterOutlinePreviewTool` 位于 `apps/api/src/modules/agent-tools/tools/chapter-outline-preview-tools.tool.ts`，负责逐章生成章节细纲和 `Chapter.craftBrief`。剧情机制库最重要的接入点就是这里：每次只给当前章提供少量候选机制，让 LLM 在单章范围内改写，不把整卷机制一次性塞进上下文。
 
@@ -44,7 +44,7 @@
 
 ## 5. 第一版数据契约
 
-第一版不新增数据库表，复用 `ChapterPattern`。
+第一版不新增数据库表，不复用项目级 `ChapterPattern` 做剧情机制存储。机制数据来自全局内置 seed 文档，运行时规范化为以下只读结构。
 
 ```ts
 type PlotMechanismCardV1 = {
@@ -86,9 +86,14 @@ type PlotMechanismCardV1 = {
   };
   metadata: {
     tags: string[];
-    sourceKind: 'manual_seed' | 'imported_reference' | 'project_custom';
+    sourceKind: 'built_in_seed';
     sourceNotes?: string[];
     qualityRules: string[];
+  };
+  sourceTrace: {
+    sourceType: 'built_in_seed';
+    sourceId: string;
+    scope: 'global';
   };
 };
 ```
@@ -109,7 +114,9 @@ type PlotMechanismCardV1 = {
 ```text
 inspect_project_context
   -> 读取项目、卷、章节、角色、关系和设定
-  -> select_plot_mechanisms 或上下文加载器读取候选机制
+  -> select_plot_mechanisms 先让 LLM 选择机制分类
+  -> 读取所选分类下的全局内置机制轻量概况
+  -> LLM 从概况中选择 1-3 个机制 ID
   -> generate_chapter_outline_preview
   -> LLM 在单章内选择 1-3 个机制并改写到 outline / craftBrief
   -> LLM rubric 审查章节是否真正可写正文
@@ -117,7 +124,7 @@ inspect_project_context
   -> persist_outline 经审批写入
 ```
 
-第一版可以先不新增 `select_plot_mechanisms` 工具，而是在 `inspect_project_context` 或 `generate_chapter_outline_preview` 内部读取 active `ChapterPattern`，按 `patternType`、`applicableScenes`、项目类型和章节目标裁剪成 8-12 张候选卡。后续再抽成独立工具，方便 Agent 产物展示和测试。
+第一版已经新增 `select_plot_mechanisms` 工具。它避免后端伪装成语义筛选器：后端只按分类白名单、数量上限和 ID 存在性筛选；“应该选哪类、哪几个机制最贴合当前章”由 LLM 在两步选择中完成。后续生成工具只收到被选中机制的详情，不接收全量库；如果上游没有显式传入 `plotMechanismCandidates`，`generate_chapter_outline_preview` 会按空候选继续生成，不会自动从后端塞入默认机制。
 
 ## 7. LLM 选择原则
 
@@ -142,11 +149,11 @@ Prompt 中不要说“随机使用剧情库”。应该要求 LLM 返回内部�
 剧情机制库不能成为低质量 fallback。门禁分两层：
 
 1. 后端确定性校验：
-   - 候选机制必须是 active。
+   - 候选机制必须来自全局内置 seed，`sourceTrace.sourceType=built_in_seed` 且 `scope=global`。
    - `patternType` 必须在白名单内。
    - `structure`、`pacingAdvice`、`emotionalAdvice`、`conflictAdvice` 必须是对象。
    - 每次传入生成上下文的机制数量必须有上限。
-   - 如果未来写入 `plotMechanismRefs`，引用 ID 必须存在且属于当前项目。
+   - 如果未来写入 `plotMechanismRefs`，引用 ID 必须存在于全局内置库或未来明确设计的共享机制模型中。
 
 2. LLM 语义审查：
    - 机制是否真正服务章节目标。
@@ -161,7 +168,7 @@ Prompt 中不要说“随机使用剧情库”。应该要求 LLM 返回内部�
 
 ## 9. 前端体验
 
-第一版复用“章节模式”页面，导入时用这些约定：
+第一版前端应把剧情机制库展示为全局只读参考库，而不是项目内可编辑素材。分类约定：
 
 - `patternType=plot_funny`：搞笑机制。
 - `patternType=plot_meme`：梗/回调/元叙事机制。
@@ -174,21 +181,18 @@ Prompt 中不要说“随机使用剧情库”。应该要求 LLM 返回内部�
 - `patternType=plot_power`：权谋/博弈机制。
 - `patternType=plot_adventure`：冒险/探索机制。
 
-第二版再新增“剧情机制库”专用 UI：
+专用 UI 目标：
 
 - 分类 tabs：搞笑、梗、恐怖、悬疑、燃、爽点、虐、甜、权谋等。
 - 筛选：章节位置、情绪强度、冲突类型、适用人物关系、风险标签。
 - 卡片预览：premise、trigger、escalation、turn、payoff、avoid。
 - “试配当前章”：只读模拟，不写库，展示候选机制为什么适合当前章。
 
-## 10. 导入与项目级定制
+## 10. 全局共享与项目上下文
 
-种子库应该作为全局参考，不应自动污染项目。推荐导入策略：
+种子库是全局共享参考，不导入到项目，也不产生 `draft/active/archived` 生命周期。`projectId` 只用于确认调用发生在哪个项目上下文里，方便后续读取章节、角色和卷纲；机制内容本身对所有项目一致。
 
-1. 管理员导入全局种子到项目时，所有卡默认 `status=draft`。
-2. 用户人工挑选或批量启用后改为 `active`。
-3. 项目定制机制使用 `metadata.sourceKind=project_custom`。
-4. LLM 生成章节时只读取 `active`，并控制每类数量。
+如果未来确实需要用户维护自定义机制，应单独设计共享 `PlotMechanism` 模型或显式项目覆盖策略，而不是把内置库复制进每个项目。第一阶段先保持内置库只读，减少“项目私有素材”和“通用剧情参考”混淆。
 
 ## 11. 风险
 
@@ -198,7 +202,7 @@ Prompt 中不要说“随机使用剧情库”。应该要求 LLM 返回内部�
 | 候选卡太多 | 上下文膨胀，LLM 注意力分散 | 每章最多传 8-12 张候选，最终使用 1-3 张 |
 | 搞笑/梗破坏严肃基调 | 恐怖、悬疑、燃点被稀释 | `emotionalAdvice.tonalRisk` 和 LLM 质量审查 |
 | 程序误判复杂语义 | 错挡好剧情或放过水纲 | 后端只做结构校验，语义交给 LLM rubric |
-| 种子库过泛 | 每章仍然“套路感”强 | 项目级定制、角色关系绑定、章节目标绑定 |
+| 种子库过泛 | 每章仍然“套路感”强 | 先让 LLM 按章节目标选择分类和 ID，再把机制改写进角色关系、章节目标和不可逆后果 |
 
 ## 12. 网络素材来源
 

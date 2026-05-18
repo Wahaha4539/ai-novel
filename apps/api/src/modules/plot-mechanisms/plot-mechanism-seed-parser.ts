@@ -104,7 +104,7 @@ export function normalizePlotMechanismSeed(input: unknown, index = 0): Normalize
     metadata: {
       ...metadata,
       tags,
-      sourceKind: metadata.sourceKind ?? 'manual_seed',
+      sourceKind: metadata.sourceKind ?? 'built_in_seed',
       ...(seedId ? { seedId } : {}),
       sourceNotes: normalizeStringArray(seed.sourceNotes, `seeds[${index}].sourceNotes`, true),
       qualityRules: normalizeStringArray(seed.qualityRules, `seeds[${index}].qualityRules`, true),

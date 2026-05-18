@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict';
-import type { ChapterPattern } from '../types/dashboard';
 import {
-  buildPlotMechanismArchiveRequest,
-  buildPlotMechanismCreateRequest,
-  buildPlotMechanismDeleteRequest,
-  buildPlotMechanismPayload,
+  buildPlotMechanismSummaryPath,
   buildPlotMechanismTrialFitRequest,
-  buildPlotMechanismUpdateRequest,
   createEmptyPlotMechanismDraft,
-  filterPlotMechanisms,
-  isPlotMechanismPattern,
-  plotMechanismCompleteness,
+  filterPlotMechanismSummaries,
   plotMechanismCategoryLabel,
-  plotMechanismDraftFromPattern,
+  plotMechanismCompleteness,
+  plotMechanismDraftFromCandidate,
+  plotMechanismDraftFromSummary,
   plotMechanismFilledParts,
   plotMechanismOutcomeLine,
   plotMechanismPositionLabel,
   plotMechanismPrimaryLine,
-  plotMechanismStatusLabel,
 } from './plotMechanismPanelModel';
+import type { PlotMechanismCandidate, PlotMechanismSummary } from './plotMechanismPanelModel';
 
 type TestCase = { name: string; run: () => void };
 
@@ -28,100 +23,76 @@ function test(name: string, run: TestCase['run']) {
   tests.push({ name, run });
 }
 
-function createPattern(input: Partial<ChapterPattern> = {}): ChapterPattern {
+function createSummary(input: Partial<PlotMechanismSummary> = {}): PlotMechanismSummary {
   return {
-    id: 'pattern-1',
-    projectId: 'project-a',
+    id: 'plot_mystery:MYS001',
     patternType: 'plot_mystery',
-    name: 'Fair clue reversal',
-    applicableScenes: ['chapter-middle', 'clue'],
-    structure: {
-      premise: 'A visible clue changes meaning.',
-      trigger: 'A witness contradicts the first reading.',
-      payoff: 'The contradiction opens the next pursuit.',
-      avoid: ['unfair hidden clue'],
+    name: '同一物证两次变义',
+    applicableScenes: ['线索', '审问'],
+    overview: {
+      premise: '可见物证先支持错误结论，二次校验后指向真正行动者。',
+      trigger: '角色拿到人人都能看见的物证。',
+      turn: '物证痕迹与证词冲突。',
+      payoff: '主角获得追查真凶的合法入口。',
     },
-    pacingAdvice: { intensity: 4, bestPosition: ['middle'] },
-    emotionalAdvice: { targetMood: ['suspense'], tonalRisk: 'Do not hide required facts.' },
-    conflictAdvice: { pressureSource: 'conflicting testimony', avoid: ['fake clue'] },
-    status: 'active',
-    metadata: { plotMechanism: true, tags: ['clue', 'reversal'], notes: 'Keep it fair.' },
-    createdAt: '2026-05-17T00:00:00.000Z',
-    updatedAt: '2026-05-17T00:00:00.000Z',
+    fitHints: {
+      bestPosition: ['middle', 'late'],
+      intensity: 4,
+      targetMood: ['悬疑', '紧张'],
+      avoid: ['不要靠突然出现的新证据翻盘。'],
+    },
+    sourceTrace: { sourceType: 'built_in_seed', sourceId: 'plot_mystery:MYS001', scope: 'global' },
     ...input,
   };
 }
 
-function validDraft() {
+function createCandidate(input: Partial<PlotMechanismCandidate> = {}): PlotMechanismCandidate {
   return {
-    ...createEmptyPlotMechanismDraft(),
+    id: 'plot_burning:B001',
     patternType: 'plot_burning',
-    name: 'Public promise under pressure',
-    status: 'active',
-    applicableScenes: ['chapter-end', 'promise'],
-    tags: ['burning', 'promise'],
-    bestPosition: ['climax'],
-    intensity: 5,
-    premise: 'The protagonist makes a visible promise that raises the stakes.',
-    trigger: 'The opponent forces a public answer.',
-    escalation: 'Backing down would cost an ally.',
-    turn: 'The protagonist accepts a harder condition.',
-    payoff: 'The next chapter must honor the promise.',
-    avoid: ['empty shouting'],
-    targetMood: ['burning'],
-    tonalRisk: 'Keep the cost concrete.',
-    pressureSource: 'public challenge',
-    notes: 'Works only when the promise changes the next action.',
+    name: '败局换承诺',
+    applicableScenes: ['反击', '团队'],
+    structure: {
+      premise: '主角把必输局改成公开承诺兑现。',
+      trigger: '队友即将放弃。',
+      escalation: '敌人要求主角承认失败。',
+      turn: '主角公开承诺承担代价。',
+      payoff: '队伍获得继续行动的合法士气。',
+    },
+    pacingAdvice: { bestPosition: ['late'], intensity: 5 },
+    emotionalAdvice: { targetMood: ['燃', '振奋'] },
+    conflictAdvice: { avoid: ['不要写成空喊口号。'], pressureSource: '公开挑战' },
+    sourceTrace: { sourceType: 'built_in_seed', sourceId: 'plot_burning:B001', scope: 'global' },
+    ...input,
   };
 }
-
-test('buildPlotMechanismPayload creates structured ChapterPattern data without raw JSON editing', () => {
-  const payload = buildPlotMechanismPayload(validDraft());
-
-  assert.equal(payload.patternType, 'plot_burning');
-  assert.equal(payload.status, 'active');
-  assert.deepEqual(payload.applicableScenes, ['chapter-end', 'promise']);
-  assert.deepEqual(payload.structure, {
-    premise: 'The protagonist makes a visible promise that raises the stakes.',
-    trigger: 'The opponent forces a public answer.',
-    escalation: 'Backing down would cost an ally.',
-    turn: 'The protagonist accepts a harder condition.',
-    payoff: 'The next chapter must honor the promise.',
-    avoid: ['empty shouting'],
-  });
-  assert.deepEqual(payload.pacingAdvice, { intensity: 5, bestPosition: ['climax'] });
-  assert.deepEqual(payload.emotionalAdvice, { targetMood: ['burning'], tonalRisk: 'Keep the cost concrete.' });
-  assert.deepEqual(payload.conflictAdvice, { pressureSource: 'public challenge', avoid: ['empty shouting'] });
-  assert.deepEqual(payload.metadata, { plotMechanism: true, tags: ['burning', 'promise'], notes: 'Works only when the promise changes the next action.' });
-});
-
-test('buildPlotMechanismPayload rejects invalid structure fields before submit', () => {
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), name: '' }), /名称不能为空/);
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), patternType: 'standard' }), /plot_/);
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), applicableScenes: [] }), /适用场景/);
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), premise: '' }), /premise/);
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), intensity: 6 }), /强度/);
-  assert.throws(() => buildPlotMechanismPayload({ ...validDraft(), tags: [1] as unknown as string[] }), /标签必须是字符串数组/);
-});
 
 test('plot mechanism option labels display Chinese without changing stored enum values', () => {
   assert.equal(plotMechanismCategoryLabel('plot_funny'), '搞笑');
   assert.equal(plotMechanismCategoryLabel('plot_power'), '权谋/博弈');
-  assert.equal(plotMechanismStatusLabel('draft'), '草稿');
-  assert.equal(plotMechanismStatusLabel('active'), '已启用');
   assert.equal(plotMechanismPositionLabel('handoff'), '章末交接');
   assert.equal(plotMechanismCategoryLabel('custom-tag'), 'custom-tag');
 });
 
-test('plot mechanism editor derives structured fields from existing ChapterPattern rows', () => {
-  const draft = plotMechanismDraftFromPattern(createPattern());
+test('plot mechanism summary maps global built-in fields into display draft', () => {
+  const draft = plotMechanismDraftFromSummary(createSummary());
 
   assert.equal(draft.patternType, 'plot_mystery');
-  assert.equal(draft.premise, 'A visible clue changes meaning.');
-  assert.deepEqual(draft.avoid, ['unfair hidden clue', 'fake clue']);
-  assert.deepEqual(draft.tags, ['clue', 'reversal']);
-  assert.deepEqual(draft.bestPosition, ['middle']);
-  assert.equal(draft.intensity, 4);
+  assert.equal(draft.premise, '可见物证先支持错误结论，二次校验后指向真正行动者。');
+  assert.equal(draft.trigger, '角色拿到人人都能看见的物证。');
+  assert.deepEqual(draft.bestPosition, ['middle', 'late']);
+  assert.deepEqual(draft.avoid, ['不要靠突然出现的新证据翻盘。']);
+  assert.deepEqual(draft.metadata.sourceTrace, { sourceType: 'built_in_seed', sourceId: 'plot_mystery:MYS001', scope: 'global' });
+});
+
+test('plot mechanism candidate maps detailed fields for trial fit cards', () => {
+  const draft = plotMechanismDraftFromCandidate(createCandidate());
+
+  assert.equal(draft.patternType, 'plot_burning');
+  assert.equal(draft.escalation, '敌人要求主角承认失败。');
+  assert.equal(draft.pressureSource, '公开挑战');
+  assert.deepEqual(draft.targetMood, ['燃', '振奋']);
+  assert.deepEqual(draft.avoid, ['不要写成空喊口号。']);
 });
 
 test('plot mechanism display helpers expose mechanism clarity without inventing missing fields', () => {
@@ -139,62 +110,37 @@ test('plot mechanism display helpers expose mechanism clarity without inventing 
   assert.equal(plotMechanismPrimaryLine(createEmptyPlotMechanismDraft()), '未填写机制概况');
 });
 
-test('plot mechanism outcome helper falls back to turn or escalation for older sparse cards', () => {
+test('plot mechanism outcome helper falls back to turn or escalation for sparse cards', () => {
   assert.equal(plotMechanismOutcomeLine({ payoff: '', turn: '线索含义翻转。', escalation: '怀疑扩大。' }), '线索含义翻转。');
   assert.equal(plotMechanismOutcomeLine({ payoff: '', turn: '', escalation: '怀疑扩大。' }), '怀疑扩大。');
 });
 
-test('filterPlotMechanisms applies category, tag, scene, position, intensity, risk, and status filters', () => {
-  const patterns = [
-    createPattern({ id: 'active-match' }),
-    createPattern({
-      id: 'draft-other',
+test('filterPlotMechanismSummaries applies category, scene, position, intensity, risk, and query filters', () => {
+  const summaries = [
+    createSummary({ id: 'plot_mystery:MYS001' }),
+    createSummary({
+      id: 'plot_funny:F001',
       patternType: 'plot_funny',
-      status: 'draft',
-      applicableScenes: ['opening'],
-      pacingAdvice: { intensity: 2, bestPosition: ['opening'] },
-      metadata: { plotMechanism: true, tags: ['comedy'] },
-      emotionalAdvice: { tonalRisk: 'Do not deflate danger.' },
+      name: '错把权限当客套',
+      applicableScenes: ['误会', '关系互动'],
+      fitHints: { bestPosition: ['early'], intensity: 3, targetMood: ['轻松'], avoid: ['不要写成段子合集。'] },
     }),
-    createPattern({ id: 'not-mechanism', patternType: 'standard', metadata: {} }),
   ];
 
-  assert.equal(filterPlotMechanisms(patterns, { status: 'active', category: 'plot_mystery', tag: 'clue', scene: 'clue', position: 'middle', minIntensity: 3, maxIntensity: 5, risk: 'hidden' }).length, 1);
-  assert.equal(filterPlotMechanisms(patterns, { query: 'comedy' })[0]?.id, 'draft-other');
-  assert.equal(isPlotMechanismPattern(patterns[2]), false);
+  assert.equal(filterPlotMechanismSummaries(summaries, { category: 'plot_mystery', scene: '线索', position: 'middle', minIntensity: 4, maxIntensity: 4, risk: '证据' }).length, 1);
+  assert.equal(filterPlotMechanismSummaries(summaries, { query: '权限' })[0]?.id, 'plot_funny:F001');
 });
 
-test('CRUD requests always include projectId and use ChapterPattern endpoints', () => {
-  const draft = validDraft();
-
-  assert.deepEqual(buildPlotMechanismCreateRequest('project-a', draft), {
-    method: 'POST',
-    path: '/projects/project-a/chapter-patterns',
-    body: buildPlotMechanismPayload(draft),
-  });
-  assert.deepEqual(buildPlotMechanismUpdateRequest('project-a', 'pattern-1', draft), {
-    method: 'PATCH',
-    path: '/projects/project-a/chapter-patterns/pattern-1',
-    body: buildPlotMechanismPayload(draft),
-  });
-  assert.deepEqual(buildPlotMechanismArchiveRequest('project-a', 'pattern-1'), {
-    method: 'PATCH',
-    path: '/projects/project-a/chapter-patterns/pattern-1',
-    body: { status: 'archived' },
-  });
-  assert.deepEqual(buildPlotMechanismDeleteRequest('project-a', 'pattern-1'), {
-    method: 'DELETE',
-    path: '/projects/project-a/chapter-patterns/pattern-1',
-  });
-  assert.throws(() => buildPlotMechanismCreateRequest('', draft), /projectId/);
-});
-
-test('trial fit request is read-only and scoped to the selected project', () => {
+test('summary and trial fit requests are read-only and keep project context only as route context', () => {
+  assert.equal(
+    buildPlotMechanismSummaryPath('project-a', { category: 'plot_mystery', limitPerCategory: 50, maxTotal: 500 }),
+    '/projects/project-a/plot-mechanisms/summaries?requestedCategories=plot_mystery&limitPerCategory=50&maxTotal=500',
+  );
   assert.deepEqual(buildPlotMechanismTrialFitRequest('project-a', { category: 'plot_mystery', limit: 12 }), {
     method: 'GET',
     path: '/projects/project-a/plot-mechanisms/candidates?requestedCategories=plot_mystery&limit=12',
   });
-  assert.throws(() => buildPlotMechanismTrialFitRequest('project-a', { category: 'standard' }), /剧情机制类型/);
+  assert.throws(() => buildPlotMechanismSummaryPath('project-a', { category: 'standard' }), /剧情机制类型/);
   assert.throws(() => buildPlotMechanismTrialFitRequest('', { limit: 12 }), /projectId/);
 });
 

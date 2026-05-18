@@ -31,7 +31,7 @@ function context(projectId = 'project-a'): ToolContext {
 
 function candidate(overrides: Partial<PlotMechanismCandidate> = {}): PlotMechanismCandidate {
   return {
-    id: 'pattern-1',
+    id: 'plot_mystery:MYS001',
     patternType: 'plot_mystery',
     name: 'Fair clue reversal',
     applicableScenes: ['chapter-middle', 'clue'],
@@ -43,14 +43,14 @@ function candidate(overrides: Partial<PlotMechanismCandidate> = {}): PlotMechani
     pacingAdvice: { intensity: 3, bestPosition: ['middle'] },
     emotionalAdvice: { targetMood: ['suspense'], tonalRisk: 'Do not hide required facts unfairly.' },
     conflictAdvice: { avoid: ['withheld clue'], pressureSource: 'conflicting testimony' },
-    sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'pattern-1', projectId: 'project-a' },
+    sourceTrace: { sourceType: 'built_in_seed', sourceId: 'plot_mystery:MYS001', scope: 'global' },
     ...overrides,
   };
 }
 
 function summary(overrides: Partial<PlotMechanismSummary> = {}): PlotMechanismSummary {
   return {
-    id: 'pattern-1',
+    id: 'plot_mystery:MYS001',
     patternType: 'plot_mystery',
     name: 'Fair clue reversal',
     applicableScenes: ['chapter-middle', 'clue'],
@@ -65,7 +65,7 @@ function summary(overrides: Partial<PlotMechanismSummary> = {}): PlotMechanismSu
       targetMood: ['suspense'],
       avoid: ['withheld clue'],
     },
-    sourceTrace: { sourceType: 'chapter_pattern', sourceId: 'pattern-1', projectId: 'project-a' },
+    sourceTrace: { sourceType: 'built_in_seed', sourceId: 'plot_mystery:MYS001', scope: 'global' },
     ...overrides,
   };
 }
@@ -80,7 +80,6 @@ function createToolHarness(input: {
   const llmCalls: Array<{ schemaName?: string; prompt: string }> = [];
   const summaryCalls: unknown[] = [];
   const detailCalls: unknown[] = [];
-  const writes: unknown[] = [];
   const llm = {
     async chatJson(messages: Array<{ role: string; content: string }>, options: Record<string, any>) {
       llmCalls.push({ schemaName: options.jsonSchema?.name, prompt: messages[1]?.content ?? '' });
@@ -93,7 +92,7 @@ function createToolHarness(input: {
       }
       if (options.jsonSchema?.name === 'plot_mechanism_id_selection') {
         return {
-          data: input.idResponse ?? { selectedIds: ['pattern-1'], selectionRationale: ['The clue reversal fits the chapter conflict.'], riskNotes: ['Avoid pasting the mechanism text.'] },
+          data: input.idResponse ?? { selectedIds: ['plot_mystery:MYS001'], selectionRationale: ['The clue reversal fits the chapter conflict.'], riskNotes: ['Avoid pasting the mechanism text.'] },
           result: { model: 'mock-id', usage: { total_tokens: 30 } },
         };
       }
@@ -118,17 +117,12 @@ function createToolHarness(input: {
         diagnostics: { requested: args.ids?.length ?? 0, returned: args.ids?.length ?? 0 },
       };
     },
-    async importSeeds(args: unknown) {
-      writes.push(args);
-      throw new Error('select_plot_mechanisms must not write plot mechanism rows');
-    },
   };
   return {
     tool: new SelectPlotMechanismsTool(llm as never, service as never),
     llmCalls,
     summaryCalls,
     detailCalls,
-    writes,
   };
 }
 
@@ -272,11 +266,11 @@ test('select_plot_mechanisms asks LLM for categories, then summaries, then selec
     limitPerCategory: 50,
     maxTotal: 150,
   }]);
-  assert.deepEqual(harness.detailCalls, [{ projectId: 'project-a', ids: ['pattern-1'], limit: 3 }]);
+  assert.deepEqual(harness.detailCalls, [{ projectId: 'project-a', ids: ['plot_mystery:MYS001'], limit: 3 }]);
   assert.equal(result.candidates.length, 1);
   assert.deepEqual(result.selectedCategories, ['plot_mystery']);
   assert.equal(result.diagnostics.summaryCandidateCount, 1);
-  assert.deepEqual(result.sourceTrace, [{ sourceType: 'chapter_pattern', sourceId: 'pattern-1', projectId: 'project-a' }]);
+  assert.deepEqual(result.sourceTrace, [{ sourceType: 'built_in_seed', sourceId: 'plot_mystery:MYS001', scope: 'global' }]);
 });
 
 test('select_plot_mechanisms skips category LLM only when categories are explicit', async () => {
@@ -292,7 +286,6 @@ test('select_plot_mechanisms skips category LLM only when categories are explici
     maxTotal: 150,
   }]);
   assert.equal(result.diagnostics.categorySelectionSource, 'explicit');
-  assert.deepEqual(harness.writes, []);
   assert.deepEqual(harness.tool.sideEffects, []);
   assert.equal(harness.tool.requiresApproval, false);
 });
@@ -310,15 +303,15 @@ test('select_plot_mechanisms rejects invalid LLM categories instead of falling b
   assert.deepEqual(harness.detailCalls, []);
 });
 
-test('select_plot_mechanisms rejects selected ids outside the active summaries', async () => {
+test('select_plot_mechanisms rejects selected ids outside the built-in summaries', async () => {
   const harness = createToolHarness({
-    summaries: [summary({ id: 'pattern-1' })],
+    summaries: [summary({ id: 'plot_mystery:MYS001' })],
     idResponse: { selectedIds: ['missing-id'], selectionRationale: ['bad'], riskNotes: [] },
   });
 
   await assert.rejects(
     () => harness.tool.run({ instruction: 'Add suspense.' }, context()),
-    /outside the active summary list: missing-id/,
+    /outside the built-in summary list: missing-id/,
   );
   assert.deepEqual(harness.detailCalls, []);
 });
