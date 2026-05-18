@@ -340,7 +340,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     const instruction = this.requiredText(args.instruction, 'instruction');
     const contextSources = this.extractContextSources(args.context).slice(0, 16);
     const candidates = rawCandidates.map((raw, index) => this.normalizeCandidate(raw, index, instruction, focus, contextSources, context));
-    const sceneOnlyCandidates = this.propItems(data.sceneOnlyCandidates, 'sceneOnlyCandidates', { allowEmpty: true });
+    const sceneOnlyCandidates = this.propItems(data.sceneOnlyCandidates, 'sceneOnlyCandidates', { allowEmpty: true, defaultNarrativeLevel: 'scene' });
     sceneOnlyCandidates.forEach((item, index) => {
       if (item.shouldPersistToStoryBible) {
         throw new Error(`sceneOnlyCandidates[${index}].shouldPersistToStoryBible must be false.`);
@@ -405,7 +405,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     const entryType = this.normalizeEntryType(record.entryType, `storyBiblePreview.candidates[${index}].entryType`);
     if (entryType !== 'item') throw new Error(`generate_prop_system_preview candidates[${index}].entryType must be item.`);
     const summary = this.requiredText(record.summary, `storyBiblePreview.candidates[${index}].summary`, 8);
-    const content = this.requiredText(record.content, `storyBiblePreview.candidates[${index}].content`, 40);
+    const content = this.requiredText(record.content, `storyBiblePreview.candidates[${index}].content`, 20);
     const tags = this.stringArray(record.tags);
     const explicitTriggerKeywords = this.stringArray(record.triggerKeywords);
     const triggerKeywords = explicitTriggerKeywords.length
@@ -506,7 +506,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     throw new Error(`${path} must be a non-empty string array.`);
   }
 
-  private propItems(value: unknown, path: string, options: { allowEmpty: boolean }): PropPlanItem[] {
+  private propItems(value: unknown, path: string, options: { allowEmpty: boolean; defaultNarrativeLevel?: PropNarrativeLevel }): PropPlanItem[] {
     if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
     if (!options.allowEmpty && !value.length) throw new Error(`${path} must contain at least one item.`);
     return value.map((item, index) => {
@@ -515,8 +515,10 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
         title: this.requiredText(record.title, `${path}[${index}].title`),
         propCategory: this.requiredTextAlias(record, ['propCategory', 'category'], `${path}[${index}].propCategory`),
         secondaryRoles: this.stringArray(record.secondaryRoles),
-        narrativeLevel: this.normalizeNarrativeLevel(record.narrativeLevel, `${path}[${index}].narrativeLevel`),
-        summary: this.requiredTextAlias(record, ['summary', 'narrativeFunction', 'function'], `${path}[${index}].summary`, 8),
+        narrativeLevel: record.narrativeLevel === undefined && options.defaultNarrativeLevel
+          ? options.defaultNarrativeLevel
+          : this.normalizeNarrativeLevel(record.narrativeLevel, `${path}[${index}].narrativeLevel`),
+        summary: this.requiredTextAlias(record, ['summary', 'narrativeFunction', 'function', 'narrativeUse'], `${path}[${index}].summary`, 8),
         ownerOrFaction: this.text(record.ownerOrFaction, '') || this.text(record.owner, '') || undefined,
         firstAppearanceSuggestion: this.text(record.firstAppearanceSuggestion, '') || this.text(record.firstAppearance, '') || undefined,
         payoffPlan: this.text(record.payoffPlan, '') || this.text(record.payoff, '') || undefined,

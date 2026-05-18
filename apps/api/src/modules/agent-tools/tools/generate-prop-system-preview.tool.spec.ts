@@ -268,6 +268,41 @@ test('generate_prop_system_preview normalizes explicit prop-system alias fields 
   assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
 });
 
+test('generate_prop_system_preview accepts concise candidate content and scene-only narrativeUse shape', async () => {
+  const conciseContent = 'Records a concrete staged clue.';
+  const sceneNarrativeUse = 'This prop creates local rescue pressure without becoming a hard fact.';
+  const { tool, llm } = createTool(validLlmOutput({
+    storyBiblePreview: {
+      candidates: [
+        candidate('Concise Relic', 0, { content: conciseContent }),
+        candidate('Standard Relic', 1),
+      ],
+    },
+    sceneOnlyCandidates: [
+      {
+        title: 'Temporary Rope',
+        propCategory: 'survival_tool',
+        narrativeUse: sceneNarrativeUse,
+        constraints: ['It breaks after the local rescue beat.'],
+        riskNotes: ['Keep it out of Story Bible by default.'],
+      },
+    ],
+  }));
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+  }, toolContext);
+
+  assert.equal(llm.calls.length, 1);
+  assert.equal(output.storyBiblePreview.candidates[0].content, conciseContent);
+  assert.equal(output.sceneOnlyCandidates[0].narrativeLevel, 'scene');
+  assert.equal(output.sceneOnlyCandidates[0].summary, sceneNarrativeUse);
+  assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
+});
+
 test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {
   const { tool } = createTool(validLlmOutput({ storyBiblePreview: { candidates: [] } }));
 
