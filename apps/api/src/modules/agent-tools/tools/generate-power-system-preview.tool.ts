@@ -150,6 +150,8 @@ export class GeneratePowerSystemPreviewTool implements BaseTool<GeneratePowerSys
             'The first candidate must be entryType="power_system". Its content must be complete prose written by you, not a placeholder.',
             'The first candidate metadata.powerSystem must include source, coreRule, levels, branches, costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls.',
             'levels must contain at least 3 items. Each level must include name, order, capabilityChange, promotionRequirement, failureCost, and narrativeFunction. order starts at 1 and is continuous.',
+            'metadata.powerSystem.branches must be an array of objects with name, role, strengths array, and limits array.',
+            'metadata.powerSystem.costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls must be arrays of strings, not objects or prose blocks.',
             'Do not claim planned facts already happened unless the supplied context says they happened. Do not overwrite locked facts.',
           ].join('\n'),
         },

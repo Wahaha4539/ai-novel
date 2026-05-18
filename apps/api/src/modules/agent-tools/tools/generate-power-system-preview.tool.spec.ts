@@ -101,6 +101,11 @@ test('generate_power_system_preview returns a Story Bible power_system candidate
   assert.equal(output.writePlan.requiresApprovalBeforePersist, true);
   assert.equal(llm.calls.length, 1);
   assert.equal(llm.calls[0].options.appStep, 'generate_power_system_preview');
+  const messages = llm.calls[0].messages as Array<{ role: string; content: string }>;
+  assert.match(
+    messages[0].content,
+    /metadata\.powerSystem\.costsAndLimits, forbiddenAbilities, societyImpact, outlineFit, and plotRiskControls must be arrays of strings/,
+  );
 });
 
 test('generate_power_system_preview throws when candidates are empty', async () => {
@@ -246,6 +251,31 @@ test('generate_power_system_preview throws when failureCost is missing', async (
   await assert.rejects(
     () => tool.run({ instruction: 'Design the power system.' }, toolContext),
     /failureCost must be a non-empty string/,
+  );
+});
+
+test('generate_power_system_preview throws when costsAndLimits is not an array', async () => {
+  const output = validLlmOutput({
+    metadata: {
+      sourceKind: 'planned_story_bible_asset',
+      powerSystem: {
+        source: 'Oaths bind fire to memory.',
+        coreRule: 'Power grows only when costs are paid.',
+        levels: [level(1), level(2), level(3)],
+        branches: [],
+        costsAndLimits: { memory: 'Every use burns a remembered promise.' },
+        forbiddenAbilities: [],
+        societyImpact: ['Impact.'],
+        outlineFit: ['Fit.'],
+        plotRiskControls: ['Control.'],
+      },
+    },
+  });
+  const { tool } = createTool(output);
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design the power system.' }, toolContext),
+    /costsAndLimits must be an array/,
   );
 });
 
