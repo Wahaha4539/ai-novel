@@ -76,6 +76,10 @@ export class RootSupervisor {
       return route('outline', 'outline', 0.9, ['目标属于 outline 领域，交由 OutlineSupervisor 判断子意图。'], { volumeNo, needsApproval: true, needsPersistence: true });
     }
 
+    if (isPowerSystemGoal(normalized)) {
+      return route('worldbuilding', 'power_system_design', 0.86, ['目标涉及力量/能力/修炼/等级/职业/魔法体系，应走 Story Bible 力量体系设计链路。'], { needsApproval: true, needsPersistence: true });
+    }
+
     if (includesAny(normalized, ['世界观', 'story bible', '设定', '宗门', '灵脉', '规则体系'])) {
       return route('worldbuilding', includesAny(normalized, ['story bible']) ? 'story_bible_expand' : 'worldbuilding_expand', 0.82, ['目标涉及世界观或 Story Bible 设定扩展。'], { needsApproval: true, needsPersistence: true });
     }
@@ -185,6 +189,24 @@ function isOutlineGoal(goal: string): boolean {
     || isRoleExpansionGoal(goal)
     || isChapterOutlineGoal(goal)
     || isVolumeOutlineGoal(goal);
+}
+
+function isPowerSystemGoal(goal: string): boolean {
+  return includesAny(goal, [
+    '力量体系',
+    '能力体系',
+    '修炼体系',
+    '等级体系',
+    '职业体系',
+    '魔法体系',
+    'power system',
+    'ability system',
+    'cultivation system',
+    'rank system',
+    'class system',
+    'profession system',
+    'magic system',
+  ]);
 }
 
 function isRoleExpansionGoal(goal: string): boolean {
