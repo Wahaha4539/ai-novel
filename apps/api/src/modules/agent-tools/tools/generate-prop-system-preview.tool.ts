@@ -269,7 +269,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
 
   private shouldRepairPropSystemOutput(data: unknown, error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
-    if (!/propSystem\.scope/.test(message)) return false;
+    if (!/propSystem\.(scope|allocationRationale)/.test(message)) return false;
     const output = this.asRecord(data) ?? {};
     const propSystem = this.asRecord(output.propSystem) ?? {};
     if (!Object.keys(propSystem).length) return false;
@@ -310,7 +310,10 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
           instruction,
           focus,
           invalidOutput,
-          requiredLocalFix: 'If propSystem.scope is missing, set it exactly to requestedScope while preserving all existing creative content.',
+          requiredLocalFix: [
+            'If propSystem.scope is missing, set it exactly to requestedScope while preserving all existing creative content.',
+            'If propSystem.allocationRationale is missing or too short, write one concise rationale from the existing prop layers only; do not add props, candidates, plot facts, constraints, payoff plans, or scene-only items.',
+          ].join(' '),
         }),
       },
     ];

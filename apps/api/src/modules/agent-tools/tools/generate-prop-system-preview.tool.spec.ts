@@ -174,6 +174,33 @@ test('generate_prop_system_preview repairs missing propSystem.scope through LLM'
   assert.match(repairMessages[1].content, /requestedScope/);
 });
 
+test('generate_prop_system_preview repairs missing propSystem.allocationRationale through LLM', async () => {
+  const missingRationale = validLlmOutput({
+    propSystem: {
+      scope: 'book',
+      bookLevelProps: [planItem('Ancient Jade Token', 'book', true)],
+      volumeLevelProps: [planItem('Salt Bridge Badge', 'volume', true)],
+      characterBoundProps: [planItem('Sister Key', 'character', true)],
+      chapterPropGuidelines: [guideline('Temporary Evidence Tools')],
+    },
+  });
+  const { tool, llm } = createTool([missingRationale, validLlmOutput()]);
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+  }, toolContext);
+
+  assert.match(output.propSystem.allocationRationale, /book, volume, character, and chapter layers/);
+  assert.equal(output.storyBiblePreview.candidates.length, 2);
+  assert.equal(llm.calls.length, 2);
+  assert.equal(llm.calls[1].options.appStep, 'generate_prop_system_preview_repair');
+  const repairMessages = llm.calls[1].messages as Array<{ role: string; content: string }>;
+  assert.match(repairMessages[1].content, /allocationRationale/);
+});
+
 test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {
   const { tool } = createTool(validLlmOutput({ storyBiblePreview: { candidates: [] } }));
 
