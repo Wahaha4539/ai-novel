@@ -251,6 +251,7 @@ export class CollectTaskContextTool implements BaseTool<CollectTaskContextInput,
     const explicit = [entityRefs.worldSettingRef, entityRefs.locationRef, entityRefs.query].map((item) => this.stringValue(item)).filter((item): item is string => Boolean(item));
     const focusKeywords = focus.flatMap((item) => item.split(/[_\s-]+/)).filter((item) => item.length >= 2);
     if (taskType === 'worldbuilding_expand') return [...new Set([...explicit, ...focusKeywords, '世界观', '设定'])];
+    if (taskType === 'prop_system_design') return [...new Set([...explicit, ...focusKeywords, '道具', '线索物', '物证', '信物', '装备', '法器', '遗物'])];
     return [...new Set([...explicit, ...focusKeywords])];
   }
 
@@ -265,6 +266,7 @@ export class CollectTaskContextTool implements BaseTool<CollectTaskContextInput,
     const constraints = ['不得编造内部 ID；自然语言实体必须来自 resolver 输出或上下文明确字段。'];
     if (taskType === 'character_consistency_check' || focus.includes('character_arc')) constraints.push('角色一致性检查必须以角色基线、近期状态和文本证据为依据，区分“轻微偏差”和“真正人设崩坏”。');
     if (taskType === 'worldbuilding_expand' || focus.includes('locked_world_facts')) constraints.push(`世界观扩展只能增量补充，不得覆盖 ${lockedFactCount} 条 locked facts 或已确认剧情事实。`);
+    if (taskType === 'prop_system_design') constraints.push(`道具体系设计只能产出预览和 Story Bible item 候选，不得覆盖 ${lockedFactCount} 条 locked facts、章节正文或既有大纲。`);
     if (taskType === 'plot_consistency_check' || focus.includes('plot_facts')) constraints.push('剧情一致性检查需要标出冲突证据、影响范围和最小修改建议。');
     return constraints;
   }

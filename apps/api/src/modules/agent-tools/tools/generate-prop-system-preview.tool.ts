@@ -1,0 +1,561 @@
+import { Injectable } from '@nestjs/common';
+import { LlmGatewayService } from '../../llm/llm-gateway.service';
+import { DEFAULT_LLM_TIMEOUT_MS } from '../../llm/llm-timeout.constants';
+import { normalizeLorebookEntryType } from '../../lorebook/lorebook-entry-types';
+import { BaseTool, ToolContext } from '../base-tool';
+import type { ToolManifestV2 } from '../tool-manifest.types';
+import type { StoryBiblePreviewCandidate, StoryBiblePreviewOutput, StoryBibleSourceTrace } from './generate-story-bible-preview.tool';
+
+export type PropSystemScope = 'book' | 'volume' | 'character' | 'chapter';
+export type PropNarrativeLevel = 'book' | 'volume' | 'character' | 'chapter' | 'scene';
+
+export interface GeneratePropSystemPreviewInput {
+  context?: Record<string, unknown>;
+  instruction?: string;
+  scope?: PropSystemScope;
+  volumeNo?: number;
+  chapterNo?: number;
+  characterName?: string;
+  focus?: string[];
+  targetTotalCount?: number;
+  maxStoryBibleCandidates?: number;
+}
+
+export interface PropPlanItem {
+  title: string;
+  propCategory: string;
+  secondaryRoles: string[];
+  narrativeLevel: PropNarrativeLevel;
+  summary: string;
+  ownerOrFaction?: string;
+  firstAppearanceSuggestion?: string;
+  payoffPlan?: string;
+  constraints: string[];
+  riskNotes: string[];
+  shouldPersistToStoryBible: boolean;
+}
+
+export interface PropGuideline {
+  title: string;
+  narrativeUse: string;
+  recommendedScenes: string[];
+  constraints: string[];
+  riskNotes: string[];
+}
+
+export interface PropSystemPreviewOutput extends StoryBiblePreviewOutput {
+  propSystem: {
+    scope: PropSystemScope;
+    allocationRationale: string;
+    bookLevelProps: PropPlanItem[];
+    volumeLevelProps: PropPlanItem[];
+    characterBoundProps: PropPlanItem[];
+    chapterPropGuidelines: PropGuideline[];
+  };
+  storyBiblePreview: StoryBiblePreviewOutput;
+  sceneOnlyCandidates: PropPlanItem[];
+}
+
+interface PropSystemLlmOutput {
+  propSystem?: unknown;
+  storyBiblePreview?: unknown;
+  candidates?: unknown;
+  sceneOnlyCandidates?: unknown;
+  assumptions?: unknown;
+  risks?: unknown;
+}
+
+interface PropSystemMetadata {
+  propCategory: string;
+  secondaryRoles: string[];
+  narrativeLevel: Exclude<PropNarrativeLevel, 'scene'>;
+  ownerOrFaction: string;
+  firstAppearanceSuggestion: string;
+  payoffPlan: string;
+  constraints: string[];
+  riskNotes: string[];
+}
+
+interface QuantityPlan {
+  scope: PropSystemScope;
+  targetTotalCount: number;
+  maxStoryBibleCandidates: number;
+  minTotalCount: number;
+  minStoryBibleCandidates: number;
+}
+
+const PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS = DEFAULT_LLM_TIMEOUT_MS;
+const PROP_SYSTEM_PREVIEW_LLM_RETRIES = 1;
+const PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS = PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS * (PROP_SYSTEM_PREVIEW_LLM_RETRIES + 1) + 5_000;
+
+const SCOPE_DEFAULTS: Record<PropSystemScope, { total: number; storyBible: number; minTotal: number; minStoryBible: number }> = {
+  book: { total: 40, storyBible: 20, minTotal: 30, minStoryBible: 15 },
+  volume: { total: 12, storyBible: 8, minTotal: 8, minStoryBible: 5 },
+  character: { total: 4, storyBible: 3, minTotal: 2, minStoryBible: 1 },
+  chapter: { total: 5, storyBible: 2, minTotal: 3, minStoryBible: 0 },
+};
+
+@Injectable()
+export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSystemPreviewInput, PropSystemPreviewOutput> {
+  name = 'generate_prop_system_preview';
+  description = 'Generate a layered prop system preview and item Story Bible candidates without writing to the database.';
+  inputSchema = {
+    type: 'object' as const,
+    additionalProperties: false,
+    properties: {
+      context: { type: 'object' as const },
+      instruction: { type: 'string' as const },
+      scope: { type: 'string' as const, enum: ['book', 'volume', 'character', 'chapter'] },
+      volumeNo: { type: 'number' as const, minimum: 1, integer: true },
+      chapterNo: { type: 'number' as const, minimum: 1, integer: true },
+      characterName: { type: 'string' as const },
+      focus: { type: 'array' as const, items: { type: 'string' as const } },
+      targetTotalCount: { type: 'number' as const, minimum: 0, maximum: 120, integer: true },
+      maxStoryBibleCandidates: { type: 'number' as const, minimum: 0, maximum: 50, integer: true },
+    },
+  };
+  outputSchema = {
+    type: 'object' as const,
+    required: ['propSystem', 'storyBiblePreview', 'sceneOnlyCandidates', 'assumptions', 'risks', 'writePlan'],
+    properties: {
+      propSystem: { type: 'object' as const },
+      storyBiblePreview: { type: 'object' as const },
+      candidates: { type: 'array' as const },
+      sceneOnlyCandidates: { type: 'array' as const },
+      assumptions: { type: 'array' as const, items: { type: 'string' as const } },
+      risks: { type: 'array' as const, items: { type: 'string' as const } },
+      writePlan: { type: 'object' as const },
+    },
+  };
+  allowedModes: Array<'plan' | 'act'> = ['plan', 'act'];
+  riskLevel: 'low' = 'low';
+  requiresApproval = false;
+  sideEffects: string[] = [];
+  manifest: ToolManifestV2 = {
+    name: this.name,
+    displayName: 'Generate Prop System Preview',
+    description: 'Create a layered prop system for the requested scope plus entryType=item Story Bible candidates. This tool only previews data and never persists LorebookEntry rows.',
+    whenToUse: [
+      'The user asks for book props, prop system design, key props, clue items, evidence objects, tokens, equipment, magical tools, or relics.',
+      'The result must distinguish long-term Story Bible items from scene-only props.',
+      'A later validate_prop_system_preview step must check structure and creative rubric before validate_story_bible.',
+    ],
+    whenNotToUse: [
+      'The user asks to write or polish chapter prose.',
+      'The user wants to persist immediately; validate_prop_system_preview, validate_story_bible, and approved persist_story_bible must run later.',
+      'The request only needs a single chapter draft mention of an existing prop.',
+    ],
+    inputSchema: this.inputSchema,
+    outputSchema: this.outputSchema,
+    parameterHints: {
+      context: { source: 'previous_step', description: 'Project and task context from inspect_project_context or collect_task_context.' },
+      instruction: { source: 'user_message', description: 'The user request and constraints for the prop system.' },
+      scope: { source: 'literal', description: 'book by default; volume, character, or chapter when the user narrows the target.' },
+      volumeNo: { source: 'resolver', description: 'Only pass when scope=volume or chapter context clearly identifies a volume number.' },
+      chapterNo: { source: 'resolver', description: 'Only pass when scope=chapter.' },
+      characterName: { source: 'resolver', description: 'Only pass when scope=character or the user names a target character.' },
+      focus: { source: 'literal', description: 'Optional focus areas such as clue_props, evidence, emotional_anchors, power_tools, locked_world_facts.' },
+      targetTotalCount: { source: 'literal', description: 'Total prop slots to plan. Defaults by scope: book 40, volume 12, character 4, chapter 5.' },
+      maxStoryBibleCandidates: { source: 'literal', description: 'Maximum long-term item candidates to put in storyBiblePreview. Defaults by scope: book 20, volume 8, character 3, chapter 2.' },
+    },
+    examples: [
+      {
+        user: '帮我生成本书的道具体系，要能支撑全书，不要只给几个道具。',
+        plan: [
+          { tool: 'inspect_project_context', args: {} },
+          { tool: 'collect_task_context', args: { taskType: 'prop_system_design', focus: ['outline', 'lorebook', 'locked_world_facts', 'characters'] } },
+          { tool: 'generate_prop_system_preview', args: { context: '{{steps.collect_task_context.output}}', instruction: '{{context.userMessage}}', scope: 'book', focus: ['prop_system', 'story_bible_items'] } },
+          { tool: 'validate_prop_system_preview', args: { preview: '{{steps.generate_prop_system_preview.output}}', taskContext: '{{steps.collect_task_context.output}}' } },
+          { tool: 'validate_story_bible', args: { preview: '{{steps.generate_prop_system_preview.output.storyBiblePreview}}', taskContext: '{{steps.collect_task_context.output}}' } },
+        ],
+      },
+    ],
+    failureHints: [
+      { code: 'LLM_FAILED', meaning: 'The LLM call failed, timed out, or returned invalid JSON.', suggestedRepair: 'Retry with narrower context or clearer constraints.' },
+      { code: 'INVALID_PROP_SYSTEM_PREVIEW', meaning: 'The LLM output is missing prop layers, item candidates, constraints, payoff plans, or approval-before-persist metadata.', suggestedRepair: 'Regenerate the preview instead of filling prop placeholders in code.' },
+    ],
+    allowedModes: this.allowedModes,
+    riskLevel: this.riskLevel,
+    requiresApproval: this.requiresApproval,
+    sideEffects: this.sideEffects,
+    idPolicy: {
+      forbiddenToInvent: ['entryId', 'projectId', 'chapterId'],
+      allowedSources: ['candidateId generated from LLM candidate title/type', 'projectId from ToolContext only'],
+    },
+  };
+
+  constructor(private readonly llm: LlmGatewayService) {}
+
+  async run(args: GeneratePropSystemPreviewInput, context: ToolContext): Promise<PropSystemPreviewOutput> {
+    const quantity = this.quantityPlan(args);
+    const focus = this.stringArray(args.focus);
+    const instruction = this.requiredText(args.instruction, 'instruction');
+    await context.updateProgress?.({
+      phase: 'calling_llm',
+      phaseMessage: 'Generating layered prop system preview',
+      progressCurrent: 0,
+      progressTotal: quantity.targetTotalCount,
+      timeoutMs: PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS,
+    });
+
+    const { data } = await this.llm.chatJson<PropSystemLlmOutput>(
+      [
+        {
+          role: 'system',
+          content: [
+            'You are the AI Novel prop system planning agent. Return JSON only, no Markdown.',
+            'Generate a layered prop system, not a small list of isolated prop names.',
+            'Return exactly this top-level shape: {"propSystem":{...},"storyBiblePreview":{"candidates":[...]},"sceneOnlyCandidates":[...],"assumptions":[...],"risks":[...]}.',
+            'propSystem must include scope, allocationRationale, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines.',
+            'For book scope, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines must all be non-empty.',
+            'Story Bible candidates are only for long-term props that need future recall. Scene-only props must stay in sceneOnlyCandidates and must not be added to storyBiblePreview by default.',
+            'Every Story Bible candidate returned by this tool must be entryType="item". Do not return rules, powers, factions, locations, or settings as candidates.',
+            'Every Story Bible candidate must include non-empty title, summary, content, impactAnalysis, lockedFactHandling, tags, triggerKeywords, relatedEntityIds, priority, relatedExistingFacts, and metadata.',
+            'Every candidate metadata.propSystem must include propCategory, secondaryRoles, narrativeLevel, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, and riskNotes.',
+            'metadata.propSystem.narrativeLevel for Story Bible candidates must be book, volume, character, or chapter; scene-only props are not Story Bible candidates.',
+            'Do not claim planned props already appeared in chapter text unless the supplied context says they appeared. Do not overwrite locked facts.',
+            'Do not use template placeholders such as Prop 1, Mysterious Item, TBD, or fill-in-later prose.',
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: `Instruction: ${instruction}
+Scope: ${quantity.scope}
+Volume No: ${args.volumeNo ?? 'not specified'}
+Chapter No: ${args.chapterNo ?? 'not specified'}
+Character Name: ${this.text(args.characterName, 'not specified')}
+Focus: ${focus.join(', ') || 'prop_system'}
+Target total prop slots: ${quantity.targetTotalCount}
+Max Story Bible item candidates: ${quantity.maxStoryBibleCandidates}
+Minimum Story Bible item candidates for this request: ${quantity.minStoryBibleCandidates}
+Project context:
+${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
+        },
+      ],
+      {
+        appStep: 'generate_prop_system_preview',
+        maxTokens: Math.min(16000, quantity.maxStoryBibleCandidates * 900 + quantity.targetTotalCount * 250 + 2600),
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+        retries: PROP_SYSTEM_PREVIEW_LLM_RETRIES,
+        jsonMode: true,
+      },
+    );
+
+    await context.updateProgress?.({ phase: 'validating', phaseMessage: 'Validating prop system preview structure', progressCurrent: quantity.targetTotalCount, progressTotal: quantity.targetTotalCount });
+    return this.normalize(data, args, context, quantity);
+  }
+
+  private normalize(data: PropSystemLlmOutput, args: GeneratePropSystemPreviewInput, context: ToolContext, quantity: QuantityPlan): PropSystemPreviewOutput {
+    const propSystem = this.normalizePropSystem(data.propSystem, quantity);
+    const storyBiblePreviewRecord = this.requiredRecord(data.storyBiblePreview, 'storyBiblePreview');
+    const rawCandidates = Array.isArray(storyBiblePreviewRecord.candidates)
+      ? storyBiblePreviewRecord.candidates
+      : Array.isArray(data.candidates)
+        ? data.candidates
+        : [];
+    if (rawCandidates.length < quantity.minStoryBibleCandidates) {
+      throw new Error(`generate_prop_system_preview requires at least ${quantity.minStoryBibleCandidates} item Story Bible candidates for ${quantity.scope} scope.`);
+    }
+    if (rawCandidates.length > quantity.maxStoryBibleCandidates) {
+      throw new Error(`generate_prop_system_preview returned ${rawCandidates.length} Story Bible candidates, exceeding maxStoryBibleCandidates=${quantity.maxStoryBibleCandidates}.`);
+    }
+
+    const focus = this.stringArray(args.focus);
+    const instruction = this.requiredText(args.instruction, 'instruction');
+    const contextSources = this.extractContextSources(args.context).slice(0, 16);
+    const candidates = rawCandidates.map((raw, index) => this.normalizeCandidate(raw, index, instruction, focus, contextSources, context));
+    const sceneOnlyCandidates = this.propItems(data.sceneOnlyCandidates, 'sceneOnlyCandidates', { allowEmpty: true });
+    sceneOnlyCandidates.forEach((item, index) => {
+      if (item.shouldPersistToStoryBible) {
+        throw new Error(`sceneOnlyCandidates[${index}].shouldPersistToStoryBible must be false.`);
+      }
+      if (item.narrativeLevel !== 'scene' && item.narrativeLevel !== 'chapter') {
+        throw new Error(`sceneOnlyCandidates[${index}].narrativeLevel must be scene or chapter.`);
+      }
+    });
+
+    const totalPlanned = propSystem.bookLevelProps.length
+      + propSystem.volumeLevelProps.length
+      + propSystem.characterBoundProps.length
+      + propSystem.chapterPropGuidelines.length
+      + sceneOnlyCandidates.length;
+    if (totalPlanned < quantity.minTotalCount) {
+      throw new Error(`generate_prop_system_preview planned ${totalPlanned} prop slots, fewer than required ${quantity.minTotalCount} for ${quantity.scope} scope.`);
+    }
+
+    const assumptions = this.stringArray(data.assumptions);
+    const risks = this.stringArray(data.risks);
+    const storyBiblePreview: StoryBiblePreviewOutput = {
+      candidates,
+      assumptions,
+      risks,
+      writePlan: this.writePlan(),
+    };
+
+    return {
+      propSystem,
+      storyBiblePreview,
+      sceneOnlyCandidates,
+      candidates,
+      assumptions,
+      risks,
+      writePlan: this.writePlan(),
+    };
+  }
+
+  private normalizePropSystem(value: unknown, quantity: QuantityPlan): PropSystemPreviewOutput['propSystem'] {
+    const record = this.requiredRecord(value, 'propSystem');
+    const scope = this.normalizeScope(record.scope, 'propSystem.scope');
+    if (scope !== quantity.scope) {
+      throw new Error(`propSystem.scope must match requested scope ${quantity.scope}.`);
+    }
+    const propSystem = {
+      scope,
+      allocationRationale: this.requiredText(record.allocationRationale, 'propSystem.allocationRationale', 20),
+      bookLevelProps: this.propItems(record.bookLevelProps, 'propSystem.bookLevelProps', { allowEmpty: scope !== 'book' }),
+      volumeLevelProps: this.propItems(record.volumeLevelProps, 'propSystem.volumeLevelProps', { allowEmpty: scope !== 'book' && scope !== 'volume' }),
+      characterBoundProps: this.propItems(record.characterBoundProps, 'propSystem.characterBoundProps', { allowEmpty: scope !== 'book' && scope !== 'character' }),
+      chapterPropGuidelines: this.propGuidelines(record.chapterPropGuidelines, 'propSystem.chapterPropGuidelines', { allowEmpty: scope !== 'book' && scope !== 'chapter' }),
+    };
+    if (scope === 'book' && (!propSystem.bookLevelProps.length || !propSystem.volumeLevelProps.length || !propSystem.characterBoundProps.length || !propSystem.chapterPropGuidelines.length)) {
+      throw new Error('book scope propSystem must include book, volume, character, and chapter prop layers.');
+    }
+    return propSystem;
+  }
+
+  private normalizeCandidate(raw: unknown, index: number, instruction: string, focus: string[], contextSources: StoryBibleSourceTrace['contextSources'], context: ToolContext): StoryBiblePreviewCandidate {
+    const record = this.requiredRecord(raw, `storyBiblePreview.candidates[${index}]`);
+    const title = this.requiredText(record.title, `storyBiblePreview.candidates[${index}].title`);
+    const entryType = this.normalizeEntryType(record.entryType, `storyBiblePreview.candidates[${index}].entryType`);
+    if (entryType !== 'item') throw new Error(`generate_prop_system_preview candidates[${index}].entryType must be item.`);
+    const summary = this.requiredText(record.summary, `storyBiblePreview.candidates[${index}].summary`, 8);
+    const content = this.requiredText(record.content, `storyBiblePreview.candidates[${index}].content`, 40);
+    const tags = this.stringArray(record.tags);
+    const explicitTriggerKeywords = this.stringArray(record.triggerKeywords);
+    const triggerKeywords = explicitTriggerKeywords.length
+      ? explicitTriggerKeywords
+      : [...new Set([title, ...tags].filter(Boolean))];
+    if (!triggerKeywords.length) throw new Error(`storyBiblePreview.candidates[${index}].triggerKeywords must contain at least one keyword.`);
+    const relatedEntityIds = this.stringArray(record.relatedEntityIds);
+    const priority = Math.min(100, Math.max(0, Number(record.priority) || 50));
+    const candidateId = this.text(record.candidateId, '') || this.buildCandidateId(title, entryType, index);
+    const propSystem = this.candidatePropSystemMetadata(record, index);
+    const sourceTrace: StoryBibleSourceTrace = {
+      sourceKind: 'planned_story_bible_asset',
+      originTool: 'generate_prop_system_preview',
+      agentRunId: context.agentRunId,
+      candidateIndex: index,
+      instruction: this.compactText(instruction, 500),
+      focus,
+      contextSources,
+    };
+    const metadata = {
+      ...this.requiredRecord(record.metadata, `storyBiblePreview.candidates[${index}].metadata`),
+      sourceKind: 'planned_story_bible_asset' as const,
+      lifecycle: 'planned',
+      sourceTool: 'generate_prop_system_preview',
+      sourceTrace,
+      propSystem,
+    };
+
+    return {
+      candidateId,
+      title,
+      entryType,
+      summary,
+      content,
+      tags,
+      triggerKeywords,
+      relatedEntityIds,
+      priority,
+      impactAnalysis: this.requiredText(record.impactAnalysis, `storyBiblePreview.candidates[${index}].impactAnalysis`, 20),
+      relatedExistingFacts: this.stringArray(record.relatedExistingFacts),
+      lockedFactHandling: this.requiredText(record.lockedFactHandling, `storyBiblePreview.candidates[${index}].lockedFactHandling`, 20),
+      sourceTrace,
+      metadata,
+      diffKey: { title, entryType },
+      proposedFields: { title, entryType, summary, content, tags, triggerKeywords, relatedEntityIds, priority },
+    };
+  }
+
+  private candidatePropSystemMetadata(record: Record<string, unknown>, candidateIndex: number): PropSystemMetadata {
+    const metadata = this.requiredRecord(record.metadata, `storyBiblePreview.candidates[${candidateIndex}].metadata`);
+    const propSystem = this.requiredRecord(metadata.propSystem, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem`);
+    const narrativeLevel = this.normalizeNarrativeLevel(propSystem.narrativeLevel, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.narrativeLevel`);
+    if (narrativeLevel === 'scene') {
+      throw new Error(`storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.narrativeLevel cannot be scene.`);
+    }
+    const constraints = this.nonEmptyStringArray(propSystem.constraints, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.constraints`);
+    return {
+      propCategory: this.requiredText(propSystem.propCategory, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.propCategory`),
+      secondaryRoles: this.stringArray(propSystem.secondaryRoles),
+      narrativeLevel,
+      ownerOrFaction: this.requiredText(propSystem.ownerOrFaction, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.ownerOrFaction`),
+      firstAppearanceSuggestion: this.requiredText(propSystem.firstAppearanceSuggestion, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.firstAppearanceSuggestion`),
+      payoffPlan: this.requiredText(propSystem.payoffPlan, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.payoffPlan`),
+      constraints,
+      riskNotes: this.nonEmptyStringArray(propSystem.riskNotes, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.riskNotes`),
+    };
+  }
+
+  private propItems(value: unknown, path: string, options: { allowEmpty: boolean }): PropPlanItem[] {
+    if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
+    if (!options.allowEmpty && !value.length) throw new Error(`${path} must contain at least one item.`);
+    return value.map((item, index) => {
+      const record = this.requiredRecord(item, `${path}[${index}]`);
+      return {
+        title: this.requiredText(record.title, `${path}[${index}].title`),
+        propCategory: this.requiredText(record.propCategory, `${path}[${index}].propCategory`),
+        secondaryRoles: this.stringArray(record.secondaryRoles),
+        narrativeLevel: this.normalizeNarrativeLevel(record.narrativeLevel, `${path}[${index}].narrativeLevel`),
+        summary: this.requiredText(record.summary, `${path}[${index}].summary`, 8),
+        ownerOrFaction: this.text(record.ownerOrFaction, '') || undefined,
+        firstAppearanceSuggestion: this.text(record.firstAppearanceSuggestion, '') || undefined,
+        payoffPlan: this.text(record.payoffPlan, '') || undefined,
+        constraints: this.nonEmptyStringArray(record.constraints, `${path}[${index}].constraints`),
+        riskNotes: this.stringArray(record.riskNotes),
+        shouldPersistToStoryBible: record.shouldPersistToStoryBible === true,
+      };
+    });
+  }
+
+  private propGuidelines(value: unknown, path: string, options: { allowEmpty: boolean }): PropGuideline[] {
+    if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
+    if (!options.allowEmpty && !value.length) throw new Error(`${path} must contain at least one item.`);
+    return value.map((item, index) => {
+      const record = this.requiredRecord(item, `${path}[${index}]`);
+      return {
+        title: this.requiredText(record.title, `${path}[${index}].title`),
+        narrativeUse: this.requiredText(record.narrativeUse, `${path}[${index}].narrativeUse`, 12),
+        recommendedScenes: this.stringArray(record.recommendedScenes),
+        constraints: this.nonEmptyStringArray(record.constraints, `${path}[${index}].constraints`),
+        riskNotes: this.stringArray(record.riskNotes),
+      };
+    });
+  }
+
+  private quantityPlan(args: GeneratePropSystemPreviewInput): QuantityPlan {
+    const scope = this.normalizeScope(args.scope ?? 'book', 'scope');
+    const defaults = SCOPE_DEFAULTS[scope];
+    const targetTotalCount = this.boundedInt(args.targetTotalCount, defaults.total, 0, 120, 'targetTotalCount');
+    const maxStoryBibleCandidates = this.boundedInt(args.maxStoryBibleCandidates, defaults.storyBible, 0, 50, 'maxStoryBibleCandidates');
+    if (scope !== 'chapter' && maxStoryBibleCandidates < 1) {
+      throw new Error('maxStoryBibleCandidates must be at least 1 for book, volume, and character prop-system scopes.');
+    }
+    return {
+      scope,
+      targetTotalCount,
+      maxStoryBibleCandidates,
+      minTotalCount: Math.min(targetTotalCount, defaults.minTotal),
+      minStoryBibleCandidates: Math.min(maxStoryBibleCandidates, defaults.minStoryBible),
+    };
+  }
+
+  private writePlan(): StoryBiblePreviewOutput['writePlan'] {
+    return {
+      mode: 'preview_only',
+      target: 'LorebookEntry',
+      sourceKind: 'planned_story_bible_asset',
+      requiresValidation: true,
+      requiresApprovalBeforePersist: true,
+    };
+  }
+
+  private normalizeScope(value: unknown, path: string): PropSystemScope {
+    const text = this.requiredText(value, path);
+    if (text === 'book' || text === 'volume' || text === 'character' || text === 'chapter') return text;
+    throw new Error(`${path} must be one of book, volume, character, chapter.`);
+  }
+
+  private normalizeNarrativeLevel(value: unknown, path: string): PropNarrativeLevel {
+    const text = this.requiredText(value, path);
+    if (text === 'book' || text === 'volume' || text === 'character' || text === 'chapter' || text === 'scene') return text;
+    throw new Error(`${path} must be one of book, volume, character, chapter, scene.`);
+  }
+
+  private normalizeEntryType(value: unknown, path: string): string {
+    return normalizeLorebookEntryType(this.requiredText(value, path));
+  }
+
+  private boundedInt(value: unknown, fallback: number, min: number, max: number, path: string): number {
+    if (value === undefined || value === null || value === '') return fallback;
+    const numeric = Number(value);
+    if (!Number.isInteger(numeric) || numeric < min || numeric > max) {
+      throw new Error(`${path} must be an integer between ${min} and ${max}.`);
+    }
+    return numeric;
+  }
+
+  private buildCandidateId(title: string, entryType: string, index: number): string {
+    const seed = `${index}:${entryType}:${title}`;
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `prop_${index + 1}_${(hash >>> 0).toString(36)}`;
+  }
+
+  private extractContextSources(context?: Record<string, unknown>): StoryBibleSourceTrace['contextSources'] {
+    if (!context) return [];
+    return [
+      ...this.sourceRefs(context.worldFacts, 'lorebook'),
+      ...this.sourceRefs(context.lorebookEntries, 'lorebook'),
+      ...this.sourceRefs(context.volumes, 'volume'),
+      ...this.sourceRefs(context.chapters, 'chapter'),
+      ...this.sourceRefs(context.characters, 'character'),
+      ...this.sourceRefs(context.plotEvents, 'story_event'),
+      ...this.sourceRefs(context.memoryChunks, 'memory'),
+    ];
+  }
+
+  private sourceRefs(value: unknown, sourceType: string): StoryBibleSourceTrace['contextSources'] {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((item) => this.asRecord(item))
+      .filter((item): item is Record<string, unknown> => Boolean(item))
+      .map((item) => ({
+        sourceType,
+        sourceId: this.text(item.id, '') || undefined,
+        title: this.text(item.title, '') || this.text(item.summary, '') || undefined,
+        locked: item.locked === true || this.text(item.status, '') === 'locked',
+      }));
+  }
+
+  private compactText(value: string, maxLength: number): string {
+    const text = value.replace(/\s+/g, ' ').trim();
+    return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+  }
+
+  private requiredText(value: unknown, path: string, minLength = 1): string {
+    const text = this.text(value, '');
+    if (!text || text.length < minLength) throw new Error(`${path} must be a non-empty string${minLength > 1 ? ` of at least ${minLength} characters` : ''}.`);
+    return text;
+  }
+
+  private text(value: unknown, fallback: string): string {
+    if (typeof value === 'string') return value.trim() || fallback;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    return fallback;
+  }
+
+  private requiredRecord(value: unknown, path: string): Record<string, unknown> {
+    const record = this.asRecord(value);
+    if (!record) throw new Error(`${path} must be an object.`);
+    return record;
+  }
+
+  private asRecord(value: unknown): Record<string, unknown> | undefined {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  }
+
+  private stringArray(value: unknown): string[] {
+    return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()))] : [];
+  }
+
+  private nonEmptyStringArray(value: unknown, path: string): string[] {
+    const values = this.stringArray(value);
+    if (!values.length) throw new Error(`${path} must be a non-empty string array.`);
+    return values;
+  }
+}

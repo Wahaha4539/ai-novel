@@ -28,6 +28,7 @@ import { GenerateImportWorldbuildingPreviewTool } from './tools/generate-import-
 import { GenerateImportWritingRulesPreviewTool } from './tools/generate-import-writing-rules-preview.tool';
 import { GenerateOutlinePreviewTool } from './tools/generate-outline-preview.tool';
 import { GeneratePowerSystemPreviewTool } from './tools/generate-power-system-preview.tool';
+import { GeneratePropSystemPreviewTool } from './tools/generate-prop-system-preview.tool';
 import { GenerateStoryBiblePreviewTool } from './tools/generate-story-bible-preview.tool';
 import { GenerateStoryUnitsPreviewTool, PersistStoryUnitsTool } from './tools/generate-story-units-preview.tool';
 import { GenerateVolumeOutlinePreviewTool } from './tools/generate-volume-outline-preview.tool';
@@ -115,6 +116,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly generateWorldbuildingPreviewTool: GenerateWorldbuildingPreviewTool,
     private readonly generateStoryBiblePreviewTool: GenerateStoryBiblePreviewTool,
     private readonly generatePowerSystemPreviewTool: GeneratePowerSystemPreviewTool,
+    private readonly generatePropSystemPreviewTool: GeneratePropSystemPreviewTool,
     private readonly validateOutlineTool: ValidateOutlineTool,
     private readonly validateWorldbuildingTool: ValidateWorldbuildingTool,
     private readonly validateStoryBibleTool: ValidateStoryBibleTool,
@@ -193,6 +195,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.generateWorldbuildingPreviewTool);
     this.register(this.generateStoryBiblePreviewTool);
     this.register(this.generatePowerSystemPreviewTool);
+    this.register(this.generatePropSystemPreviewTool);
     this.register(this.validateOutlineTool);
     this.register(this.validateWorldbuildingTool);
     this.register(this.validateStoryBibleTool);

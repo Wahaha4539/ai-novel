@@ -18,7 +18,7 @@ const STORY_BIBLE_PREVIEW_PHASE_TIMEOUT_MS = STORY_BIBLE_PREVIEW_LLM_TIMEOUT_MS 
 
 export interface StoryBibleSourceTrace {
   sourceKind: 'planned_story_bible_asset';
-  originTool: 'generate_story_bible_preview' | 'generate_power_system_preview';
+  originTool: 'generate_story_bible_preview' | 'generate_power_system_preview' | 'generate_prop_system_preview';
   agentRunId: string;
   candidateIndex: number;
   instruction: string;

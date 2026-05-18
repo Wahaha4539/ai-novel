@@ -73,6 +73,7 @@ const constructorToolNames = [
   'generate_worldbuilding_preview',
   'generate_story_bible_preview',
   'generate_power_system_preview',
+  'generate_prop_system_preview',
   'validate_outline',
   'validate_worldbuilding',
   'validate_story_bible',

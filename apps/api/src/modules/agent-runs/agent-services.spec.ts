@@ -17888,6 +17888,7 @@ test('AppModule compiles with phase4 CRUD and phase5 quality modules registered'
   assert.ok(registry.get('generate_story_bible_preview'));
   assert.ok(registry.get('validate_story_bible'));
   assert.ok(registry.get('persist_story_bible'));
+  assert.ok(registry.get('generate_prop_system_preview'));
   assert.ok(registry.get('generate_continuity_preview'));
   assert.ok(registry.get('validate_continuity_changes'));
   assert.ok(registry.get('persist_continuity_changes'));

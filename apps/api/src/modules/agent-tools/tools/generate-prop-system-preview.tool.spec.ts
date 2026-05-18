@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import type { ToolContext } from '../base-tool';
+import { GeneratePropSystemPreviewTool } from './generate-prop-system-preview.tool';
+
+type TestCase = { name: string; run: () => void | Promise<void> };
+
+const tests: TestCase[] = [];
+
+function test(name: string, run: TestCase['run']) {
+  tests.push({ name, run });
+}
+
+const toolContext: ToolContext = {
+  agentRunId: 'run-prop-system',
+  projectId: 'project-1',
+  mode: 'plan',
+  approved: false,
+  outputs: {},
+  policy: {},
+};
+
+function planItem(title: string, narrativeLevel: string, shouldPersistToStoryBible: boolean) {
+  return {
+    title,
+    propCategory: 'foreshadow_clue',
+    secondaryRoles: ['emotional_anchor'],
+    narrativeLevel,
+    summary: `${title} has a concrete plot function.`,
+    ownerOrFaction: '主角阵营',
+    firstAppearanceSuggestion: '建议在第一卷中段作为计划道具登场，不宣称已发生。',
+    payoffPlan: '后续在关键抉择中回收，并暴露新的关系信息。',
+    constraints: ['必须付出可见代价才能使用。'],
+    riskNotes: ['需要避免覆盖已锁定事实。'],
+    shouldPersistToStoryBible,
+  };
+}
+
+function guideline(title: string) {
+  return {
+    title,
+    narrativeUse: `${title} serves chapter action texture without becoming a hard setting.`,
+    recommendedScenes: ['追逐', '搜证'],
+    constraints: ['只服务当前场景，不默认写入 Lorebook。'],
+    riskNotes: ['不要污染长期召回。'],
+  };
+}
+
+function candidate(title: string, index: number, overrides: Record<string, unknown> = {}) {
+  return {
+    title,
+    entryType: 'item',
+    summary: `${title} is a long-term prop with a clear story function.`,
+    content: `${title} is a complete planned Story Bible item. It has ownership, limits, payoff, and conflict pressure for later chapters.`,
+    tags: ['道具', '线索物'],
+    triggerKeywords: [title, `alias-${index}`],
+    relatedEntityIds: [],
+    priority: 70,
+    impactAnalysis: `${title} affects later recalls only after approval and does not rewrite existing chapters.`,
+    relatedExistingFacts: ['Existing locked facts remain unchanged.'],
+    lockedFactHandling: `${title} adds compatible planned material and does not overwrite locked facts.`,
+    metadata: {
+      sourceKind: 'planned_story_bible_asset',
+      propSystem: {
+        propCategory: 'foreshadow_clue',
+        secondaryRoles: ['identity_token'],
+        narrativeLevel: index === 0 ? 'book' : 'volume',
+        ownerOrFaction: '未知 / 待揭示',
+        firstAppearanceSuggestion: '建议在第一卷埋下，不描述为已发生事实。',
+        payoffPlan: '在中后期反转中回收，揭示持有者与旧案关系。',
+        constraints: ['不能直接解决冲突，只能打开一个新问题。'],
+        riskNotes: ['过早解释会削弱悬念。'],
+      },
+    },
+    ...overrides,
+  };
+}
+
+function validLlmOutput(overrides: Record<string, unknown> = {}) {
+  return {
+    propSystem: {
+      scope: 'book',
+      allocationRationale: 'Allocate props across book, volume, character, and chapter layers so the long plot has reusable anchors and scene texture.',
+      bookLevelProps: [planItem('旧盟玉佩', 'book', true)],
+      volumeLevelProps: [planItem('盐桥工牌', 'volume', true)],
+      characterBoundProps: [planItem('妹妹旧铃', 'character', true)],
+      chapterPropGuidelines: [guideline('临时搜证工具')],
+    },
+    storyBiblePreview: {
+      candidates: [candidate('旧盟玉佩', 0), candidate('盐桥工牌', 1)],
+    },
+    sceneOnlyCandidates: [planItem('破裂灯罩', 'scene', false)],
+    assumptions: ['Uses current outline.'],
+    risks: ['Needs approval before persistence.'],
+    ...overrides,
+  };
+}
+
+function createLlm(response: unknown | Error) {
+  const calls: Array<{ messages: unknown; options: Record<string, unknown> }> = [];
+  return {
+    calls,
+    async chatJson(messages: unknown, options: Record<string, unknown>) {
+      calls.push({ messages, options });
+      if (response instanceof Error) throw response;
+      return {
+        data: response,
+        result: { text: JSON.stringify(response), model: 'mock-model', usage: { total_tokens: 10 }, elapsedMs: 1 },
+      };
+    },
+  };
+}
+
+function createTool(response: unknown | Error = validLlmOutput()) {
+  const llm = createLlm(response);
+  return { tool: new GeneratePropSystemPreviewTool(llm as never), llm };
+}
+
+test('generate_prop_system_preview returns layered prop system and item Story Bible candidates', async () => {
+  const { tool, llm } = createTool();
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+    context: { volumes: [{ id: 'volume-1', title: 'Volume 1' }] },
+  }, toolContext);
+
+  assert.equal(output.propSystem.scope, 'book');
+  assert.equal(output.propSystem.bookLevelProps.length, 1);
+  assert.equal(output.storyBiblePreview.candidates.length, 2);
+  assert.equal(output.candidates.length, 2);
+  assert.equal(output.storyBiblePreview.candidates[0].entryType, 'item');
+  assert.equal(output.storyBiblePreview.candidates[0].metadata.sourceKind, 'planned_story_bible_asset');
+  assert.equal((output.storyBiblePreview.candidates[0].metadata.propSystem as any).payoffPlan, '在中后期反转中回收，揭示持有者与旧案关系。');
+  assert.equal(output.storyBiblePreview.candidates[0].sourceTrace.originTool, 'generate_prop_system_preview');
+  assert.equal(output.writePlan.requiresApprovalBeforePersist, true);
+  assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
+  assert.equal(llm.calls.length, 1);
+  assert.equal(llm.calls[0].options.appStep, 'generate_prop_system_preview');
+  const messages = llm.calls[0].messages as Array<{ role: string; content: string }>;
+  assert.match(messages[0].content, /not a small list of isolated prop names/);
+  assert.match(messages[0].content, /entryType="item"/);
+  assert.match(messages[1].content, /Target total prop slots: 4/);
+});
+
+test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {
+  const { tool } = createTool(validLlmOutput({ storyBiblePreview: { candidates: [] } }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /at least 2 item Story Bible candidates/,
+  );
+});
+
+test('generate_prop_system_preview throws when a Story Bible candidate is not item', async () => {
+  const output = validLlmOutput({
+    storyBiblePreview: {
+      candidates: [candidate('旧盟玉佩', 0), candidate('盐桥组织', 1, { entryType: 'faction' })],
+    },
+  });
+  const { tool } = createTool(output);
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /candidates\[1\]\.entryType must be item/,
+  );
+});
+
+test('generate_prop_system_preview throws when a candidate lacks prop constraints', async () => {
+  const badCandidate = candidate('旧盟玉佩', 0, {
+    metadata: {
+      sourceKind: 'planned_story_bible_asset',
+      propSystem: {
+        propCategory: 'foreshadow_clue',
+        secondaryRoles: ['identity_token'],
+        narrativeLevel: 'book',
+        ownerOrFaction: '未知 / 待揭示',
+        firstAppearanceSuggestion: '建议第一卷中段出现。',
+        payoffPlan: '后续回收。',
+        constraints: [],
+        riskNotes: ['需要控制解释节奏。'],
+      },
+    },
+  });
+  const { tool } = createTool(validLlmOutput({ storyBiblePreview: { candidates: [badCandidate, candidate('盐桥工牌', 1)] } }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /metadata\.propSystem\.constraints must be a non-empty string array/,
+  );
+});
+
+test('generate_prop_system_preview throws when book scope lacks a required layer', async () => {
+  const output = validLlmOutput({
+    propSystem: {
+      scope: 'book',
+      allocationRationale: 'Allocate props across every required layer for the book.',
+      bookLevelProps: [],
+      volumeLevelProps: [planItem('盐桥工牌', 'volume', true)],
+      characterBoundProps: [planItem('妹妹旧铃', 'character', true)],
+      chapterPropGuidelines: [guideline('临时搜证工具')],
+    },
+  });
+  const { tool } = createTool(output);
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /bookLevelProps must contain at least one item/,
+  );
+});
+
+test('generate_prop_system_preview throws when total prop slots are insufficient', async () => {
+  const output = validLlmOutput({
+    sceneOnlyCandidates: [],
+  });
+  const { tool } = createTool(output);
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 5, maxStoryBibleCandidates: 2 }, toolContext),
+    /planned 4 prop slots, fewer than required 5/,
+  );
+});
+
+test('generate_prop_system_preview propagates LLM failure without fallback content', async () => {
+  const { tool, llm } = createTool(new Error('LLM timeout'));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /LLM timeout/,
+  );
+  assert.equal(llm.calls.length, 1);
+});
+
+async function main() {
+  for (const item of tests) {
+    await item.run();
+    console.log(`ok - ${item.name}`);
+  }
+  console.log(`generate prop system preview tests passed: ${tests.length}/${tests.length}`);
+}
+
+void main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
