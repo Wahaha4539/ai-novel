@@ -65,6 +65,8 @@ const PERSIST_OUTLINE_TOOL = 'persist_outline';
 const PERSIST_STORY_UNITS_TOOL = 'persist_story_units';
 const GENERATE_POWER_SYSTEM_PREVIEW_TOOL = 'generate_power_system_preview';
 const VALIDATE_POWER_SYSTEM_PREVIEW_TOOL = 'validate_power_system_preview';
+const GENERATE_PROP_SYSTEM_PREVIEW_TOOL = 'generate_prop_system_preview';
+const VALIDATE_PROP_SYSTEM_PREVIEW_TOOL = 'validate_prop_system_preview';
 const VALIDATE_STORY_BIBLE_TOOL = 'validate_story_bible';
 const PERSIST_STORY_BIBLE_TOOL = 'persist_story_bible';
 const PLATFORM_AWARE_OUTLINE_TOOLS = new Set([
@@ -241,6 +243,9 @@ export class PlanValidatorService {
     if (route.intent === 'power_system_design') {
       this.assertPowerSystemDesignBoundaries(plan);
     }
+    if (route.intent === 'prop_system_design') {
+      this.assertPropSystemDesignBoundaries(plan);
+    }
   }
 
   private assertPowerSystemDesignBoundaries(plan: AgentPlanSpec): void {
@@ -294,6 +299,61 @@ export class PlanValidatorService {
       }
       if (persistStep.stepNo <= storyBibleValidationStepNo) {
         throw new Error('PlanValidator blocked power_system_design plan where persist_story_bible runs before power system and Story Bible validation.');
+      }
+    }
+  }
+
+  private assertPropSystemDesignBoundaries(plan: AgentPlanSpec): void {
+    const tools = new Set(plan.steps.map((step) => step.tool));
+    this.rejectTools(
+      tools,
+      [
+        'write_chapter',
+        'write_chapter_series',
+        'rewrite_chapter',
+        'polish_chapter',
+        'generate_outline_preview',
+        GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL,
+        GENERATE_STORY_UNITS_PREVIEW_TOOL,
+        GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL,
+        MERGE_CHAPTER_OUTLINE_PREVIEWS_TOOL,
+        PERSIST_VOLUME_OUTLINE_TOOL,
+        PERSIST_OUTLINE_TOOL,
+        PERSIST_STORY_UNITS_TOOL,
+      ],
+      'prop_system_design route',
+    );
+
+    const generateStepNo = this.firstStepNo(plan, GENERATE_PROP_SYSTEM_PREVIEW_TOOL);
+    if (!generateStepNo) {
+      throw new Error('PlanValidator blocked prop_system_design plan without generate_prop_system_preview.');
+    }
+
+    const persistSteps = plan.steps.filter((step) => step.tool === PERSIST_STORY_BIBLE_TOOL);
+    if (!persistSteps.length) return;
+
+    const propValidationStepNo = this.firstStepNo(plan, VALIDATE_PROP_SYSTEM_PREVIEW_TOOL);
+    if (!propValidationStepNo) {
+      throw new Error('PlanValidator blocked prop_system_design persist_story_bible without validate_prop_system_preview.');
+    }
+    if (propValidationStepNo <= generateStepNo) {
+      throw new Error('PlanValidator blocked prop_system_design plan where validate_prop_system_preview runs before generate_prop_system_preview.');
+    }
+
+    const storyBibleValidationStepNo = this.firstStepNo(plan, VALIDATE_STORY_BIBLE_TOOL);
+    if (!storyBibleValidationStepNo) {
+      throw new Error('PlanValidator blocked prop_system_design persist_story_bible without validate_story_bible.');
+    }
+    if (storyBibleValidationStepNo <= propValidationStepNo) {
+      throw new Error('PlanValidator blocked prop_system_design plan where validate_story_bible runs before validate_prop_system_preview.');
+    }
+
+    for (const persistStep of persistSteps) {
+      if (!persistStep.requiresApproval) {
+        throw new Error('PlanValidator blocked prop_system_design persist_story_bible without requiresApproval=true.');
+      }
+      if (persistStep.stepNo <= storyBibleValidationStepNo) {
+        throw new Error('PlanValidator blocked prop_system_design plan where persist_story_bible runs before prop system and Story Bible validation.');
       }
     }
   }

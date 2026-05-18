@@ -80,6 +80,10 @@ export class RootSupervisor {
       return route('worldbuilding', 'power_system_design', 0.86, ['目标涉及力量/能力/修炼/等级/职业/魔法体系，应走 Story Bible 力量体系设计链路。'], { needsApproval: true, needsPersistence: true });
     }
 
+    if (isPropSystemGoal(normalized)) {
+      return route('worldbuilding', 'prop_system_design', 0.86, ['目标涉及道具体系、关键道具、线索物或长期复用物件，应走 Story Bible 道具体系设计链路。'], { volumeNo, chapterNo, needsApproval: true, needsPersistence: true });
+    }
+
     if (includesAny(normalized, ['世界观', 'story bible', '设定', '宗门', '灵脉', '规则体系'])) {
       return route('worldbuilding', includesAny(normalized, ['story bible']) ? 'story_bible_expand' : 'worldbuilding_expand', 0.82, ['目标涉及世界观或 Story Bible 设定扩展。'], { needsApproval: true, needsPersistence: true });
     }
@@ -207,6 +211,34 @@ function isPowerSystemGoal(goal: string): boolean {
     'profession system',
     'magic system',
   ]);
+}
+
+function isPropSystemGoal(goal: string): boolean {
+  if (isChapterProseWritingGoal(goal)) return false;
+  return includesAny(goal, [
+    '道具体系',
+    '本书道具',
+    '全书道具',
+    '关键道具',
+    '线索物',
+    '物证',
+    '证物',
+    '信物',
+    '装备',
+    '法器',
+    '遗物',
+    '随身道具',
+    '场景道具',
+    'props system',
+    'prop system',
+    'key props',
+    'clue item',
+  ]) || (includesAny(goal, ['道具', '物件']) && includesAny(goal, ['生成', '设计', '规划', '补全', '补充', '整理', '体系', '关键', '线索']));
+}
+
+function isChapterProseWritingGoal(goal: string): boolean {
+  return includesAny(goal, ['写正文', '生成正文', '续写正文', '继续写下一章', '写第'])
+    || (includesAny(goal, ['帮我写', '写一章', '写这章']) && includesAny(goal, ['章', '正文', '下一章']));
 }
 
 function isRoleExpansionGoal(goal: string): boolean {
