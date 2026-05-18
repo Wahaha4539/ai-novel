@@ -33,22 +33,29 @@ export interface NormalizedPlotMechanismSeed {
 export function parsePlotMechanismSeedMarkdown(markdown: string): PlotMechanismSeedInput[] {
   const seeds: PlotMechanismSeedInput[] = [];
   let currentCategory: string | undefined;
+  let currentHeaders: string[] = [];
 
   for (const rawLine of markdown.split(/\r?\n/)) {
     const line = rawLine.trim();
     const heading = line.match(/^##\s+(plot_[a-z_]+)[：:]/);
     if (heading) {
       currentCategory = heading[1];
+      currentHeaders = [];
       continue;
     }
     if (!currentCategory || !line.startsWith('|')) continue;
-    if (/^\|\s*-+/.test(line) || /\|\s*ID\s*\|/.test(line)) continue;
+    if (/^\|\s*-+/.test(line)) continue;
 
     const cells = splitMarkdownTableRow(line);
     if (cells.length < 3) continue;
-    const [id, name, mechanism] = cells;
-    if (!id || !name || !mechanism) continue;
-    seeds.push({ id, category: currentCategory, name, mechanism });
+    if (isHeaderRow(cells)) {
+      currentHeaders = cells;
+      continue;
+    }
+    const seed = currentHeaders.length
+      ? structuredSeedFromCells(currentCategory, currentHeaders, cells)
+      : legacySeedFromCells(currentCategory, cells);
+    if (seed) seeds.push(seed);
   }
 
   return seeds;
@@ -111,6 +118,130 @@ function splitMarkdownTableRow(line: string): string[] {
     .replace(/\|$/, '')
     .split('|')
     .map((cell) => cell.trim());
+}
+
+function isHeaderRow(cells: string[]): boolean {
+  return cells.some((cell) => normalizeHeader(cell) === 'id') && cells.some((cell) => normalizeHeader(cell) === 'name');
+}
+
+function legacySeedFromCells(category: string, cells: string[]): PlotMechanismSeedInput | undefined {
+  const [id, name, mechanism] = cells;
+  if (!id || !name || !mechanism) return undefined;
+  return { id, category, name, mechanism };
+}
+
+function structuredSeedFromCells(category: string, headers: string[], cells: string[]): PlotMechanismSeedInput | undefined {
+  const byKey = new Map<string, string>();
+  headers.forEach((header, index) => {
+    const key = normalizeHeader(header);
+    if (key) byKey.set(key, cells[index]?.trim() ?? '');
+  });
+
+  const id = byKey.get('id');
+  const name = byKey.get('name');
+  if (!id || !name) return undefined;
+
+  const structure = compactRecord({
+    premise: byKey.get('premise'),
+    trigger: byKey.get('trigger'),
+    escalation: byKey.get('escalation'),
+    turn: byKey.get('turn'),
+    payoff: byKey.get('payoff'),
+  });
+  const mechanism = byKey.get('mechanism');
+
+  const tags = parseDelimitedList(byKey.get('tags'));
+  const applicableScenes = parseDelimitedList(byKey.get('applicableScenes'));
+  const bestPosition = parseDelimitedList(byKey.get('bestPosition'));
+  const targetMood = parseDelimitedList(byKey.get('targetMood'));
+  const avoid = parseAvoidList(byKey.get('avoid'));
+  const intensity = numericCell(byKey.get('intensity'));
+  const tonalRisk = byKey.get('tonalRisk')?.trim();
+
+  return {
+    id,
+    category,
+    name,
+    ...(mechanism ? { mechanism } : {}),
+    ...(applicableScenes.length ? { applicableScenes } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(Object.keys(structure).length ? { structure } : {}),
+    ...(bestPosition.length || intensity !== undefined ? { pacingAdvice: compactRecord({ bestPosition, intensity }) } : {}),
+    ...(targetMood.length || tonalRisk ? { emotionalAdvice: compactRecord({ targetMood, tonalRisk }) } : {}),
+    ...(avoid.length ? { conflictAdvice: { avoid } } : {}),
+  };
+}
+
+function normalizeHeader(header: string): string {
+  const text = header.trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    id: 'id',
+    编号: 'id',
+    名称: 'name',
+    name: 'name',
+    剧情机制: 'mechanism',
+    机制: 'mechanism',
+    mechanism: 'mechanism',
+    机制概况: 'premise',
+    概况: 'premise',
+    前提: 'premise',
+    premise: 'premise',
+    触发条件: 'trigger',
+    触发: 'trigger',
+    trigger: 'trigger',
+    升级方式: 'escalation',
+    升级: 'escalation',
+    escalation: 'escalation',
+    转折点: 'turn',
+    转折: 'turn',
+    turn: 'turn',
+    回收结果: 'payoff',
+    回收: 'payoff',
+    兑现: 'payoff',
+    payoff: 'payoff',
+    避坑边界: 'avoid',
+    避坑: 'avoid',
+    避免: 'avoid',
+    avoid: 'avoid',
+    适用场景: 'applicableScenes',
+    适用位置: 'bestPosition',
+    章节位置: 'bestPosition',
+    标签: 'tags',
+    tags: 'tags',
+    目标情绪: 'targetMood',
+    情绪: 'targetMood',
+    强度: 'intensity',
+    intensity: 'intensity',
+    风险: 'tonalRisk',
+    tonalrisk: 'tonalRisk',
+  };
+  return aliases[text] ?? '';
+}
+
+function parseDelimitedList(value: string | undefined): string[] {
+  if (!value) return [];
+  return value
+    .split(/[、,，;；/]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseAvoidList(value: string | undefined): string[] {
+  const text = value?.trim();
+  return text ? [text] : [];
+}
+
+function numericCell(value: string | undefined): number | undefined {
+  if (!value?.trim()) return undefined;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function compactRecord(input: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => {
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== undefined && value !== '';
+  }));
 }
 
 function mechanismToStructure(mechanism: string | undefined, index: number): Record<string, unknown> {

@@ -91,6 +91,34 @@ test('parsePlotMechanismSeedMarkdown reads category table rows from seed docs', 
   }]);
 });
 
+test('parsePlotMechanismSeedMarkdown reads structured mechanism columns from regenerated seed docs', () => {
+  const seeds = parsePlotMechanismSeedMarkdown([
+    '## plot_mystery：悬疑/推理 30 条',
+    '| ID | 名称 | 机制概况 | 触发条件 | 升级方式 | 转折点 | 回收结果 | 避坑边界 | 适用场景 | 适用位置 | 目标情绪 | 强度 | 标签 |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| MYS001 | 同一物证两次变义 | 可见物证先支持错误结论，二次校验后指向真正行动者。 | 角色拿到人人都能看见的物证。 | 证人和记录都利用物证压主角认错。 | 物证的材质、时间或使用痕迹与证词冲突。 | 主角获得追查真凶的合法入口。 | 不要靠突然出现的新证据翻盘。 | 线索、审问 | middle、late | 悬疑、紧张 | 4 | 物证、反转 |',
+  ].join('\n'));
+
+  assert.equal(seeds.length, 1);
+  assert.deepEqual(seeds[0], {
+    id: 'MYS001',
+    category: 'plot_mystery',
+    name: '同一物证两次变义',
+    applicableScenes: ['线索', '审问'],
+    tags: ['物证', '反转'],
+    structure: {
+      premise: '可见物证先支持错误结论，二次校验后指向真正行动者。',
+      trigger: '角色拿到人人都能看见的物证。',
+      escalation: '证人和记录都利用物证压主角认错。',
+      turn: '物证的材质、时间或使用痕迹与证词冲突。',
+      payoff: '主角获得追查真凶的合法入口。',
+    },
+    pacingAdvice: { bestPosition: ['middle', 'late'], intensity: 4 },
+    emotionalAdvice: { targetMood: ['悬疑', '紧张'] },
+    conflictAdvice: { avoid: ['不要靠突然出现的新证据翻盘。'] },
+  });
+});
+
 test('PlotMechanismsService imports one seed as draft ChapterPattern and invalidates recall cache once', async () => {
   const { service, createdRows, cacheInvalidations } = createService();
 
@@ -115,6 +143,32 @@ test('PlotMechanismsService imports one seed as draft ChapterPattern and invalid
   assert.equal(createdRows[0].status, 'draft');
   assert.deepEqual(createdRows[0].applicableScenes, ['clue', 'chapter-middle']);
   assert.deepEqual(cacheInvalidations, ['project-a']);
+});
+
+test('PlotMechanismsService imports regenerated structured markdown into draft ChapterPattern fields', async () => {
+  const { service, createdRows } = createService();
+
+  await service.importSeeds('project-a', {
+    markdown: [
+      '## plot_burning：燃 30 条',
+      '| ID | 名称 | 机制概况 | 触发条件 | 升级方式 | 转折点 | 回收结果 | 避坑边界 | 适用场景 | 适用位置 | 目标情绪 | 强度 | 标签 |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+      '| B001 | 败局换承诺 | 主角把必输局改成公开承诺兑现。 | 队友或公众即将放弃。 | 敌人要求主角承认失败并交出资源。 | 主角公开承诺承担代价而不是求情。 | 队伍获得继续行动的合法士气。 | 不要写成空喊口号。 | 反击、团队 | late | 燃、振奋 | 5 | 承诺、代价 |',
+    ].join('\n'),
+  });
+
+  assert.equal(createdRows.length, 1);
+  assert.equal(createdRows[0].status, 'draft');
+  assert.deepEqual(createdRows[0].structure, {
+    premise: '主角把必输局改成公开承诺兑现。',
+    trigger: '队友或公众即将放弃。',
+    escalation: '敌人要求主角承认失败并交出资源。',
+    turn: '主角公开承诺承担代价而不是求情。',
+    payoff: '队伍获得继续行动的合法士气。',
+  });
+  assert.deepEqual(createdRows[0].pacingAdvice, { bestPosition: ['late'], intensity: 5 });
+  assert.deepEqual(createdRows[0].emotionalAdvice, { targetMood: ['燃', '振奋'] });
+  assert.deepEqual(createdRows[0].conflictAdvice, { avoid: ['不要写成空喊口号。'] });
 });
 
 test('PlotMechanismsService reports JSON field and applicableScenes structure errors', async () => {
