@@ -45,6 +45,21 @@ function guideline(title: string) {
   };
 }
 
+function aliasPlanItem(title: string, narrativeLevel: string, shouldPersistToStoryBible: boolean) {
+  return {
+    title,
+    category: 'foreshadow_clue',
+    narrativeLevel,
+    narrativeFunction: `${title} carries a concrete long-form plot function.`,
+    owner: 'Test owner',
+    firstAppearance: 'Appears as a planned future prop, not an existing fact.',
+    payoff: 'Returns in a later reversal with visible consequences.',
+    limitsAndCost: 'It can only be used after paying a visible cost.',
+    riskNotes: ['Keep it compatible with locked facts.'],
+    shouldPersistToStoryBible,
+  };
+}
+
 function candidate(title: string, index: number, overrides: Record<string, unknown> = {}) {
   return {
     title,
@@ -199,6 +214,58 @@ test('generate_prop_system_preview repairs missing propSystem.allocationRational
   assert.equal(llm.calls[1].options.appStep, 'generate_prop_system_preview_repair');
   const repairMessages = llm.calls[1].messages as Array<{ role: string; content: string }>;
   assert.match(repairMessages[1].content, /allocationRationale/);
+});
+
+test('generate_prop_system_preview normalizes explicit prop-system alias fields without adding content', async () => {
+  const aliasCandidate = candidate('Alias Relic', 0, {
+    metadata: {
+      sourceKind: 'planned_story_bible_asset',
+      propSystem: {
+        category: 'identity_token',
+        secondaryRoles: ['emotional_anchor'],
+        narrativeLevel: 'book',
+        owner: 'Test owner',
+        firstAppearance: 'Appears after approval as a planned book-level prop.',
+        payoff: 'Returns when the owner relationship is revealed.',
+        limitsAndCost: 'It opens a clue but creates a new visible risk.',
+        riskNotes: ['Do not treat it as already present in existing chapters.'],
+      },
+    },
+  });
+  const { tool, llm } = createTool(validLlmOutput({
+    propSystem: {
+      scope: 'book',
+      allocationRationale: {
+        designPrinciple: 'Use existing prop layers as anchors for the full-book prop system.',
+        storyBiblePolicy: 'Only long-term recall items enter Story Bible candidates.',
+      },
+      bookLevelProps: [aliasPlanItem('Book Alias Prop', 'book', true)],
+      volumeLevelProps: [aliasPlanItem('Volume Alias Prop', 'volume', true)],
+      characterBoundProps: [aliasPlanItem('Character Alias Prop', 'character', true)],
+      chapterPropGuidelines: [guideline('Temporary Evidence Tools')],
+    },
+    storyBiblePreview: {
+      candidates: [aliasCandidate, candidate('Standard Relic', 1)],
+    },
+    sceneOnlyCandidates: [aliasPlanItem('Scene Alias Prop', 'scene', false)],
+  }));
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 2,
+  }, toolContext);
+
+  assert.equal(llm.calls.length, 1);
+  assert.match(output.propSystem.allocationRationale, /Use existing prop layers/);
+  assert.equal(output.propSystem.bookLevelProps[0].propCategory, 'foreshadow_clue');
+  assert.equal(output.propSystem.bookLevelProps[0].summary, 'Book Alias Prop carries a concrete long-form plot function.');
+  assert.deepEqual(output.propSystem.bookLevelProps[0].constraints, ['It can only be used after paying a visible cost.']);
+  const normalizedCandidatePropSystem = output.storyBiblePreview.candidates[0].metadata.propSystem as any;
+  assert.equal(normalizedCandidatePropSystem.propCategory, 'identity_token');
+  assert.deepEqual(normalizedCandidatePropSystem.constraints, ['It opens a clue but creates a new visible risk.']);
+  assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
 });
 
 test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {

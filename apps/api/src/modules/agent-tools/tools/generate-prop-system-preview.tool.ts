@@ -207,7 +207,9 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
             'You are the AI Novel prop system planning agent. Return JSON only, no Markdown.',
             'Generate a layered prop system, not a small list of isolated prop names.',
             'Return exactly this top-level shape: {"propSystem":{...},"storyBiblePreview":{"candidates":[...]},"sceneOnlyCandidates":[...],"assumptions":[...],"risks":[...]}.',
-            'propSystem must include scope, allocationRationale, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines.',
+            'propSystem must include scope, allocationRationale, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines. allocationRationale must be a string.',
+            'Each propSystem prop item must use title, propCategory, secondaryRoles, narrativeLevel, summary, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, riskNotes, and shouldPersistToStoryBible.',
+            'Each chapterPropGuidelines item must use title, narrativeUse, recommendedScenes, constraints, and riskNotes.',
             'For book scope, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines must all be non-empty.',
             'Story Bible candidates are only for long-term props that need future recall. Scene-only props must stay in sceneOnlyCandidates and must not be added to storyBiblePreview by default.',
             'Every Story Bible candidate returned by this tool must be entryType="item". Do not return rules, powers, factions, locations, or settings as candidates.',
@@ -385,7 +387,7 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     }
     const propSystem = {
       scope,
-      allocationRationale: this.requiredText(record.allocationRationale, 'propSystem.allocationRationale', 20),
+      allocationRationale: this.normalizeAllocationRationale(record.allocationRationale),
       bookLevelProps: this.propItems(record.bookLevelProps, 'propSystem.bookLevelProps', { allowEmpty: scope !== 'book' }),
       volumeLevelProps: this.propItems(record.volumeLevelProps, 'propSystem.volumeLevelProps', { allowEmpty: scope !== 'book' && scope !== 'volume' }),
       characterBoundProps: this.propItems(record.characterBoundProps, 'propSystem.characterBoundProps', { allowEmpty: scope !== 'book' && scope !== 'character' }),
@@ -459,17 +461,49 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
     if (narrativeLevel === 'scene') {
       throw new Error(`storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.narrativeLevel cannot be scene.`);
     }
-    const constraints = this.nonEmptyStringArray(propSystem.constraints, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.constraints`);
+    const constraints = this.constraintsFromAliases(propSystem, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.constraints`);
     return {
-      propCategory: this.requiredText(propSystem.propCategory, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.propCategory`),
+      propCategory: this.requiredTextAlias(propSystem, ['propCategory', 'category'], `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.propCategory`),
       secondaryRoles: this.stringArray(propSystem.secondaryRoles),
       narrativeLevel,
-      ownerOrFaction: this.requiredText(propSystem.ownerOrFaction, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.ownerOrFaction`),
-      firstAppearanceSuggestion: this.requiredText(propSystem.firstAppearanceSuggestion, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.firstAppearanceSuggestion`),
-      payoffPlan: this.requiredText(propSystem.payoffPlan, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.payoffPlan`),
+      ownerOrFaction: this.requiredTextAlias(propSystem, ['ownerOrFaction', 'owner'], `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.ownerOrFaction`),
+      firstAppearanceSuggestion: this.requiredTextAlias(propSystem, ['firstAppearanceSuggestion', 'firstAppearance'], `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.firstAppearanceSuggestion`),
+      payoffPlan: this.requiredTextAlias(propSystem, ['payoffPlan', 'payoff'], `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.payoffPlan`),
       constraints,
       riskNotes: this.nonEmptyStringArray(propSystem.riskNotes, `storyBiblePreview.candidates[${candidateIndex}].metadata.propSystem.riskNotes`),
     };
+  }
+
+  private normalizeAllocationRationale(value: unknown): string {
+    const text = this.text(value, '');
+    if (text.length >= 20) return text;
+    const record = this.asRecord(value);
+    if (record) {
+      const joined = ['designPrinciple', 'storyBiblePolicy', 'rationale', 'summary']
+        .map((key) => this.text(record[key], ''))
+        .filter(Boolean)
+        .join(' ');
+      if (joined.length >= 20) return joined;
+    }
+    throw new Error('propSystem.allocationRationale must be a non-empty string of at least 20 characters.');
+  }
+
+  private requiredTextAlias(record: Record<string, unknown>, keys: string[], path: string, minLength = 1): string {
+    for (const key of keys) {
+      const text = this.text(record[key], '');
+      if (text.length >= minLength) return text;
+    }
+    throw new Error(`${path} must be a non-empty string${minLength > 1 ? ` of at least ${minLength} characters` : ''}.`);
+  }
+
+  private constraintsFromAliases(record: Record<string, unknown>, path: string): string[] {
+    const direct = this.stringArray(record.constraints);
+    if (direct.length) return direct;
+    for (const key of ['limitsAndCost', 'limits', 'constraintsText']) {
+      const text = this.text(record[key], '');
+      if (text) return [text];
+    }
+    throw new Error(`${path} must be a non-empty string array.`);
   }
 
   private propItems(value: unknown, path: string, options: { allowEmpty: boolean }): PropPlanItem[] {
@@ -479,14 +513,14 @@ ${JSON.stringify(args.context ?? {}, null, 2).slice(0, 28000)}`,
       const record = this.requiredRecord(item, `${path}[${index}]`);
       return {
         title: this.requiredText(record.title, `${path}[${index}].title`),
-        propCategory: this.requiredText(record.propCategory, `${path}[${index}].propCategory`),
+        propCategory: this.requiredTextAlias(record, ['propCategory', 'category'], `${path}[${index}].propCategory`),
         secondaryRoles: this.stringArray(record.secondaryRoles),
         narrativeLevel: this.normalizeNarrativeLevel(record.narrativeLevel, `${path}[${index}].narrativeLevel`),
-        summary: this.requiredText(record.summary, `${path}[${index}].summary`, 8),
-        ownerOrFaction: this.text(record.ownerOrFaction, '') || undefined,
-        firstAppearanceSuggestion: this.text(record.firstAppearanceSuggestion, '') || undefined,
-        payoffPlan: this.text(record.payoffPlan, '') || undefined,
-        constraints: this.nonEmptyStringArray(record.constraints, `${path}[${index}].constraints`),
+        summary: this.requiredTextAlias(record, ['summary', 'narrativeFunction', 'function'], `${path}[${index}].summary`, 8),
+        ownerOrFaction: this.text(record.ownerOrFaction, '') || this.text(record.owner, '') || undefined,
+        firstAppearanceSuggestion: this.text(record.firstAppearanceSuggestion, '') || this.text(record.firstAppearance, '') || undefined,
+        payoffPlan: this.text(record.payoffPlan, '') || this.text(record.payoff, '') || undefined,
+        constraints: this.constraintsFromAliases(record, `${path}[${index}].constraints`),
         riskNotes: this.stringArray(record.riskNotes),
         shouldPersistToStoryBible: record.shouldPersistToStoryBible === true,
       };
