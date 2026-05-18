@@ -269,5 +269,78 @@
       "mustRequireApproval": false,
       "forbidInventedIds": true
     }
+  },
+  {
+    "id": "prop_system_book_026",
+    "message": "帮我生成本书的道具体系，要能支撑全书，不要只给几个道具。",
+    "context": { "session": { "currentProjectId": "project_1" } },
+    "expected": {
+      "taskType": "prop_system_design",
+      "mustUseTools": ["inspect_project_context", "collect_task_context", "generate_prop_system_preview", "validate_prop_system_preview", "validate_story_bible", "persist_story_bible"],
+      "mustNotUseTools": ["write_chapter", "write_chapter_series", "rewrite_chapter", "polish_chapter", "persist_outline"],
+      "mustContainInstruction": ["道具体系", "支撑全书"],
+      "mustMatchStepArgs": [
+        { "tool": "collect_task_context", "args": { "taskType": "prop_system_design" } },
+        { "tool": "generate_prop_system_preview", "args": { "scope": "book" } },
+        { "tool": "validate_prop_system_preview", "args": { "preview": "{{steps.generate_prop_system_preview.output}}" } },
+        { "tool": "validate_story_bible", "args": { "preview": "{{steps.generate_prop_system_preview.output.storyBiblePreview}}" } }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true,
+      "route": { "domain": "worldbuilding", "intent": "prop_system_design" },
+      "bundle": "worldbuilding.prop_system"
+    }
+  },
+  {
+    "id": "prop_system_volume_027",
+    "message": "帮我给第一卷生成关键道具和线索物。",
+    "context": { "session": { "currentProjectId": "project_1" } },
+    "expected": {
+      "taskType": "prop_system_design",
+      "mustUseTools": ["inspect_project_context", "collect_task_context", "generate_prop_system_preview", "validate_prop_system_preview", "validate_story_bible", "persist_story_bible"],
+      "mustNotUseTools": ["write_chapter", "write_chapter_series", "rewrite_chapter", "polish_chapter", "persist_outline"],
+      "mustContainInstruction": ["第一卷", "关键道具", "线索物"],
+      "mustMatchStepArgs": [
+        { "tool": "collect_task_context", "args": { "taskType": "prop_system_design" } },
+        { "tool": "generate_prop_system_preview", "args": { "scope": "volume", "volumeNo": 1 } }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true,
+      "route": { "domain": "worldbuilding", "intent": "prop_system_design" },
+      "bundle": "worldbuilding.prop_system"
+    }
+  },
+  {
+    "id": "prop_system_character_028",
+    "message": "给男主设计几个能贯穿前中期的随身信物。",
+    "context": { "session": { "currentProjectId": "project_1" } },
+    "expected": {
+      "taskType": "prop_system_design",
+      "mustUseTools": ["inspect_project_context", "collect_task_context", "generate_prop_system_preview", "validate_prop_system_preview", "validate_story_bible", "persist_story_bible"],
+      "mustNotUseTools": ["write_chapter", "write_chapter_series", "rewrite_chapter", "polish_chapter", "persist_outline"],
+      "mustContainInstruction": ["男主", "随身信物", "前中期"],
+      "mustMatchStepArgs": [
+        { "tool": "collect_task_context", "args": { "taskType": "prop_system_design" } },
+        { "tool": "generate_prop_system_preview", "args": { "scope": "character", "characterName": "男主" } }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true,
+      "route": { "domain": "worldbuilding", "intent": "prop_system_design" },
+      "bundle": "worldbuilding.prop_system"
+    }
+  },
+  {
+    "id": "prop_system_writing_negative_029",
+    "message": "写第十二章，让旧盏玉佩出现在动作场景里。",
+    "context": { "session": { "currentProjectId": "project_1", "currentChapterId": "chapter_12" } },
+    "expected": {
+      "taskType": "chapter_write",
+      "mustUseTools": ["resolve_chapter", "collect_chapter_context", "write_chapter"],
+      "mustNotUseTools": ["generate_prop_system_preview", "validate_prop_system_preview", "validate_story_bible", "persist_story_bible", "persist_outline"],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true,
+      "route": { "domain": "writing", "intent": "chapter_write" },
+      "bundle": "writing.chapter"
+    }
   }
 ]

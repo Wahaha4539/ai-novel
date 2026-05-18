@@ -1145,6 +1145,8 @@ const EVAL_TOOL_DEFINITIONS: EvalToolDefinition[] = [
   { name: 'validate_worldbuilding', description: '校验世界观候选和写入前 diff。' },
   { name: 'persist_worldbuilding', description: '审批后追加写入世界观。', requiresApproval: true, riskLevel: 'medium', sideEffects: ['create_lorebook_entry'] },
   { name: 'generate_story_bible_preview', description: '生成 Story Bible 设定扩展预览。' },
+  { name: 'generate_prop_system_preview', description: '生成分层道具体系预览，并产出可写入 Story Bible 的 item 候选。' },
+  { name: 'validate_prop_system_preview', description: '在通用 Story Bible 校验前，校验道具体系结构和 LLM rubric 质量门禁。' },
   { name: 'validate_story_bible', description: '校验 Story Bible 候选和写入前 diff。' },
   { name: 'persist_story_bible', description: '审批后写入 Story Bible 设定资产。', requiresApproval: true, riskLevel: 'medium', sideEffects: ['create_lorebook_entries', 'update_lorebook_entries', 'fact_layer_story_bible_write'] },
   { name: 'generate_continuity_preview', description: '生成关系线和时间线连续性变更预览。' },
@@ -1279,6 +1281,22 @@ function createMockPlannerOutput(goal: string, agentContext: Record<string, unkn
   if (goal.includes('Targeted import eval') && requestedAssetTypes.length) {
     return plan('project_import_preview', goal, true, [
       step(1, 'analyze_source_text', { sourceText: '{{context.session.selectedText}}' }),
+    ]);
+  }
+  if (isPropSystemEvalGoal(goal)) {
+    const scope = goal.includes('第一卷') ? 'volume' : goal.includes('男主') || goal.includes('随身信物') ? 'character' : 'book';
+    const scopedArgs = scope === 'volume'
+      ? { scope, volumeNo: 1, focus: ['关键道具', '线索物', 'Story Bible item candidates'] }
+      : scope === 'character'
+        ? { scope, characterName: '男主', focus: ['人物绑定道具', '信物', '前中期回收'] }
+        : { scope, focus: ['本书道具体系', '全书核心道具', '卷级道具', '人物绑定道具', 'scene-only 道具池'] };
+    return plan('prop_system_design', goal, true, [
+      step(1, 'inspect_project_context', { projectId: '{{context.session.currentProjectId}}', focus: ['outline', 'characters', 'lorebook', 'locked_world_facts'] }),
+      step(2, 'collect_task_context', { taskType: 'prop_system_design', focus: scopedArgs.focus }),
+      step(3, 'generate_prop_system_preview', { context: '{{steps.collect_task_context.output}}', instruction: goal, ...scopedArgs }),
+      step(4, 'validate_prop_system_preview', { preview: '{{steps.generate_prop_system_preview.output}}', taskContext: '{{steps.collect_task_context.output}}' }),
+      step(5, 'validate_story_bible', { preview: '{{steps.generate_prop_system_preview.output.storyBiblePreview}}', taskContext: '{{steps.collect_task_context.output}}' }),
+      { ...step(6, 'persist_story_bible', { preview: '{{steps.generate_prop_system_preview.output.storyBiblePreview}}', validation: '{{steps.validate_story_bible.output}}' }), requiresApproval: true },
     ]);
   }
   if (goal.includes('计划时间线候选') && goal.includes('不要写入')) {
@@ -1445,6 +1463,12 @@ function createMockPlannerOutput(goal: string, agentContext: Record<string, unkn
     ...plan('chapter_write', goal, true, [step(1, 'echo_report', { message: '缺少项目信息，无法安全解析下一章。' })]),
     missingInfo: [{ field: 'project', reason: '缺少当前项目，无法确定下一章属于哪个项目。', canResolveByTool: false }],
   };
+}
+
+function isPropSystemEvalGoal(goal: string): boolean {
+  if (goal.includes('写第')) return false;
+  return ['道具体系', '本书道具', '关键道具', '线索物', '物证', '信物', '装备', '法器', '遗物', '随身道具']
+    .some((keyword) => goal.includes(keyword));
 }
 
 function plan(taskType: string, goal: string, requiresApproval: boolean, steps: AgentPlanLike['steps']): AgentPlanLike & Record<string, unknown> {
