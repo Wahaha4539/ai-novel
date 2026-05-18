@@ -272,3 +272,23 @@ model PlotMechanism {
 4. P4：新增可见的 `select_plot_mechanisms` Tool。
 5. P5：做专用 UI。
 6. P6：根据实际使用再决定是否拆独立模型。
+
+## 7. 收尾验证记录
+
+2026-05-18 完成第一阶段 P1-P5：剧情机制库改为全局内置只读库，不提供导入，不复制到项目级 `ChapterPattern`，也不产生 `draft/active/archived` 生命周期。`select_plot_mechanisms` 负责先让 LLM 选分类，再让 LLM 从所选分类 summaries 里选 1-3 个 ID；`generate_chapter_outline_preview` 只接收上游显式传入的机制详情，未传入时按空候选继续，不自动从后端塞入默认机制。
+
+已验证命令：
+
+- `pnpm --dir apps/api test:agent`
+- `pnpm --dir apps/web exec ts-node lib/plotMechanismPanelModel.spec.ts`，运行时设置 `TS_NODE_COMPILER_OPTIONS={"module":"commonjs"}`
+- `pnpm --dir apps/api build`
+- `pnpm --dir apps/web build`
+- `docker compose ps`
+- `docker compose down`
+- `docker compose up -d --build`
+- `docker compose ps`
+- `docker compose logs --no-color --tail=200`
+
+Docker Compose 验证结果：`api`、`web`、`postgres`、`redis`、`minio`、`embedding` 均启动；`postgres`、`redis`、`minio`、`embedding` 为 healthy；API 日志显示 `Nest application successfully started`，并映射 `/api/projects/:projectId/plot-mechanisms/candidates` 与 `/api/projects/:projectId/plot-mechanisms/summaries`。浏览器用 Compose 暴露的 `http://localhost:3002` 验证剧情机制库面板可打开，显示 300 条全局只读机制，试配按钮只读调用候选接口，浏览器 console 无 error。
+
+P6 暂不执行：当前需求是项目之间共享的通用剧情机制给 LLM 参考，第一阶段全局内置 seed 已满足；尚未出现用户自定义机制、版本治理、复杂检索或项目覆盖需求，因此暂不新增独立 `PlotMechanism` 数据库模型。
