@@ -69,6 +69,8 @@ const GENERATE_PROP_SYSTEM_PREVIEW_TOOL = 'generate_prop_system_preview';
 const VALIDATE_PROP_SYSTEM_PREVIEW_TOOL = 'validate_prop_system_preview';
 const VALIDATE_STORY_BIBLE_TOOL = 'validate_story_bible';
 const PERSIST_STORY_BIBLE_TOOL = 'persist_story_bible';
+const PROP_SYSTEM_BOOK_TOTAL_RANGE = { min: 30, max: 50 };
+const PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE = { min: 15, max: 25 };
 const PLATFORM_AWARE_OUTLINE_TOOLS = new Set([
   GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL,
   GENERATE_STORY_UNITS_PREVIEW_TOOL,
@@ -328,6 +330,7 @@ export class PlanValidatorService {
     if (!generateStepNo) {
       throw new Error('PlanValidator blocked prop_system_design plan without generate_prop_system_preview.');
     }
+    this.assertPropSystemBookScopeQuantity(plan);
 
     const persistSteps = plan.steps.filter((step) => step.tool === PERSIST_STORY_BIBLE_TOOL);
     if (!persistSteps.length) return;
@@ -354,6 +357,31 @@ export class PlanValidatorService {
       }
       if (persistStep.stepNo <= storyBibleValidationStepNo) {
         throw new Error('PlanValidator blocked prop_system_design plan where persist_story_bible runs before prop system and Story Bible validation.');
+      }
+    }
+  }
+
+  private assertPropSystemBookScopeQuantity(plan: AgentPlanSpec): void {
+    for (const step of plan.steps.filter((item) => item.tool === GENERATE_PROP_SYSTEM_PREVIEW_TOOL)) {
+      const scope = typeof step.args.scope === 'string' ? step.args.scope.trim().toLowerCase() : '';
+      if (scope && scope !== 'book') continue;
+      const targetTotalCount = this.positiveInt(step.args.targetTotalCount);
+      const maxStoryBibleCandidates = this.positiveInt(step.args.maxStoryBibleCandidates);
+      if (
+        targetTotalCount
+        && (targetTotalCount < PROP_SYSTEM_BOOK_TOTAL_RANGE.min || targetTotalCount > PROP_SYSTEM_BOOK_TOTAL_RANGE.max)
+      ) {
+        throw new Error(
+          `PlanValidator blocked prop_system_design book scope targetTotalCount=${targetTotalCount}; use ${PROP_SYSTEM_BOOK_TOTAL_RANGE.min}-${PROP_SYSTEM_BOOK_TOTAL_RANGE.max} or omit it so generate_prop_system_preview applies defaults.`,
+        );
+      }
+      if (
+        maxStoryBibleCandidates
+        && (maxStoryBibleCandidates < PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE.min || maxStoryBibleCandidates > PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE.max)
+      ) {
+        throw new Error(
+          `PlanValidator blocked prop_system_design book scope maxStoryBibleCandidates=${maxStoryBibleCandidates}; use ${PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE.min}-${PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE.max} or omit it so generate_prop_system_preview applies defaults.`,
+        );
       }
     }
   }

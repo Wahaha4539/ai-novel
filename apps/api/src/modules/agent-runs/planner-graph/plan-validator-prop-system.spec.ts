@@ -129,10 +129,54 @@ assert.throws(
   /validate_story_bible runs before validate_prop_system_preview/,
 );
 
+assert.throws(
+  () => validator.validate({
+    route,
+    plan: plan([
+      { tool: 'inspect_project_context' },
+      { tool: 'collect_task_context' },
+      { tool: 'generate_prop_system_preview', args: { scope: 'book', targetTotalCount: 60, maxStoryBibleCandidates: 35 } },
+      { tool: 'validate_prop_system_preview' },
+      { tool: 'validate_story_bible' },
+      { tool: 'persist_story_bible', requiresApproval: true },
+    ]),
+  }),
+  /book scope targetTotalCount=60/,
+);
+
+assert.throws(
+  () => validator.validate({
+    route,
+    plan: plan([
+      { tool: 'inspect_project_context' },
+      { tool: 'collect_task_context' },
+      { tool: 'generate_prop_system_preview', args: { scope: 'book', targetTotalCount: 40, maxStoryBibleCandidates: 35 } },
+      { tool: 'validate_prop_system_preview' },
+      { tool: 'validate_story_bible' },
+      { tool: 'persist_story_bible', requiresApproval: true },
+    ]),
+  }),
+  /book scope maxStoryBibleCandidates=35/,
+);
+
 assert.doesNotThrow(
   () => validator.validate({
     route,
     plan: plan(validSteps()),
+  }),
+);
+
+assert.doesNotThrow(
+  () => validator.validate({
+    route,
+    plan: plan([
+      { tool: 'inspect_project_context' },
+      { tool: 'collect_task_context' },
+      { tool: 'generate_prop_system_preview', args: { scope: 'book', targetTotalCount: 40, maxStoryBibleCandidates: 20 } },
+      { tool: 'validate_prop_system_preview' },
+      { tool: 'validate_story_bible' },
+      { tool: 'persist_story_bible', requiresApproval: true },
+    ]),
   }),
 );
 
