@@ -181,6 +181,24 @@ test('generate_power_system_preview throws when summary is missing', async () =>
   );
 });
 
+test('generate_power_system_preview throws when impactAnalysis is missing', async () => {
+  const { tool } = createTool(validLlmOutput({ impactAnalysis: '   ' }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design the power system.' }, toolContext),
+    /impactAnalysis must be a non-empty string/,
+  );
+});
+
+test('generate_power_system_preview throws when lockedFactHandling is missing', async () => {
+  const { tool } = createTool(validLlmOutput({ lockedFactHandling: '   ' }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design the power system.' }, toolContext),
+    /lockedFactHandling must be a non-empty string/,
+  );
+});
+
 test('generate_power_system_preview throws when coreRule is missing', async () => {
   const output = validLlmOutput({
     metadata: {
