@@ -20,6 +20,7 @@ import {
 } from './AgentSharedWidgets';
 import { PlannerDiagnosticsDetails } from './AgentPlanPanel';
 import { buildPassageDiffSegments, parseChapterPassageRevisionPreview } from './chapterPassageRevisionPreview';
+import { persistablePropCandidateIds, propStoryBibleCandidates, readPropSystemArtifact, type PropPlanItemView, type PropStoryBibleCandidateView, type PropSystemArtifactView } from './propSystemArtifact';
 import { TimelineUpdatePreview } from './TimelineUpdatePreview';
 
 // ────────────────────────────────────────────
@@ -258,6 +259,7 @@ interface AgentArtifactPanelProps {
   query: string;
   onQueryChange: (value: string) => void;
   onRequestWorldbuildingPersistSelection?: (titles: string[]) => void | Promise<void>;
+  onRequestStoryBiblePersistSelection?: (candidateIds: string[]) => void | Promise<void>;
   onRequestImportTargetRegeneration?: (assetType: ProjectImportAssetType) => void | Promise<void>;
   canApplyPassageRevision?: boolean;
   onApplyPassageRevision?: () => void | Promise<void>;
@@ -270,6 +272,7 @@ export function AgentArtifactPanel({
   query,
   onQueryChange,
   onRequestWorldbuildingPersistSelection,
+  onRequestStoryBiblePersistSelection,
   onRequestImportTargetRegeneration,
   canApplyPassageRevision,
   onApplyPassageRevision,
@@ -313,6 +316,7 @@ export function AgentArtifactPanel({
                 sourceInfo={sourceInfo}
                 repairDiagnostics={repairDiagnosticsForArtifact(artifact.artifactType, sourceInfo, repairDiagnosticsByTool)}
                 onRequestWorldbuildingPersistSelection={onRequestWorldbuildingPersistSelection}
+                onRequestStoryBiblePersistSelection={onRequestStoryBiblePersistSelection}
                 onRequestImportTargetRegeneration={onRequestImportTargetRegeneration}
                 canApplyPassageRevision={canApplyPassageRevision}
                 onApplyPassageRevision={onApplyPassageRevision}
@@ -359,6 +363,7 @@ function ArtifactCard({
   sourceInfo,
   repairDiagnostics,
   onRequestWorldbuildingPersistSelection,
+  onRequestStoryBiblePersistSelection,
   onRequestImportTargetRegeneration,
   canApplyPassageRevision,
   onApplyPassageRevision,
@@ -370,6 +375,7 @@ function ArtifactCard({
   sourceInfo?: ArtifactSourceInfo;
   repairDiagnostics?: RepairDiagnosticView[];
   onRequestWorldbuildingPersistSelection?: (titles: string[]) => void | Promise<void>;
+  onRequestStoryBiblePersistSelection?: (candidateIds: string[]) => void | Promise<void>;
   onRequestImportTargetRegeneration?: (assetType: ProjectImportAssetType) => void | Promise<void>;
   canApplyPassageRevision?: boolean;
   onApplyPassageRevision?: () => void | Promise<void>;
@@ -390,6 +396,7 @@ function ArtifactCard({
           artifactType={artifactType}
           content={content}
           onRequestWorldbuildingPersistSelection={onRequestWorldbuildingPersistSelection}
+          onRequestStoryBiblePersistSelection={onRequestStoryBiblePersistSelection}
           canApplyPassageRevision={canApplyPassageRevision}
           onApplyPassageRevision={onApplyPassageRevision}
           actionDisabled={actionDisabled}
@@ -472,6 +479,7 @@ function TypedArtifactPreview({
   artifactType,
   content,
   onRequestWorldbuildingPersistSelection,
+  onRequestStoryBiblePersistSelection,
   canApplyPassageRevision,
   onApplyPassageRevision,
   actionDisabled,
@@ -479,6 +487,7 @@ function TypedArtifactPreview({
   artifactType?: string;
   content?: unknown;
   onRequestWorldbuildingPersistSelection?: (titles: string[]) => void | Promise<void>;
+  onRequestStoryBiblePersistSelection?: (candidateIds: string[]) => void | Promise<void>;
   canApplyPassageRevision?: boolean;
   onApplyPassageRevision?: () => void | Promise<void>;
   actionDisabled?: boolean;
@@ -493,7 +502,9 @@ function TypedArtifactPreview({
   if (artifactType === 'writing_rules_preview') return <ArraySummary content={content} label="写作规则" primaryKey="title" secondaryKey="ruleType" />;
   if (artifactType === 'worldbuilding_preview') return <WorldbuildingPreviewSummary content={content} onRequestPersistSelection={onRequestWorldbuildingPersistSelection} actionDisabled={actionDisabled} />;
   if (artifactType === 'worldbuilding_persist_result') return <WorldbuildingPersistSummary content={content} />;
-  if (artifactType === 'story_bible_preview') return <StoryBiblePreviewSummary content={content} />;
+  if (artifactType === 'prop_system_preview') return <PropSystemPreviewSummary content={content} onRequestPersistSelection={onRequestStoryBiblePersistSelection} actionDisabled={actionDisabled} />;
+  if (artifactType === 'prop_system_validation_report') return <PropSystemValidationSummary content={content} />;
+  if (artifactType === 'story_bible_preview') return <StoryBiblePreviewSummary content={content} onRequestPersistSelection={onRequestStoryBiblePersistSelection} actionDisabled={actionDisabled} />;
   if (artifactType === 'story_bible_validation_report') return <StoryBibleValidationSummary content={content} />;
   if (artifactType === 'story_bible_persist_result') return <StoryBiblePersistSummary content={content} />;
   if (artifactType === 'chapter_craft_brief_preview') return <ChapterCraftBriefPreviewSummary content={content} />;
@@ -1468,13 +1479,96 @@ function WorldbuildingPersistSummary({ content }: { content: unknown }) {
   );
 }
 
-function StoryBiblePreviewSummary({ content }: { content: unknown }) {
+function PropSystemPreviewSummary({
+  content,
+  onRequestPersistSelection,
+  actionDisabled,
+}: {
+  content: unknown;
+  onRequestPersistSelection?: (candidateIds: string[]) => void | Promise<void>;
+  actionDisabled?: boolean;
+}) {
+  const view = readPropSystemArtifact(content);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-5">
+        <Metric label="范围" value={propScopeLabel(view.scope)} />
+        <Metric label="规划槽位" value={view.totalPlannedCount} tone={view.totalPlannedCount ? 'ok' : 'warn'} />
+        <Metric label="Story Bible 候选" value={view.storyBibleCandidates.length} tone={view.storyBibleCandidates.length ? 'ok' : 'warn'} />
+        <Metric label="Scene-only" value={view.sceneOnlyCandidates.length} tone={view.sceneOnlyCandidates.length ? 'warn' : 'ok'} />
+        <Metric label="风险" value={view.risks.length} tone={view.risks.length ? 'warn' : 'ok'} />
+      </div>
+      {view.allocationRationale && (
+        <div className="rounded-lg border px-3 py-2 text-xs leading-5" style={{ borderColor: 'rgba(20,184,166,0.24)', background: 'rgba(20,184,166,0.07)', color: 'var(--text-muted)' }}>
+          {view.allocationRationale}
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        <PropPlanLayer title="全书核心道具" items={view.bookLevelProps} tone="core" />
+        <PropPlanLayer title="卷级关键道具" items={view.volumeLevelProps} tone="volume" />
+        <PropPlanLayer title="人物绑定道具" items={view.characterBoundProps} tone="character" />
+        <ChapterPropGuidelineLayer items={view.chapterPropGuidelines} />
+      </div>
+      <PropStoryBibleCandidateSelector candidates={view.storyBibleCandidates} onRequestPersistSelection={onRequestPersistSelection} actionDisabled={actionDisabled} />
+      <PropPlanLayer title="Scene-only 道具池" items={view.sceneOnlyCandidates} tone="scene" sceneOnly />
+      <MessageList title="假设" items={view.assumptions} />
+      <MessageList title="风险" items={view.risks} tone="warn" />
+    </div>
+  );
+}
+
+function PropSystemValidationSummary({ content }: { content: unknown }) {
+  const data = asRecord(content);
+  const issues = asArray(data?.issues);
+  const acceptedCandidateIds = asArray(data?.acceptedCandidateIds).map((item) => textValue(item)).filter(Boolean);
+  const rejectedCandidateIds = asArray(data?.rejectedCandidateIds).map((item) => textValue(item)).filter(Boolean);
+  const coverage = asRecord(data?.coverageSummary);
+  const writeGate = asRecord(data?.writeGate);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-5">
+        <Metric label="状态" value={data?.valid === true ? '可进入通用校验' : '需重生成'} tone={data?.valid === true ? 'ok' : 'danger'} />
+        <Metric label="候选通过" value={acceptedCandidateIds.length} tone="ok" />
+        <Metric label="候选拒绝" value={rejectedCandidateIds.length} tone={rejectedCandidateIds.length ? 'danger' : 'ok'} />
+        <Metric label="Story Bible 候选" value={numberValue(coverage?.storyBibleCandidateCount)} />
+        <Metric label="问题" value={numberValue(data?.issueCount, issues.length)} tone={issues.length ? 'warn' : 'ok'} />
+      </div>
+      {asArray(writeGate?.nextRequiredTools).length > 0 && (
+        <div className="text-xs leading-5" style={{ color: 'var(--text-muted)' }}>
+          下一步必须经过：{asArray(writeGate?.nextRequiredTools).map((item) => textValue(item)).filter(Boolean).join(' -> ')}
+        </div>
+      )}
+      <div className="space-y-1">
+        {issues.slice(0, 6).map((item, index) => {
+          const issue = asRecord(item);
+          return <div key={index} className="text-xs leading-5" style={{ color: issue?.severity === 'error' ? '#fb7185' : '#fbbf24' }}>[{textValue(issue?.severity, 'warning')}] {textValue(issue?.message, '暂无说明')}</div>;
+        })}
+        {!issues.length && <div className="text-xs" style={{ color: 'var(--text-muted)' }}>专用结构校验和 LLM rubric 未返回阻断问题。</div>}
+      </div>
+    </div>
+  );
+}
+
+function StoryBiblePreviewSummary({
+  content,
+  onRequestPersistSelection,
+  actionDisabled,
+}: {
+  content: unknown;
+  onRequestPersistSelection?: (candidateIds: string[]) => void | Promise<void>;
+  actionDisabled?: boolean;
+}) {
   const data = asRecord(content);
   const candidates = asArray(data?.candidates);
   const risks = asArray(data?.risks);
   const writePlan = asRecord(data?.writePlan);
+  const propCandidates = propStoryBibleCandidates(candidates);
+  const hasPropCandidates = propCandidates.some((candidate) => Boolean(candidate.propCategory || candidate.payoffPlan || candidate.constraints.length));
   return (
     <div className="space-y-3">
+      {hasPropCandidates && (
+        <PropStoryBibleCandidateSelector candidates={propCandidates} onRequestPersistSelection={onRequestPersistSelection} actionDisabled={actionDisabled} />
+      )}
       <div className="grid gap-2 md:grid-cols-3">
         <Metric label="候选设定" value={candidates.length} />
         <Metric label="写入目标" value={textValue(writePlan?.target, 'LorebookEntry')} />
@@ -1551,6 +1645,156 @@ function StoryBiblePersistSummary({ content }: { content: unknown }) {
       </div>
     </div>
   );
+}
+
+function PropPlanLayer({ title, items, tone, sceneOnly = false }: { title: string; items: PropPlanItemView[]; tone: 'core' | 'volume' | 'character' | 'scene'; sceneOnly?: boolean }) {
+  const palette = propTonePalette(tone);
+  return (
+    <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: palette.border, background: palette.background }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-semibold" style={{ color: palette.title }}>{title}</div>
+        <span className="text-[11px]" style={{ color: 'var(--text-dim)' }}>{items.length} 项</span>
+      </div>
+      {sceneOnly && (
+        <div className="text-[11px] leading-5" style={{ color: '#fbbf24' }}>
+          Scene-only 道具默认不进入 Lorebook，只作为后续章节场景动作、线索质感和生活细节参考。
+        </div>
+      )}
+      <div className="space-y-2">
+        {items.slice(0, 6).map((item, index) => (
+          <PropPlanItemCard key={`${item.title}-${index}`} item={item} titleColor={palette.title} />
+        ))}
+        {!items.length && <div className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无条目。</div>}
+        {items.length > 6 && <div className="text-xs" style={{ color: 'var(--text-dim)' }}>还有 {items.length - 6} 项，完整内容见原始 JSON。</div>}
+      </div>
+    </div>
+  );
+}
+
+function PropPlanItemCard({ item, titleColor }: { item: PropPlanItemView; titleColor: string }) {
+  return (
+    <div className="space-y-1 rounded-md border px-2 py-2 text-xs leading-5" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(15,23,42,0.18)', color: 'var(--text-muted)' }}>
+      <div><b style={{ color: titleColor }}>{item.title}</b>{item.propCategory ? ` · ${item.propCategory}` : ''}{item.narrativeLevel ? ` · ${propScopeLabel(item.narrativeLevel)}` : ''}</div>
+      {item.summary && <div>{item.summary}</div>}
+      {item.ownerOrFaction && <div>归属：{item.ownerOrFaction}</div>}
+      {item.payoffPlan && <div>回收：{item.payoffPlan}</div>}
+      {item.constraints.length > 0 && <div>限制：{item.constraints.slice(0, 2).join('；')}</div>}
+    </div>
+  );
+}
+
+function ChapterPropGuidelineLayer({ items }: { items: PropSystemArtifactView['chapterPropGuidelines'] }) {
+  return (
+    <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: 'rgba(56,189,248,0.22)', background: 'rgba(14,165,233,0.07)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-xs font-semibold" style={{ color: '#bae6fd' }}>章节 / 场景道具策略</div>
+        <span className="text-[11px]" style={{ color: 'var(--text-dim)' }}>{items.length} 项</span>
+      </div>
+      <div className="space-y-2">
+        {items.slice(0, 6).map((item, index) => (
+          <div key={`${item.title}-${index}`} className="space-y-1 rounded-md border px-2 py-2 text-xs leading-5" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(15,23,42,0.18)', color: 'var(--text-muted)' }}>
+            <div><b style={{ color: '#bae6fd' }}>{item.title}</b></div>
+            {item.narrativeUse && <div>{item.narrativeUse}</div>}
+            {item.recommendedScenes.length > 0 && <div>适用场景：{item.recommendedScenes.slice(0, 3).join('、')}</div>}
+            {item.constraints.length > 0 && <div>限制：{item.constraints.slice(0, 2).join('；')}</div>}
+          </div>
+        ))}
+        {!items.length && <div className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无章节级策略。</div>}
+      </div>
+    </div>
+  );
+}
+
+function PropStoryBibleCandidateSelector({
+  candidates,
+  onRequestPersistSelection,
+  actionDisabled,
+}: {
+  candidates: PropStoryBibleCandidateView[];
+  onRequestPersistSelection?: (candidateIds: string[]) => void | Promise<void>;
+  actionDisabled?: boolean;
+}) {
+  const persistableIds = useMemo(() => persistablePropCandidateIds(candidates), [candidates]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => persistableIds);
+  const selectedSet = new Set(selectedIds);
+  const allSelected = persistableIds.length > 0 && persistableIds.every((candidateId) => selectedSet.has(candidateId));
+  const [submitting, setSubmitting] = useState(false);
+  const toggle = (candidateId: string) => {
+    setSelectedIds((current) => (current.includes(candidateId) ? current.filter((item) => item !== candidateId) : [...current, candidateId]));
+  };
+  const handleSubmit = async () => {
+    if (!onRequestPersistSelection || !selectedIds.length) return;
+    setSubmitting(true);
+    try {
+      await onRequestPersistSelection(selectedIds);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: 'rgba(20,184,166,0.28)', background: 'rgba(20,184,166,0.08)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-xs font-semibold" style={{ color: '#99f6e4' }}>可写入 Story Bible 的长期道具</div>
+          <div className="text-[11px] leading-5" style={{ color: 'var(--text-muted)' }}>只会把勾选且通过校验的 entryType=item 候选传给 persist_story_bible；scene-only 道具不在这里出现。</div>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className="agent-new-session-btn" onClick={() => setSelectedIds(allSelected ? [] : persistableIds)} disabled={actionDisabled || submitting || !persistableIds.length}>
+            {allSelected ? '清空选择' : '全选'}
+          </button>
+          <button type="button" className="agent-new-session-btn" onClick={handleSubmit} disabled={!onRequestPersistSelection || actionDisabled || submitting || !selectedIds.length}>
+            {submitting ? '提交中...' : '按候选写入'}
+          </button>
+        </div>
+      </div>
+      <div className="space-y-2">
+        {candidates.slice(0, 10).map((candidate) => {
+          const persistable = candidate.entryType === 'item';
+          return (
+            <label key={candidate.candidateId} className="flex cursor-pointer items-start gap-2 rounded-md border px-2 py-2 text-xs leading-5" style={{ borderColor: selectedSet.has(candidate.candidateId) ? 'rgba(20,184,166,0.42)' : 'rgba(148,163,184,0.16)', background: selectedSet.has(candidate.candidateId) ? 'rgba(20,184,166,0.12)' : 'rgba(15,23,42,0.18)', color: 'var(--text-muted)' }}>
+              <input type="checkbox" className="mt-1" checked={selectedSet.has(candidate.candidateId)} onChange={() => toggle(candidate.candidateId)} disabled={!persistable} />
+              <span>
+                <b style={{ color: 'var(--text-main)' }}>{candidate.title}</b> · {candidate.entryType} · {candidate.propCategory || '未标注类型'} · {propScopeLabel(candidate.narrativeLevel)}
+                {candidate.summary && <div>{candidate.summary}</div>}
+                {candidate.payoffPlan && <div>回收：{candidate.payoffPlan}</div>}
+                {candidate.constraints.length > 0 && <div>限制：{candidate.constraints.slice(0, 2).join('；')}</div>}
+              </span>
+            </label>
+          );
+        })}
+        {!candidates.length && <div className="text-xs" style={{ color: 'var(--text-muted)' }}>暂无可写入 Story Bible 的道具候选。</div>}
+        {candidates.length > 10 && <div className="text-xs" style={{ color: 'var(--text-dim)' }}>还有 {candidates.length - 10} 个候选，完整内容见原始 JSON。</div>}
+      </div>
+      {!selectedIds.length && <div className="text-xs" style={{ color: '#fbbf24' }}>至少选择 1 个长期道具候选后再提交写入计划。</div>}
+    </div>
+  );
+}
+
+function MessageList({ title, items, tone = 'muted' }: { title: string; items: string[]; tone?: 'muted' | 'warn' }) {
+  if (!items.length) return null;
+  const color = tone === 'warn' ? '#fbbf24' : 'var(--text-muted)';
+  return (
+    <div className="space-y-1">
+      {items.slice(0, 4).map((item, index) => <div key={`${title}-${index}`} className="text-xs leading-5" style={{ color }}>{title}：{item}</div>)}
+    </div>
+  );
+}
+
+function propTonePalette(tone: 'core' | 'volume' | 'character' | 'scene') {
+  if (tone === 'core') return { border: 'rgba(251,191,36,0.26)', background: 'rgba(120,53,15,0.12)', title: '#fde68a' };
+  if (tone === 'volume') return { border: 'rgba(56,189,248,0.22)', background: 'rgba(14,165,233,0.07)', title: '#bae6fd' };
+  if (tone === 'character') return { border: 'rgba(244,114,182,0.22)', background: 'rgba(131,24,67,0.10)', title: '#fbcfe8' };
+  return { border: 'rgba(148,163,184,0.20)', background: 'rgba(15,23,42,0.18)', title: '#cbd5e1' };
+}
+
+function propScopeLabel(value: string) {
+  if (value === 'book') return '全书';
+  if (value === 'volume') return '卷级';
+  if (value === 'character') return '人物';
+  if (value === 'chapter') return '章节';
+  if (value === 'scene') return '场景';
+  return value || '未标注';
 }
 
 function TimelinePreviewSummary({ content }: { content: unknown }) {

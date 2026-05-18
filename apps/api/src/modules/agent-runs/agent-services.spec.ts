@@ -4764,6 +4764,33 @@ test('AgentRuntime 为 Story Bible Plan 预览按 tool 名提升 Artifacts', () 
   assert.deepEqual(artifacts.map((item) => item.content), [preview, validation]);
 });
 
+test('AgentRuntime 为 prop_system_design 提升道具体系与 Story Bible Artifacts', () => {
+  const runtime = new AgentRuntimeService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never) as unknown as {
+    buildPreviewArtifacts: (taskType: string, outputs: Record<number, unknown>, steps: Array<{ stepNo: number; tool: string }>) => Array<{ artifactType: string; title: string; content: unknown }>;
+    buildExecutionArtifacts: (taskType: string, outputs: Record<number, unknown>, steps: Array<{ stepNo: number; tool: string }>) => Array<{ artifactType: string; title: string; content: unknown }>;
+  };
+  const storyBiblePreview = { candidates: [{ candidateId: 'prop_1', title: '旧盏玉佩', entryType: 'item' }] };
+  const propPreview = { propSystem: { scope: 'book' }, storyBiblePreview, sceneOnlyCandidates: [] };
+  const propValidation = { valid: true, acceptedCandidateIds: ['prop_1'] };
+  const storyBibleValidation = { valid: true, accepted: [{ candidateId: 'prop_1', title: '旧盏玉佩' }] };
+  const persist = { createdCount: 1, skippedUnselectedCount: 0 };
+  const steps = [
+    { stepNo: 1, tool: 'collect_task_context' },
+    { stepNo: 2, tool: 'generate_prop_system_preview' },
+    { stepNo: 3, tool: 'validate_prop_system_preview' },
+    { stepNo: 4, tool: 'validate_story_bible' },
+    { stepNo: 5, tool: 'persist_story_bible' },
+  ];
+
+  const previewArtifacts = runtime.buildPreviewArtifacts('prop_system_design', { 2: propPreview, 3: propValidation, 4: storyBibleValidation }, steps);
+  const executionArtifacts = runtime.buildExecutionArtifacts('prop_system_design', { 2: propPreview, 3: propValidation, 4: storyBibleValidation, 5: persist }, steps);
+
+  assert.deepEqual(previewArtifacts.map((item) => item.artifactType), ['prop_system_preview', 'prop_system_validation_report', 'story_bible_preview', 'story_bible_validation_report']);
+  assert.deepEqual(previewArtifacts.map((item) => item.content), [propPreview, propValidation, storyBiblePreview, storyBibleValidation]);
+  assert.deepEqual(executionArtifacts.map((item) => item.artifactType), ['prop_system_preview', 'prop_system_validation_report', 'story_bible_preview', 'story_bible_validation_report', 'story_bible_persist_result']);
+  assert.deepEqual(executionArtifacts[4].content, persist);
+});
+
 test('AgentRuntime 为文档导入按 tool 名提升预览和写入结果 Artifacts', () => {
   const runtime = new AgentRuntimeService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never) as unknown as {
     buildPreviewArtifacts: (taskType: string, outputs: Record<number, unknown>, steps: Array<{ stepNo: number; tool: string }>) => Array<{ artifactType: string; title: string; content: unknown }>;
@@ -15172,6 +15199,51 @@ test('AgentRuntime 世界观 selectedTitles 局部重规划只 patch 持久化�
   assert.deepEqual(steps.find((step) => step.tool === 'persist_worldbuilding')?.args.selectedTitles, ['新戒律', '山门制度']);
   assert.equal(createdArtifacts[0].artifactType, 'agent_plan_preview');
   assert.equal(updatedRun?.status, 'waiting_approval');
+});
+
+test('AgentRuntime Story Bible selectedCandidateIds 局部重规划只 patch persist_story_bible 并回到审批态', async () => {
+  const createdPlans: Array<Record<string, unknown>> = [];
+  const createdArtifacts: Array<Record<string, unknown>> = [];
+  let updatedRun: Record<string, unknown> | undefined;
+  const prisma = {
+    agentRun: {
+      async findUnique() { return { id: 'run1', projectId: 'p1', goal: '生成本书道具体系', input: {} }; },
+      async update(args: { data: Record<string, unknown> }) { updatedRun = args.data; return { id: 'run1', ...args.data }; },
+    },
+    agentPlan: {
+      async findFirst() {
+        return {
+          id: 'plan1',
+          version: 1,
+          taskType: 'prop_system_design',
+          summary: '道具体系计划',
+          assumptions: [],
+          risks: [],
+          requiredApprovals: [],
+          steps: [
+            { stepNo: 1, id: 'preview', name: '预览', tool: 'generate_prop_system_preview', mode: 'act', requiresApproval: false, args: {} },
+            { stepNo: 2, id: 'prop_validate', name: '专用校验', tool: 'validate_prop_system_preview', mode: 'act', requiresApproval: false, args: { preview: '{{steps.preview.output}}' } },
+            { stepNo: 3, id: 'story_validate', name: '通用校验', tool: 'validate_story_bible', mode: 'act', requiresApproval: false, args: { preview: '{{steps.preview.output.storyBiblePreview}}' } },
+            { stepNo: 4, id: 'persist', name: '写入', tool: 'persist_story_bible', mode: 'act', requiresApproval: true, args: { preview: '{{steps.preview.output.storyBiblePreview}}', validation: '{{steps.story_validate.output}}' } },
+          ],
+        };
+      },
+      async create(args: { data: Record<string, unknown> }) { createdPlans.push(args.data); return { id: 'plan2', version: args.data.version }; },
+    },
+    agentArtifact: { async create(args: { data: Record<string, unknown> }) { createdArtifacts.push(args.data); return args.data; } },
+  };
+  const trace = { async recordDecision() {} };
+  const runtime = new AgentRuntimeService(prisma as never, {} as never, {} as never, {} as never, {} as never, trace as never);
+
+  await runtime.replanStoryBibleSelection('run1', { selectedCandidateIds: ['prop_1', 'prop_3'] }, '用户选择部分道具候选');
+
+  assert.equal(createdPlans[0].version, 2);
+  assert.equal(createdPlans[0].status, 'waiting_approval');
+  const steps = createdPlans[0].steps as Array<{ tool: string; args: Record<string, unknown> }>;
+  assert.deepEqual(steps.find((step) => step.tool === 'persist_story_bible')?.args.selectedCandidateIds, ['prop_1', 'prop_3']);
+  assert.equal(createdArtifacts[0].artifactType, 'agent_plan_preview');
+  assert.equal(updatedRun?.status, 'waiting_approval');
+  assert.deepEqual((updatedRun?.output as Record<string, unknown>).storyBibleSelection, { selectedCandidateIds: ['prop_1', 'prop_3'], selectedTitles: [] });
 });
 
 test('AgentRunsService 澄清候选选择通过专用入口回到待审批计划', async () => {

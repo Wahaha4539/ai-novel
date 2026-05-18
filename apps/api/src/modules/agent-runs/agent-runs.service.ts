@@ -413,6 +413,15 @@ export class AgentRunsService {
       return this.get(id);
     }
 
+    const storyBibleSelection = dto.storyBibleSelection;
+    if (storyBibleSelection !== undefined) {
+      const selectedCandidateIds = [...new Set((storyBibleSelection.selectedCandidateIds ?? []).map((candidateId) => typeof candidateId === 'string' ? candidateId.trim() : '').filter(Boolean))];
+      const selectedStoryBibleTitles = [...new Set((storyBibleSelection.selectedTitles ?? []).map((title) => typeof title === 'string' ? title.trim() : '').filter(Boolean))];
+      if (!selectedCandidateIds.length && !selectedStoryBibleTitles.length) throw new BadRequestException('Story Bible 选择写入至少需要 1 个 selectedCandidateIds 或 selectedTitles');
+      await this.runtime.replanStoryBibleSelection(id, { selectedCandidateIds, selectedTitles: selectedStoryBibleTitles }, dto.message);
+      return this.get(id);
+    }
+
     await this.runtime.replan(id, dto.message);
     return this.get(id);
   }

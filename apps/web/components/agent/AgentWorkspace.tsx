@@ -244,6 +244,18 @@ export function AgentWorkspace({
     await listByProject(projectId);
   }, [currentRun, listByProject, projectId, pushMessage, replan]);
 
+  const handleStoryBiblePersistSelection = useCallback(async (candidateIds: string[]) => {
+    if (!currentRun || !candidateIds.length) return;
+    const message = [
+      `用户已在 Story Bible 候选预览中选择要写入的候选 ID：${candidateIds.join('、')}。`,
+      `系统上下文 selectedCandidateIds：${JSON.stringify(candidateIds)}`,
+      '请基于当前 Story Bible 预览和校验结果重新生成可审批计划；persist_story_bible 必须使用这些 selectedCandidateIds，只写入被选择且通过 validate_story_bible 的候选，不要绕过审批。',
+    ].join('\n');
+    pushMessage('user', `选择写入 Story Bible 候选：${candidateIds.join('、')}`);
+    await replan(currentRun.id, message, { storyBibleSelection: { selectedCandidateIds: candidateIds } });
+    await listByProject(projectId);
+  }, [currentRun, listByProject, projectId, pushMessage, replan]);
+
   const handleImportTargetRegeneration = useCallback(async (assetType: ProjectImportAssetType) => {
     if (!currentRun) return;
     const label = PROJECT_IMPORT_ASSET_LABELS[assetType] ?? assetType;
@@ -339,6 +351,7 @@ export function AgentWorkspace({
             onAct={handleAct}
             onAnswerClarification={handleClarification}
             onRequestWorldbuildingPersistSelection={handleWorldbuildingPersistSelection}
+            onRequestStoryBiblePersistSelection={handleStoryBiblePersistSelection}
             onRequestImportTargetRegeneration={handleImportTargetRegeneration}
           />
         </section>

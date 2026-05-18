@@ -108,6 +108,7 @@ export interface ReplanClarificationChoice {
 
 export interface AgentRunReplanOptions {
   worldbuildingSelection?: { selectedTitles: string[] };
+  storyBibleSelection?: { selectedCandidateIds?: string[]; selectedTitles?: string[] };
   importTargetRegeneration?: { assetType: AgentImportAssetType };
   contextPatch?: AgentPageContext;
 }

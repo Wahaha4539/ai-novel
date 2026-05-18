@@ -52,6 +52,7 @@ interface AgentMissionWindowProps {
   onAct: () => void | Promise<void>;
   onAnswerClarification: (choice: ReplanClarificationChoice) => void | Promise<void>;
   onRequestWorldbuildingPersistSelection: (titles: string[]) => void | Promise<void>;
+  onRequestStoryBiblePersistSelection?: (candidateIds: string[]) => void | Promise<void>;
   onRequestImportTargetRegeneration: (assetType: ProjectImportAssetType) => void | Promise<void>;
 }
 
@@ -506,6 +507,7 @@ export function AgentMissionWindow({
   onAct,
   onAnswerClarification,
   onRequestWorldbuildingPersistSelection,
+  onRequestStoryBiblePersistSelection,
   onRequestImportTargetRegeneration,
 }: AgentMissionWindowProps) {
   const planSteps = plan?.steps ?? [];
@@ -767,6 +769,7 @@ export function AgentMissionWindow({
             query={artifactQuery}
             onQueryChange={onArtifactQueryChange}
             onRequestWorldbuildingPersistSelection={onRequestWorldbuildingPersistSelection}
+            onRequestStoryBiblePersistSelection={onRequestStoryBiblePersistSelection}
             onRequestImportTargetRegeneration={onRequestImportTargetRegeneration}
             canApplyPassageRevision={canAct && (currentRun?.taskType === 'chapter_passage_revision' || currentRun?.taskType === 'passage_revision')}
             onApplyPassageRevision={onAct}

@@ -567,6 +567,76 @@ export class AgentRuntimeService {
     return this.prisma.agentRun.update({ where: { id: agentRunId }, data: { status: 'waiting_approval', taskType: String(latest.taskType), error: null, output: { planId: savedPlan.id, replannedFromVersion: latest.version, worldbuildingSelection: { selectedTitles } } as unknown as Prisma.InputJsonValue } });
   }
 
+  async replanStoryBibleSelection(agentRunId: string, selection: { selectedCandidateIds?: string[]; selectedTitles?: string[] }, message?: string) {
+    const run = await this.prisma.agentRun.findUnique({ where: { id: agentRunId } });
+    if (!run) throw new Error(`AgentRun 不存在：${agentRunId}`);
+    const latest = await this.prisma.agentPlan.findFirst({ where: { agentRunId }, orderBy: { version: 'desc' } });
+    if (!latest) throw new Error('缺少可局部重规划的计划');
+    if (latest.taskType !== 'story_bible_expand' && latest.taskType !== 'prop_system_design') throw new Error('只有 Story Bible 或道具体系计划支持 Story Bible 候选局部重规划');
+
+    const selectedCandidateIds = [...new Set((selection.selectedCandidateIds ?? []).map((candidateId) => candidateId.trim()).filter(Boolean))];
+    const selectedTitles = [...new Set((selection.selectedTitles ?? []).map((title) => title.trim()).filter(Boolean))];
+    if (!selectedCandidateIds.length && !selectedTitles.length) throw new Error('Story Bible 选择写入至少需要 1 个候选 ID 或标题');
+
+    const steps = Array.isArray(latest.steps) ? latest.steps as unknown as AgentPlanSpec['steps'] : [];
+    const persistStep = steps.find((step) => step.tool === 'persist_story_bible');
+    if (!persistStep) throw new Error('当前计划缺少 persist_story_bible 步骤，无法应用 Story Bible 候选选择');
+
+    const nextVersion = latest.version + 1;
+    const patchedSteps = steps.map((step) => {
+      if (step.stepNo !== persistStep.stepNo) return step;
+      return {
+        ...step,
+        args: {
+          ...step.args,
+          ...(selectedCandidateIds.length ? { selectedCandidateIds } : {}),
+          ...(selectedTitles.length ? { selectedTitles } : {}),
+        },
+      };
+    });
+    const selectionLabel = selectedCandidateIds.length ? selectedCandidateIds.join('、') : selectedTitles.join('、');
+    const summary = `${latest.summary}（已限定 Story Bible 写入候选：${selectionLabel}）`;
+    const savedPlan = await this.prisma.agentPlan.create({
+      data: {
+        agentRunId,
+        version: nextVersion,
+        status: 'waiting_approval',
+        taskType: String(latest.taskType),
+        summary,
+        assumptions: latest.assumptions as Prisma.InputJsonValue,
+        risks: latest.risks as Prisma.InputJsonValue,
+        steps: patchedSteps as unknown as Prisma.InputJsonValue,
+        requiredApprovals: this.requiredApprovalsForSteps(patchedSteps) as Prisma.InputJsonValue,
+      },
+    });
+
+    const selectedLabels = selectedCandidateIds.length
+      ? selectedCandidateIds.map((candidateId) => `候选 ID：${candidateId}`)
+      : selectedTitles.map((title) => `标题：${title}`);
+    const previewContent = {
+      schemaVersion: 2,
+      taskType: latest.taskType,
+      summary,
+      assumptions: latest.assumptions,
+      risks: latest.risks,
+      steps: patchedSteps,
+      requiredApprovals: this.requiredApprovalsForSteps(patchedSteps),
+      userVisiblePlan: {
+        summary: `将仅写入已选择的 ${selectedLabels.length} 个 Story Bible 候选，仍需审批后执行。`,
+        bullets: selectedLabels.map((label) => `写入：${label}`),
+        hiddenTechnicalSteps: true,
+      },
+      plannerDiagnostics: { source: 'runtime_patch', patchType: 'story_bible_selected_candidates', selectedCandidateIds, selectedTitles, message },
+    };
+
+    await this.prisma.agentArtifact.create({
+      data: { agentRunId, artifactType: 'agent_plan_preview', title: `Agent 执行计划预览 v${savedPlan.version}（已选择 Story Bible 候选）`, content: previewContent as unknown as Prisma.InputJsonValue, status: 'preview' },
+    });
+    await this.trace.recordDecision(agentRunId, { name: 'Story Bible 候选选择局部重规划', mode: 'plan', planVersion: nextVersion, input: { selectedCandidateIds, selectedTitles, message }, output: { stepCount: patchedSteps.length, patchedStepNo: persistStep.stepNo } });
+
+    return this.prisma.agentRun.update({ where: { id: agentRunId }, data: { status: 'waiting_approval', taskType: String(latest.taskType), error: null, output: { planId: savedPlan.id, replannedFromVersion: latest.version, storyBibleSelection: { selectedCandidateIds, selectedTitles } } as unknown as Prisma.InputJsonValue } });
+  }
+
   /**
    * 澄清卡片候选选择专用重规划：把用户显式选择写入 Run.input.context，
    * 再生成新的可审批计划；不执行任何 Tool，避免候选选择绕过审批边界。
@@ -1055,6 +1125,10 @@ export class AgentRuntimeService {
       ];
     }
 
+    if (taskType === 'prop_system_design') {
+      return this.buildPropSystemArtifacts(outputs, steps);
+    }
+
     if (taskType === 'scene_card_planning') {
       const list = this.latestOutputByTools(outputs, steps, ['list_scene_cards']);
       const preview = this.latestOutputByTools(outputs, steps, ['generate_scene_cards_preview']);
@@ -1101,6 +1175,25 @@ export class AgentRuntimeService {
       ...(preview ? [{ artifactType: 'timeline_preview', title: '计划时间线候选预览', content: preview }] : []),
       ...(validation ? [{ artifactType: 'timeline_validation_report', title: '计划时间线校验与写入前 Diff', content: validation }] : []),
       ...(persist ? [{ artifactType: 'timeline_persist_result', title: '计划时间线写入结果', content: persist }] : []),
+    ];
+  }
+
+  private buildPropSystemArtifacts(outputs: Record<number, unknown>, steps: Pick<AgentPlanSpec, 'steps'>['steps'] = [], includePersist = false): AgentArtifactDraft[] {
+    const preview = this.latestOutputByTools(outputs, steps, ['generate_prop_system_preview']);
+    const previewRecord = this.asRecord(preview);
+    const nestedStoryBiblePreview = this.asRecord(previewRecord.storyBiblePreview);
+    const storyBiblePreview = Object.keys(nestedStoryBiblePreview).length
+      ? nestedStoryBiblePreview
+      : this.latestOutputByTools(outputs, steps, ['generate_story_bible_preview']);
+    const propValidation = this.latestOutputByTools(outputs, steps, ['validate_prop_system_preview']);
+    const storyBibleValidation = this.latestOutputByTools(outputs, steps, ['validate_story_bible']);
+    const persist = includePersist ? this.latestOutputByTools(outputs, steps, ['persist_story_bible']) : undefined;
+    return [
+      ...(preview ? [{ artifactType: 'prop_system_preview', title: '本书道具体系预览', content: preview }] : []),
+      ...(propValidation ? [{ artifactType: 'prop_system_validation_report', title: '道具体系专用校验报告', content: propValidation }] : []),
+      ...(storyBiblePreview ? [{ artifactType: 'story_bible_preview', title: '道具 Story Bible 候选预览', content: storyBiblePreview }] : []),
+      ...(storyBibleValidation ? [{ artifactType: 'story_bible_validation_report', title: '道具 Story Bible 校验与写入前 Diff', content: storyBibleValidation }] : []),
+      ...(persist ? [{ artifactType: 'story_bible_persist_result', title: '道具 Story Bible 写入结果', content: persist }] : []),
     ];
   }
 
@@ -1341,6 +1434,10 @@ export class AgentRuntimeService {
         ...(this.latestOutputByTools(outputs, steps, ['validate_story_bible']) ? [{ artifactType: 'story_bible_validation_report', title: 'Story Bible 校验与写入前 Diff', content: this.latestOutputByTools(outputs, steps, ['validate_story_bible']) }] : []),
         ...(this.latestOutputByTools(outputs, steps, ['persist_story_bible']) ? [{ artifactType: 'story_bible_persist_result', title: 'Story Bible 写入结果', content: this.latestOutputByTools(outputs, steps, ['persist_story_bible']) }] : []),
       ];
+    }
+
+    if (taskType === 'prop_system_design') {
+      return this.buildPropSystemArtifacts(outputs, steps, true);
     }
 
     if (taskType === 'scene_card_planning') {

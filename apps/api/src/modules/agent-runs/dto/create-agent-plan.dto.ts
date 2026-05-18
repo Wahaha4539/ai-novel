@@ -99,6 +99,13 @@ export class ReplanAgentRunDto {
 
   @IsOptional()
   @IsObject()
+  storyBibleSelection?: {
+    selectedCandidateIds?: string[];
+    selectedTitles?: string[];
+  };
+
+  @IsOptional()
+  @IsObject()
   importTargetRegeneration?: {
     assetType?: ImportAssetTypeDto;
   };
