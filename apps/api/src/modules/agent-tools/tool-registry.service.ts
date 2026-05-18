@@ -27,6 +27,7 @@ import { GenerateImportProjectProfilePreviewTool } from './tools/generate-import
 import { GenerateImportWorldbuildingPreviewTool } from './tools/generate-import-worldbuilding-preview.tool';
 import { GenerateImportWritingRulesPreviewTool } from './tools/generate-import-writing-rules-preview.tool';
 import { GenerateOutlinePreviewTool } from './tools/generate-outline-preview.tool';
+import { GeneratePowerSystemPreviewTool } from './tools/generate-power-system-preview.tool';
 import { GenerateStoryBiblePreviewTool } from './tools/generate-story-bible-preview.tool';
 import { GenerateStoryUnitsPreviewTool, PersistStoryUnitsTool } from './tools/generate-story-units-preview.tool';
 import { GenerateVolumeOutlinePreviewTool } from './tools/generate-volume-outline-preview.tool';
@@ -57,6 +58,7 @@ import { SelectPlotMechanismsTool } from './tools/select-plot-mechanisms.tool';
 import { ValidateGuidedStepPreviewTool } from './tools/validate-guided-step-preview.tool';
 import { ValidateImportedAssetsTool } from './tools/validate-imported-assets.tool';
 import { ValidateOutlineTool } from './tools/validate-outline.tool';
+import { ValidatePowerSystemPreviewTool } from './tools/validate-power-system-preview.tool';
 import { ValidateStoryBibleTool } from './tools/validate-story-bible.tool';
 import { ValidateTimelinePreviewTool } from './tools/validate-timeline-preview.tool';
 import { ValidateWorldbuildingTool } from './tools/validate-worldbuilding.tool';
@@ -112,9 +114,11 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly mergeChapterOutlinePreviewsTool: MergeChapterOutlinePreviewsTool,
     private readonly generateWorldbuildingPreviewTool: GenerateWorldbuildingPreviewTool,
     private readonly generateStoryBiblePreviewTool: GenerateStoryBiblePreviewTool,
+    private readonly generatePowerSystemPreviewTool: GeneratePowerSystemPreviewTool,
     private readonly validateOutlineTool: ValidateOutlineTool,
     private readonly validateWorldbuildingTool: ValidateWorldbuildingTool,
     private readonly validateStoryBibleTool: ValidateStoryBibleTool,
+    private readonly validatePowerSystemPreviewTool: ValidatePowerSystemPreviewTool,
     private readonly persistWorldbuildingTool: PersistWorldbuildingTool,
     private readonly persistStoryBibleTool: PersistStoryBibleTool,
     private readonly persistOutlineTool: PersistOutlineTool,
@@ -188,9 +192,11 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.mergeChapterOutlinePreviewsTool);
     this.register(this.generateWorldbuildingPreviewTool);
     this.register(this.generateStoryBiblePreviewTool);
+    this.register(this.generatePowerSystemPreviewTool);
     this.register(this.validateOutlineTool);
     this.register(this.validateWorldbuildingTool);
     this.register(this.validateStoryBibleTool);
+    this.register(this.validatePowerSystemPreviewTool);
     this.register(this.persistWorldbuildingTool);
     this.register(this.persistStoryBibleTool);
     this.register(this.persistOutlineTool);
