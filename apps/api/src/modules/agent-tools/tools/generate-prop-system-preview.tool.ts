@@ -90,6 +90,8 @@ const PROP_SYSTEM_PREVIEW_LLM_RETRIES = 0;
 const PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS = PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS * (PROP_SYSTEM_PREVIEW_LLM_RETRIES + 1) + 5_000;
 const PROP_SYSTEM_PROMPT_CONTEXT_MAX_CHARS = 8_000;
 const PROP_SYSTEM_MAX_OUTPUT_TOKENS = 7_500;
+const PROP_SYSTEM_BATCHED_THRESHOLD = 10;
+const PROP_SYSTEM_CANDIDATE_BATCH_SIZE = 5;
 
 const SCOPE_DEFAULTS: Record<PropSystemScope, { total: number; storyBible: number; minTotal: number; minStoryBible: number }> = {
   book: { total: 30, storyBible: 15, minTotal: 30, minStoryBible: 15 },
@@ -195,6 +197,10 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
     const instruction = this.requiredText(args.instruction, 'instruction');
     const promptContext = this.promptContext(args.context);
     const maxOutputTokens = this.maxOutputTokens(quantity);
+    if (this.shouldUseBatchedGeneration(quantity)) {
+      return this.runBatchedGeneration(args, context, quantity, focus, instruction, promptContext);
+    }
+
     await context.updateProgress?.({
       phase: 'calling_llm',
       phaseMessage: 'Generating layered prop system preview',
@@ -278,6 +284,169 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
     });
   }
 
+  private shouldUseBatchedGeneration(quantity: QuantityPlan): boolean {
+    return quantity.scope === 'book' && quantity.maxStoryBibleCandidates >= PROP_SYSTEM_BATCHED_THRESHOLD;
+  }
+
+  private async runBatchedGeneration(
+    args: GeneratePropSystemPreviewInput,
+    context: ToolContext,
+    quantity: QuantityPlan,
+    focus: string[],
+    instruction: string,
+    promptContext: Record<string, unknown>,
+  ): Promise<PropSystemPreviewOutput> {
+    await context.updateProgress?.({
+      phase: 'calling_llm',
+      phaseMessage: 'Generating layered prop system structure',
+      progressCurrent: 0,
+      progressTotal: quantity.targetTotalCount,
+      timeoutMs: PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS,
+    });
+
+    const { data: structureData } = await this.llm.chatJson<PropSystemLlmOutput>(
+      this.buildStructureMessages(args, quantity, instruction, focus, promptContext),
+      {
+        appStep: 'generate_prop_system_preview',
+        temperature: 0.1,
+        providerParams: { reasoning_effort: 'low', thinking: { type: 'disabled' } },
+        maxTokens: this.structureMaxOutputTokens(quantity),
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+        retries: PROP_SYSTEM_PREVIEW_LLM_RETRIES,
+        jsonMode: true,
+      },
+    );
+
+    const propSystem = this.normalizePropSystem(structureData.propSystem, quantity);
+    const sceneOnlyCandidates = this.normalizeSceneOnlyCandidates(structureData.sceneOnlyCandidates);
+    const totalPlanned = this.totalPlannedCount(propSystem, sceneOnlyCandidates);
+    if (totalPlanned < quantity.minTotalCount) {
+      throw new Error(`generate_prop_system_preview planned ${totalPlanned} prop slots, fewer than required ${quantity.minTotalCount} for ${quantity.scope} scope.`);
+    }
+
+    const persistablePlanItems = this.persistablePlanItems(propSystem);
+    if (persistablePlanItems.length < quantity.minStoryBibleCandidates) {
+      throw new Error(`generate_prop_system_preview structure marked ${persistablePlanItems.length} Story Bible item candidates, fewer than required ${quantity.minStoryBibleCandidates} for ${quantity.scope} scope.`);
+    }
+
+    const selectedPlanItems = persistablePlanItems.slice(0, quantity.maxStoryBibleCandidates);
+    const rawCandidates: unknown[] = [];
+    for (let index = 0; index < selectedPlanItems.length; index += PROP_SYSTEM_CANDIDATE_BATCH_SIZE) {
+      const batch = selectedPlanItems.slice(index, index + PROP_SYSTEM_CANDIDATE_BATCH_SIZE);
+      await context.updateProgress?.({
+        phase: 'calling_llm',
+        phaseMessage: `Generating Story Bible item candidates ${index + 1}-${index + batch.length}`,
+        progressCurrent: Math.min(index, quantity.targetTotalCount),
+        progressTotal: quantity.targetTotalCount,
+        timeoutMs: PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS,
+      });
+      const { data: candidateData } = await this.llm.chatJson<PropSystemLlmOutput>(
+        this.buildCandidateBatchMessages(batch, args, quantity, instruction, focus, promptContext),
+        {
+          appStep: 'generate_prop_system_preview_candidates',
+          temperature: 0.1,
+          providerParams: { reasoning_effort: 'low', thinking: { type: 'disabled' } },
+          maxTokens: this.candidateBatchMaxOutputTokens(batch.length),
+          timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+          retries: PROP_SYSTEM_PREVIEW_LLM_RETRIES,
+          jsonMode: true,
+        },
+      );
+      const storyBiblePreview = this.asRecord(candidateData.storyBiblePreview) ?? {};
+      const batchCandidates = Array.isArray(storyBiblePreview.candidates)
+        ? storyBiblePreview.candidates
+        : Array.isArray(candidateData.candidates)
+          ? candidateData.candidates
+          : [];
+      if (batchCandidates.length !== batch.length) {
+        throw new Error(`generate_prop_system_preview candidate batch expected ${batch.length} candidates, got ${batchCandidates.length}.`);
+      }
+      rawCandidates.push(...batchCandidates);
+    }
+
+    await context.updateProgress?.({ phase: 'validating', phaseMessage: 'Validating prop system preview structure', progressCurrent: quantity.targetTotalCount, progressTotal: quantity.targetTotalCount });
+    return this.normalize({
+      propSystem,
+      storyBiblePreview: { candidates: rawCandidates },
+      sceneOnlyCandidates,
+      assumptions: structureData.assumptions,
+      risks: structureData.risks,
+    }, args, context, quantity);
+  }
+
+  private buildStructureMessages(
+    args: GeneratePropSystemPreviewInput,
+    quantity: QuantityPlan,
+    instruction: string,
+    focus: string[],
+    promptContext: Record<string, unknown>,
+  ): Array<{ role: 'system' | 'user'; content: string }> {
+    return [
+      {
+        role: 'system',
+        content: [
+          'You are the AI Novel prop system structure planner. Return JSON only, no Markdown.',
+          'Return exactly: {"propSystem":{...},"sceneOnlyCandidates":[...],"assumptions":[...],"risks":[...]}. Do not return Story Bible candidate prose in this step.',
+          'propSystem must include scope, allocationRationale, bookLevelProps, volumeLevelProps, characterBoundProps, and chapterPropGuidelines.',
+          'Each propSystem prop item must use title, propCategory, secondaryRoles, narrativeLevel, summary, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, riskNotes, and shouldPersistToStoryBible.',
+          `Mark at least ${quantity.minStoryBibleCandidates} non-scene prop items with shouldPersistToStoryBible=true so later batches can expand them into item Story Bible candidates.`,
+          'sceneOnlyCandidates must contain only scene or chapter level temporary props with shouldPersistToStoryBible=false.',
+          'Do not use template placeholders or claim planned props already appeared unless the supplied context says so.',
+          'Keep every item concise and specific.',
+        ].join('\n'),
+      },
+      {
+        role: 'user',
+        content: `Instruction: ${instruction}
+Scope: ${quantity.scope}
+Volume No: ${args.volumeNo ?? 'not specified'}
+Chapter No: ${args.chapterNo ?? 'not specified'}
+Character Name: ${this.text(args.characterName, 'not specified')}
+Focus: ${focus.join(', ') || 'prop_system'}
+Target total prop slots: ${quantity.targetTotalCount}
+Minimum Story Bible item candidates to mark: ${quantity.minStoryBibleCandidates}
+Project context summary:
+${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX_CHARS)}`,
+      },
+    ];
+  }
+
+  private buildCandidateBatchMessages(
+    batch: PropPlanItem[],
+    args: GeneratePropSystemPreviewInput,
+    quantity: QuantityPlan,
+    instruction: string,
+    focus: string[],
+    promptContext: Record<string, unknown>,
+  ): Array<{ role: 'system' | 'user'; content: string }> {
+    return [
+      {
+        role: 'system',
+        content: [
+          'You are the AI Novel Story Bible item candidate writer for a planned prop system. Return JSON only, no Markdown.',
+          'Return exactly {"candidates":[...]} with one candidate for each supplied propPlanItem, in the same order.',
+          'Every candidate must have entryType="item" and non-empty title, summary, content, impactAnalysis, lockedFactHandling, tags, triggerKeywords, relatedEntityIds, priority, relatedExistingFacts, and metadata.',
+          'metadata.propSystem must include propCategory, secondaryRoles, narrativeLevel, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, and riskNotes derived from the supplied propPlanItem.',
+          'Do not create rules, factions, locations, powers, or settings as candidates. Do not add scene-only props.',
+          'Keep candidate prose concise but complete; no placeholders and no deterministic templates.',
+        ].join('\n'),
+      },
+      {
+        role: 'user',
+        content: JSON.stringify({
+          instruction,
+          scope: quantity.scope,
+          volumeNo: args.volumeNo ?? null,
+          chapterNo: args.chapterNo ?? null,
+          characterName: args.characterName ?? null,
+          focus,
+          projectDigest: this.asRecord(promptContext.projectDigest) ?? {},
+          propPlanItems: batch.map((item) => this.candidateBatchInput(item)),
+        }),
+      },
+    ];
+  }
+
   private shouldRepairPropSystemOutput(data: unknown, error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
     if (!/propSystem\.(scope|allocationRationale)/.test(message)) return false;
@@ -349,21 +518,8 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
     const instruction = this.requiredText(args.instruction, 'instruction');
     const contextSources = this.extractContextSources(args.context).slice(0, 16);
     const candidates = rawCandidates.map((raw, index) => this.normalizeCandidate(raw, index, instruction, focus, contextSources, context));
-    const sceneOnlyCandidates = this.propItems(data.sceneOnlyCandidates, 'sceneOnlyCandidates', { allowEmpty: true, defaultNarrativeLevel: 'scene' });
-    sceneOnlyCandidates.forEach((item, index) => {
-      if (item.shouldPersistToStoryBible) {
-        throw new Error(`sceneOnlyCandidates[${index}].shouldPersistToStoryBible must be false.`);
-      }
-      if (item.narrativeLevel !== 'scene' && item.narrativeLevel !== 'chapter') {
-        throw new Error(`sceneOnlyCandidates[${index}].narrativeLevel must be scene or chapter.`);
-      }
-    });
-
-    const totalPlanned = propSystem.bookLevelProps.length
-      + propSystem.volumeLevelProps.length
-      + propSystem.characterBoundProps.length
-      + propSystem.chapterPropGuidelines.length
-      + sceneOnlyCandidates.length;
+    const sceneOnlyCandidates = this.normalizeSceneOnlyCandidates(data.sceneOnlyCandidates);
+    const totalPlanned = this.totalPlannedCount(propSystem, sceneOnlyCandidates);
     if (totalPlanned < quantity.minTotalCount) {
       throw new Error(`generate_prop_system_preview planned ${totalPlanned} prop slots, fewer than required ${quantity.minTotalCount} for ${quantity.scope} scope.`);
     }
@@ -385,6 +541,50 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
       assumptions,
       risks,
       writePlan: this.writePlan(),
+    };
+  }
+
+  private normalizeSceneOnlyCandidates(value: unknown): PropPlanItem[] {
+    const sceneOnlyCandidates = this.propItems(value, 'sceneOnlyCandidates', { allowEmpty: true, defaultNarrativeLevel: 'scene' });
+    sceneOnlyCandidates.forEach((item, index) => {
+      if (item.shouldPersistToStoryBible) {
+        throw new Error(`sceneOnlyCandidates[${index}].shouldPersistToStoryBible must be false.`);
+      }
+      if (item.narrativeLevel !== 'scene' && item.narrativeLevel !== 'chapter') {
+        throw new Error(`sceneOnlyCandidates[${index}].narrativeLevel must be scene or chapter.`);
+      }
+    });
+    return sceneOnlyCandidates;
+  }
+
+  private totalPlannedCount(propSystem: PropSystemPreviewOutput['propSystem'], sceneOnlyCandidates: PropPlanItem[]): number {
+    return propSystem.bookLevelProps.length
+      + propSystem.volumeLevelProps.length
+      + propSystem.characterBoundProps.length
+      + propSystem.chapterPropGuidelines.length
+      + sceneOnlyCandidates.length;
+  }
+
+  private persistablePlanItems(propSystem: PropSystemPreviewOutput['propSystem']): PropPlanItem[] {
+    return [
+      ...propSystem.bookLevelProps,
+      ...propSystem.volumeLevelProps,
+      ...propSystem.characterBoundProps,
+    ].filter((item) => item.shouldPersistToStoryBible && item.narrativeLevel !== 'scene');
+  }
+
+  private candidateBatchInput(item: PropPlanItem): Record<string, unknown> {
+    return {
+      title: item.title,
+      summary: item.summary,
+      propCategory: item.propCategory,
+      secondaryRoles: item.secondaryRoles,
+      narrativeLevel: item.narrativeLevel,
+      ownerOrFaction: item.ownerOrFaction ?? '',
+      firstAppearanceSuggestion: item.firstAppearanceSuggestion ?? '',
+      payoffPlan: item.payoffPlan ?? '',
+      constraints: item.constraints,
+      riskNotes: item.riskNotes,
     };
   }
 
@@ -749,6 +949,14 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
 
   private maxOutputTokens(quantity: QuantityPlan): number {
     return Math.min(PROP_SYSTEM_MAX_OUTPUT_TOKENS, quantity.maxStoryBibleCandidates * 280 + quantity.targetTotalCount * 80 + 1200);
+  }
+
+  private structureMaxOutputTokens(quantity: QuantityPlan): number {
+    return Math.min(4_800, quantity.targetTotalCount * 95 + 1_200);
+  }
+
+  private candidateBatchMaxOutputTokens(batchSize: number): number {
+    return Math.min(3_200, batchSize * 420 + 900);
   }
 
   private compactText(value: string, maxLength: number): string {

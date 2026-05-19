@@ -199,6 +199,46 @@ test('generate_prop_system_preview compacts nested project and task context befo
   assert.equal(llm.calls[0].options.maxTokens, 2080);
 });
 
+test('generate_prop_system_preview batches whole-book defaults into smaller LLM calls', async () => {
+  const persistableBookProps = Array.from({ length: 5 }, (_item, index) => planItem(`Book Prop ${index + 1}`, 'book', true));
+  const persistableVolumeProps = Array.from({ length: 5 }, (_item, index) => planItem(`Volume Prop ${index + 1}`, 'volume', true));
+  const persistableCharacterProps = Array.from({ length: 5 }, (_item, index) => planItem(`Character Prop ${index + 1}`, 'character', true));
+  const structure = {
+    propSystem: {
+      scope: 'book',
+      allocationRationale: 'Distribute planned props across book, volume, character, and chapter layers for a full-book system.',
+      bookLevelProps: persistableBookProps,
+      volumeLevelProps: persistableVolumeProps,
+      characterBoundProps: persistableCharacterProps,
+      chapterPropGuidelines: Array.from({ length: 10 }, (_item, index) => guideline(`Scene Guide ${index + 1}`)),
+    },
+    sceneOnlyCandidates: Array.from({ length: 5 }, (_item, index) => planItem(`Scene Prop ${index + 1}`, 'scene', false)),
+    assumptions: ['Uses existing outline.'],
+    risks: ['Requires approval before write.'],
+  };
+  const candidateBatches = [0, 5, 10].map((start) => ({
+    candidates: Array.from({ length: 5 }, (_item, offset) => candidate(`Batch Relic ${start + offset + 1}`, start + offset)),
+  }));
+  const { tool, llm } = createTool([structure, ...candidateBatches]);
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    context: { projectDigest: { title: 'Bridge Novel' } },
+  }, toolContext);
+
+  assert.equal(output.candidates.length, 15);
+  assert.equal(output.sceneOnlyCandidates.length, 5);
+  assert.equal(llm.calls.length, 4);
+  assert.equal(llm.calls[0].options.appStep, 'generate_prop_system_preview');
+  assert.equal(llm.calls[0].options.maxTokens, 4050);
+  assert.equal(llm.calls[1].options.appStep, 'generate_prop_system_preview_candidates');
+  assert.equal(llm.calls[1].options.maxTokens, 3000);
+  const structureMessages = llm.calls[0].messages as Array<{ role: string; content: string }>;
+  assert.match(structureMessages[1].content, /Target total prop slots: 30/);
+  assert.match(structureMessages[1].content, /Minimum Story Bible item candidates to mark: 15/);
+});
+
 test('generate_prop_system_preview repairs missing propSystem.scope through LLM', async () => {
   const missingScope = validLlmOutput({
     propSystem: {
