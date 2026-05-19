@@ -1,18 +1,13 @@
 'use client';
 
-import type { AgentClarificationHistoryEntry, AgentObservationArtifactContent, AgentObservationPayload, AgentRun, ReplanClarificationChoice, ReplanPatchPayload } from '../../hooks/useAgentRun';
+import type { AgentClarificationHistoryEntry, AgentRun, ReplanClarificationChoice, ReplanPatchPayload } from '../../hooks/useAgentRun';
+import { extractLatestObservation, extractPendingClarification } from './agentClarification';
 import { EmptyText, asRecord, safeJson } from './AgentSharedWidgets';
 
 interface AgentObservationPanelProps {
   run: AgentRun | null;
   loading?: boolean;
   onAnswerClarification?: (choice: ReplanClarificationChoice) => void | Promise<void>;
-}
-
-interface LatestObservationView {
-  observation?: AgentObservationPayload;
-  replanPatch?: ReplanPatchPayload;
-  createdAt?: string;
 }
 
 /**
@@ -22,6 +17,7 @@ interface LatestObservationView {
 export function AgentObservationPanel({ run, loading = false, onAnswerClarification }: AgentObservationPanelProps) {
   const latest = extractLatestObservation(run);
   if (!run || !latest) return null;
+  if (extractPendingClarification(run)) return null;
 
   const { observation, replanPatch } = latest;
   const action = replanPatch?.action;
@@ -137,19 +133,6 @@ function ObservationMetric({ label, value }: { label: string; value: string }) {
       <div className="mt-1 break-all text-xs font-bold" style={{ color: 'var(--agent-text-accent)' }}>{value}</div>
     </div>
   );
-}
-
-function extractLatestObservation(run: AgentRun | null): LatestObservationView | undefined {
-  const artifact = [...(run?.artifacts ?? [])].reverse().find((item) => item.artifactType === 'agent_observation');
-  const artifactContent = asRecord(artifact?.content) as AgentObservationArtifactContent | undefined;
-  if (artifactContent?.observation || artifactContent?.replanPatch) return { ...artifactContent, createdAt: artifact?.createdAt };
-
-  const output = asRecord(run?.output);
-  if (!output?.latestObservation && !output?.replanPatch) return undefined;
-  return {
-    observation: output.latestObservation as AgentObservationPayload | undefined,
-    replanPatch: output.replanPatch as ReplanPatchPayload | undefined,
-  };
 }
 
 function extractClarificationHistory(run: AgentRun | null): AgentClarificationHistoryEntry[] {

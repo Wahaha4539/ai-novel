@@ -5,7 +5,7 @@ import { StructuredLogger } from '../../common/logging/structured-logger';
 import { AgentContextBuilderService, AgentContextV2 } from './agent-context-builder.service';
 import { AgentCancelledError, AgentExecutorService, AgentRunStateChangedError, AgentWaitingReviewError } from './agent-executor.service';
 import { AgentExecutionObservationError, AgentObservation, ReplanAttemptStats, ReplanPatch } from './agent-observation.types';
-import { AgentPlannerFailedError, AgentPlannerService, AgentPlanSpec } from './agent-planner.service';
+import { AgentPlannerClarificationRequiredError, AgentPlannerFailedError, AgentPlannerService, AgentPlanSpec } from './agent-planner.service';
 import { AgentReplannerService } from './agent-replanner.service';
 import { AgentTraceService } from './agent-trace.service';
 
@@ -157,6 +157,12 @@ export class AgentRuntimeService {
       if (error instanceof AgentCancelledError || error instanceof AgentRunStateChangedError) {
         const current = await this.prisma.agentRun.findUnique({ where: { id: agentRunId } });
         this.logger.warn('agent.runtime.plan.aborted_after_run_state_change', { agentRunId, elapsedMs: Date.now() - startedAt, message: error.message, currentStatus: current?.status });
+        return { plan: null, artifacts: [], currentRun: current };
+      }
+      if (error instanceof AgentPlannerClarificationRequiredError) {
+        await this.recordPlannerClarificationRequest(agentRunId, error);
+        const current = await this.prisma.agentRun.findUnique({ where: { id: agentRunId } });
+        this.logger.warn('agent.runtime.plan.needs_clarification', { agentRunId, elapsedMs: Date.now() - startedAt, route: `${error.route.domain}:${error.route.intent}`, questions: error.route.ambiguity?.questions ?? [] });
         return { plan: null, artifacts: [], currentRun: current };
       }
       await this.recordPlannerFailure(agentRunId, error);
@@ -692,12 +698,12 @@ export class AgentRuntimeService {
   }
 
   /**
-   * 读取最近一次 ask_user Observation，作为澄清历史的“问题与候选”来源。
+   * 读取最近一次澄清请求，作为澄清历史的“问题与候选”来源。
    * 该信息只用于审计/上下文回放，不触发任何 Tool，也不替用户自动选择候选。
    */
   private async loadLatestClarificationPrompt(agentRunId: string) {
     const artifact = await this.prisma.agentArtifact.findFirst({
-      where: { agentRunId, artifactType: 'agent_observation' },
+      where: { agentRunId, artifactType: { in: ['agent_clarification_request', 'agent_observation'] } },
       orderBy: { createdAt: 'desc' },
       select: { content: true, sourceStepNo: true },
     });
@@ -713,6 +719,45 @@ export class AgentRuntimeService {
         errorCode: this.stringValue(this.asRecord(observation.error).code),
       },
     };
+  }
+
+  /** Planner Router 需要用户澄清时，只记录结构化澄清请求；具体问题与选项来自 LLM route ambiguity。 */
+  private async recordPlannerClarificationRequest(agentRunId: string, error: AgentPlannerClarificationRequiredError) {
+    const questions = error.route.ambiguity?.questions?.filter((question) => question.trim()) ?? [];
+    const questionForUser = questions.join('\n') || '请补充本次任务的目标边界。';
+    const patch = {
+      action: 'ask_user',
+      reason: 'Planner 需要先确认任务边界，才能生成可审批计划。',
+      questionForUser,
+      choices: error.route.ambiguity?.choices ?? [],
+    };
+
+    await this.prisma.agentArtifact.create({
+      data: {
+        agentRunId,
+        artifactType: 'agent_clarification_request',
+        title: 'Planner 需要澄清',
+        content: { replanPatch: patch, plannerRoute: error.route } as unknown as Prisma.InputJsonValue,
+        status: 'final',
+      },
+    });
+    await this.trace.recordDecision(agentRunId, {
+      name: 'Planner 澄清请求',
+      mode: 'plan',
+      input: { route: error.route },
+      output: { questionForUser, choiceCount: patch.choices.length },
+      status: 'succeeded',
+    });
+    await this.prisma.agentRun.updateMany({
+      where: { id: agentRunId, status: { in: ['planning', 'acting'] } },
+      data: {
+        status: 'waiting_review',
+        error: null,
+        output: { replanPatch: patch, plannerRoute: error.route } as unknown as Prisma.InputJsonValue,
+        currentPhase: null,
+        leaseExpiresAt: null,
+      },
+    });
   }
 
   /** Planner 失败时同时写入结构化诊断 Artifact，方便前端直接回显失败阶段和修复建议。 */

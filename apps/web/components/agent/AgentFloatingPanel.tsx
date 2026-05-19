@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AgentPageContext, type AgentRunStepRecord, useAgentRun } from '../../hooks/useAgentRun';
 import { getCreativeDocumentExtension, uploadCreativeDocument } from '../../lib/uploadCreativeDocument';
 import { AgentInputBox, type AgentInputSubmitOptions, type ChatMessage, type CreativeDocumentAttachmentItem } from './AgentInputBox';
+import { extractPendingClarification } from './agentClarification';
 import { AgentMissionWindow } from './AgentMissionWindow';
 import { AgentRunHistoryPanel } from './AgentRunHistoryPanel';
 import { PROJECT_IMPORT_ASSET_LABELS, StatusBadge, approvalRiskSummary, latestPlan, latestPlanVersion, type ProjectImportAssetType } from './AgentSharedWidgets';
@@ -69,6 +70,7 @@ export function AgentFloatingPanel({
   const attachmentIdCounter = useRef(0);
 
   const plan = useMemo(() => latestPlan(currentRun), [currentRun]);
+  const pendingClarification = useMemo(() => extractPendingClarification(currentRun), [currentRun]);
   const activePlanVersion = useMemo(() => latestPlanVersion(currentRun), [currentRun]);
   const approvalStepNos = useMemo(
     () => plan?.requiredApprovals?.flatMap((item) => item.target?.stepNos ?? []) ?? [],
@@ -118,6 +120,10 @@ export function AgentFloatingPanel({
     setApprovedStepNos((current) => (areSameStepNos(current, approvalStepNos) ? current : approvalStepNos));
   }, [approvalStepNos, canAct]);
 
+  useEffect(() => {
+    if (pendingClarification) setActiveTab('task');
+  }, [pendingClarification?.question]);
+
   // ── 事件处理 ──
 
   const handleAct = useCallback(async () => {
@@ -149,6 +155,17 @@ export function AgentFloatingPanel({
       pushMessage('system', `已导入创意文档：${uploadedCreativeDocumentAttachments.map((item) => item.fileName).join('、')}`);
     }
     setGoal('');
+    if (pendingClarification && currentRun) {
+      pushMessage('agent', '收到，我会按这个边界重新生成计划。');
+      await answerClarification(currentRun.id, {
+        id: 'freeform_clarification',
+        label: message,
+        payload: { response: message },
+      });
+      await listByProject(projectId);
+      setActiveTab('detail');
+      return;
+    }
     // 等待审批时先请求 LLM 判定用户回复意图；只有 LLM 明确判定为确认时才执行写入类工具。
     if (canAct && currentRun) {
       const intent = await interpretMessage(currentRun.id, message);
@@ -186,7 +203,7 @@ export function AgentFloatingPanel({
       await act(run.id, allStepNos.length ? allStepNos : undefined);
       await onRefresh?.();
     }
-  }, [goal, loading, hasUploadingCreativeDocument, uploadedCreativeDocumentAttachments, canAct, currentRun, interpretMessage, handleAct, replan, listByProject, passageRevisionContextPatch, createPlan, projectId, pageContext, agentMode, act, onRefresh, pushMessage]);
+  }, [goal, loading, hasUploadingCreativeDocument, uploadedCreativeDocumentAttachments, pendingClarification, currentRun, answerClarification, listByProject, projectId, canAct, interpretMessage, handleAct, replan, passageRevisionContextPatch, createPlan, pageContext, agentMode, act, onRefresh, pushMessage]);
 
   const handleCreativeDocumentSelect = useCallback(async (file: File) => {
     attachmentIdCounter.current += 1;
@@ -243,10 +260,13 @@ export function AgentFloatingPanel({
 
   const handleClarification = useCallback(async (choice: Parameters<typeof answerClarification>[1]) => {
     if (!currentRun) return;
+    const label = choice.label ?? choice.id ?? '澄清选择';
+    pushMessage('user', label);
+    pushMessage('agent', '收到，我会按这个边界重新生成计划。');
     await answerClarification(currentRun.id, choice);
     await listByProject(projectId);
     setActiveTab('detail');
-  }, [answerClarification, currentRun, listByProject, projectId]);
+  }, [answerClarification, currentRun, listByProject, projectId, pushMessage]);
 
   const handleWorldbuildingPersistSelection = useCallback(async (titles: string[]) => {
     if (!currentRun || !titles.length) return;
@@ -258,6 +278,19 @@ export function AgentFloatingPanel({
     ].join('\n');
     pushMessage('user', `选择写入世界观设定：${titles.join('、')}`);
     await replan(currentRun.id, message, { worldbuildingSelection: { selectedTitles: titles } });
+    await listByProject(projectId);
+    setActiveTab('detail');
+  }, [currentRun, listByProject, projectId, pushMessage, replan]);
+
+  const handleStoryBiblePersistSelection = useCallback(async (candidateIds: string[]) => {
+    if (!currentRun || !candidateIds.length) return;
+    const message = [
+      `用户已在 Story Bible 候选预览中选择要写入的候选 ID：${candidateIds.join('、')}。`,
+      `系统上下文 selectedCandidateIds：${JSON.stringify(candidateIds)}`,
+      '请基于当前 Story Bible 预览和校验结果重新生成可审批计划；persist_story_bible 必须使用这些 selectedCandidateIds，只写入被选择且通过 validate_story_bible 的候选，不要绕过审批。',
+    ].join('\n');
+    pushMessage('user', `选择写入 Story Bible 候选：${candidateIds.join('、')}`);
+    await replan(currentRun.id, message, { storyBibleSelection: { selectedCandidateIds: candidateIds } });
     await listByProject(projectId);
     setActiveTab('detail');
   }, [currentRun, listByProject, projectId, pushMessage, replan]);
@@ -388,12 +421,14 @@ export function AgentFloatingPanel({
               actionMessage={actionMessage}
               currentRunGoal={currentRun?.goal}
               riskSummary={riskSummary}
+              pendingClarification={pendingClarification}
               chatHistory={chatHistory}
               creativeDocumentAttachments={creativeDocumentAttachments}
               onGoalChange={setGoal}
               onSubmit={handleSubmit}
               onReplan={handleReplan}
               onRefresh={async () => { if (currentRun) await refresh(currentRun.id); }}
+              onAnswerClarification={handleClarification}
               onCreativeDocumentSelect={handleCreativeDocumentSelect}
               onCreativeDocumentRemove={handleCreativeDocumentRemove}
             />
@@ -418,6 +453,7 @@ export function AgentFloatingPanel({
               onAct={handleAct}
               onAnswerClarification={handleClarification}
               onRequestWorldbuildingPersistSelection={handleWorldbuildingPersistSelection}
+              onRequestStoryBiblePersistSelection={handleStoryBiblePersistSelection}
               onRequestImportTargetRegeneration={handleImportTargetRegeneration}
             />
           )}
@@ -446,6 +482,7 @@ export function AgentFloatingPanel({
 function TaskTabContent(props: {
   goal: string; loading: boolean; canReplan: boolean; hasCurrentRun: boolean;
   canAct?: boolean; plan?: ReturnType<typeof latestPlan>; currentRunGoal?: string; riskSummary?: string[];
+  pendingClarification?: ReturnType<typeof extractPendingClarification>;
   runSteps?: AgentRunStepRecord[];
   activePlanVersion?: number;
   runStatus?: string;
@@ -454,6 +491,7 @@ function TaskTabContent(props: {
   creativeDocumentAttachments?: CreativeDocumentAttachmentItem[];
   onGoalChange: (v: string) => void; onSubmit: (options?: AgentInputSubmitOptions) => void | Promise<void>;
   onReplan: () => void | Promise<void>; onRefresh: () => void | Promise<void>;
+  onAnswerClarification?: (choice: Parameters<ReturnType<typeof useAgentRun>['answerClarification']>[1]) => void | Promise<void>;
   onCreativeDocumentSelect?: (file: File) => void | Promise<void>;
   onCreativeDocumentRemove?: (id: string) => void;
 }) {
@@ -481,6 +519,7 @@ function DetailTabContent(props: {
   onAct: () => void | Promise<void>;
   onAnswerClarification: (choice: Parameters<ReturnType<typeof useAgentRun>['answerClarification']>[1]) => void | Promise<void>;
   onRequestWorldbuildingPersistSelection: (titles: string[]) => void | Promise<void>;
+  onRequestStoryBiblePersistSelection: (candidateIds: string[]) => void | Promise<void>;
   onRequestImportTargetRegeneration: (assetType: ProjectImportAssetType) => void | Promise<void>;
 }) {
   return (
@@ -502,6 +541,7 @@ function DetailTabContent(props: {
       onAct={props.onAct}
       onAnswerClarification={props.onAnswerClarification}
       onRequestWorldbuildingPersistSelection={props.onRequestWorldbuildingPersistSelection}
+      onRequestStoryBiblePersistSelection={props.onRequestStoryBiblePersistSelection}
       onRequestImportTargetRegeneration={props.onRequestImportTargetRegeneration}
     />
   );

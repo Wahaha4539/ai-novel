@@ -20,7 +20,7 @@ import { AgentExecutorService, AgentWaitingReviewError } from './agent-executor.
 import { AgentExecutionObservationError } from './agent-observation.types';
 import { AgentReplannerService } from './agent-replanner.service';
 import { AgentRuntimeService } from './agent-runtime.service';
-import { AgentPlannerFailedError, AgentPlannerService, type AgentPlanSpec } from './agent-planner.service';
+import { AgentPlannerClarificationRequiredError, AgentPlannerFailedError, AgentPlannerService, type AgentPlanSpec } from './agent-planner.service';
 import { AgentPlannerGraphService } from './planner-graph/agent-planner-graph.service';
 import { PlanValidatorService } from './planner-graph/plan-validator.service';
 import { createDomainPlannerNode, createSelectToolBundleNode } from './planner-graph/nodes';
@@ -12088,6 +12088,30 @@ test('PlanValidatorService rejects characterAssets target without character pers
   );
 });
 
+test('PlanValidatorService rejects route characterAssets target without character persistence tool', () => {
+  const validator = new PlanValidatorService();
+  assert.throws(
+    () => validator.validate({
+      route: {
+        domain: 'outline',
+        intent: 'story_units',
+        confidence: 0.92,
+        reasons: ['LLM route classified a multi-asset story-unit and character-asset goal.'],
+        targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+        volumeNo: 1,
+        needsApproval: true,
+        needsPersistence: true,
+      },
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { tool: 'generate_story_units_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
+        { tool: 'persist_story_units', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
+      ], { targetArtifacts: ['storyUnitPlan'] }),
+    }),
+    /route targetArtifacts=characterAssets without persist_volume_character_candidates/,
+  );
+});
+
 test('PlanValidatorService rejects route and tool mismatches', () => {
   const validator = new PlanValidatorService();
   assert.throws(
@@ -12873,6 +12897,101 @@ test('Graph Planner uses LLM route decision for volume outline plus story units 
     assert.equal((plan.plannerDiagnostics?.route as Record<string, unknown>)?.intent, 'story_units');
     assert.deepEqual(plan.steps.map((step) => step.tool), ['inspect_project_context', 'select_plot_mechanisms', 'generate_volume_outline_preview', 'generate_story_units_preview', 'persist_story_units']);
     assert.equal(plan.steps.some((step) => step.tool === 'generate_chapter_outline_preview'), false);
+  } finally {
+    if (previousFlag === undefined) delete process.env.AGENT_PLANNER_GRAPH_ENABLED;
+    else process.env.AGENT_PLANNER_GRAPH_ENABLED = previousFlag;
+  }
+});
+
+test('Graph Planner carries route targetArtifacts into story-unit plus character asset plan', async () => {
+  const previousFlag = process.env.AGENT_PLANNER_GRAPH_ENABLED;
+  process.env.AGENT_PLANNER_GRAPH_ENABLED = '1';
+  const allBundleToolNames = [...new Set(TOOL_BUNDLE_DEFINITIONS.flatMap((definition) => [
+    ...definition.strictToolNames,
+    ...(definition.optionalToolNames ?? []),
+  ]))];
+  const toolList = allBundleToolNames.map((name) => createTool({ name, requiresApproval: name.startsWith('persist_'), riskLevel: name.startsWith('persist_') ? 'high' : 'low', sideEffects: name.startsWith('persist_') ? ['write'] : [] }));
+  const tools = {
+    list: () => toolList,
+    listManifestsForPlanner: (toolNames?: string[]) => (toolNames?.length ? [...new Set(toolNames)] : allBundleToolNames).map((name) => {
+      const tool = toolList.find((item) => item.name === name) ?? createTool({ name, requiresApproval: false, riskLevel: 'low', sideEffects: [] });
+      return {
+        name,
+        displayName: name,
+        description: name,
+        whenToUse: [],
+        whenNotToUse: [],
+        inputSchema: { type: 'object' },
+        outputSchema: { type: 'object' },
+        allowedModes: tool.allowedModes,
+        riskLevel: tool.riskLevel,
+        requiresApproval: tool.requiresApproval,
+        sideEffects: tool.sideEffects,
+      };
+    }),
+  } as unknown as ToolRegistryService;
+  let routePromptPayload: Record<string, any> | undefined;
+  let plannerPromptPayload: Record<string, any> | undefined;
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: { appStep?: string }) {
+      if (options.appStep === 'agent_planner.route') {
+        routePromptPayload = JSON.parse(messages[1].content);
+        return {
+          data: {
+            domain: 'outline',
+            intent: 'story_units',
+            confidence: 0.95,
+            reasons: ['The goal asks for story-unit integration and durable character assets.'],
+            targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+            volumeNo: 1,
+            needsApproval: true,
+            needsPersistence: true,
+          },
+          result: { model: 'route-mock' },
+        };
+      }
+      plannerPromptPayload = JSON.parse(messages[1].content);
+      assert.deepEqual(plannerPromptPayload?.routeDecision.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+      return {
+        data: {
+          schemaVersion: 2,
+          taskType: 'outline_design',
+          summary: '扩展第一卷角色资产并融入单元故事',
+          assumptions: [],
+          risks: [],
+          steps: [
+            { id: 'inspect', stepNo: 1, name: '读取第一卷上下文', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: { focus: ['outline', 'volumes', 'characters'] } },
+            { id: 'volume_outline', stepNo: 2, name: '生成卷级角色候选', tool: 'generate_volume_outline_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', instruction: '{{context.userMessage}}', volumeNo: 1, chapterCount: 50 } },
+            { id: 'persist_volume', stepNo: 3, name: '审批后写入卷级规划', tool: 'persist_volume_outline', mode: 'act', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
+            { id: 'story_units', stepNo: 4, name: '融入单元故事', tool: 'generate_story_units_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', volumeOutline: '{{steps.2.output.volume}}', instruction: '{{context.userMessage}}', volumeNo: 1, chapterCount: 50 } },
+            { id: 'persist_story_units', stepNo: 5, name: '审批后写入单元故事', tool: 'persist_story_units', mode: 'act', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
+            { id: 'persist_characters', stepNo: 6, name: '审批后落地角色候选', tool: 'persist_volume_character_candidates', mode: 'act', requiresApproval: true, args: { preview: '{{steps.2.output}}', approveAll: true } },
+          ],
+          requiredApprovals: [{ approvalType: 'plan', target: { stepNos: [3, 5, 6], tools: ['persist_volume_outline', 'persist_story_units', 'persist_volume_character_candidates'] } }],
+        },
+        result: { model: 'planner-mock' },
+      };
+    },
+  };
+  try {
+    const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), llm as never, new AgentPlannerGraphService(), new PlanValidatorService());
+    const plan = await planner.createPlan(
+      '根据第一卷的大纲 扩展一些角色 并融入到单元故事里',
+      { schemaVersion: 2, userMessage: '根据第一卷的大纲 扩展一些角色 并融入到单元故事里', runtime: { mode: 'plan', locale: 'zh-CN', maxSteps: 100, maxLlmCalls: 2 }, session: {}, volumes: [{ id: 'v1', volumeNo: 1, title: '第一卷', chapterCount: 50, hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false }], recentChapters: [], knownCharacters: [], worldFacts: [], memoryHints: [], attachments: [], constraints: { hardRules: [], styleRules: [], approvalRules: [], idPolicy: [] }, availableTools: [] } as AgentContextV2,
+    );
+
+    assert.deepEqual(routePromptPayload?.outputContract.targetArtifacts, ['volumeOutline|storyUnitPlan|chapterOutline|characterAssets|chapterDraft|sceneCards|timelineEvents|storyBible|projectAssets']);
+    assert.deepEqual(plan.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+    assert.equal((plan.plannerDiagnostics?.route as Record<string, unknown>)?.intent, 'story_units');
+    assert.deepEqual((plan.plannerDiagnostics?.route as Record<string, unknown>)?.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+    assert.deepEqual(plan.steps.map((step) => step.tool), [
+      'inspect_project_context',
+      'generate_volume_outline_preview',
+      'persist_volume_outline',
+      'generate_story_units_preview',
+      'persist_story_units',
+      'persist_volume_character_candidates',
+    ]);
   } finally {
     if (previousFlag === undefined) delete process.env.AGENT_PLANNER_GRAPH_ENABLED;
     else process.env.AGENT_PLANNER_GRAPH_ENABLED = previousFlag;
@@ -15457,6 +15576,75 @@ test('AgentRuntime 澄清候选选择写入上下文并重新规划而不执行�
   assert.ok(plannerGoal.includes('澄清选择专用 API'));
   assert.equal(createdPlans[0].status, 'waiting_approval');
   assert.equal(previewOnly, true);
+});
+
+test('AgentRuntime Planner 澄清请求使用 LLM route choices 且不写死角色选项', async () => {
+  const createdArtifacts: Array<Record<string, unknown>> = [];
+  let updatedRun: Record<string, unknown> = {
+    id: 'run1',
+    projectId: 'p1',
+    chapterId: null,
+    goal: '扩充角色并融入单元故事',
+    input: {},
+    status: 'planning',
+  };
+  const route = {
+    domain: 'outline' as const,
+    intent: 'story_units',
+    confidence: 0.92,
+    reasons: ['需要先确认角色资产是否正式落库。'],
+    targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+    ambiguity: {
+      needsClarification: true,
+      questions: ['这些新增角色要保存成正式角色卡吗？'],
+      choices: [
+        { id: 'llm_choice_save', label: '保存为正式角色资产', payload: { targetArtifacts: ['storyUnitPlan', 'characterAssets'] } },
+        { id: 'llm_choice_preview', label: '只用于这次单元故事规划', payload: { targetArtifacts: ['storyUnitPlan'] } },
+      ],
+    },
+  };
+  const prisma = {
+    agentRun: {
+      async findUnique() { return updatedRun; },
+      async update(args: { data: Record<string, unknown> }) {
+        updatedRun = { ...updatedRun, ...args.data };
+        return updatedRun;
+      },
+      async updateMany(args: { data: Record<string, unknown> }) {
+        updatedRun = { ...updatedRun, ...args.data };
+        return { count: 1 };
+      },
+    },
+    agentArtifact: {
+      async create(args: { data: Record<string, unknown> }) {
+        createdArtifacts.push(args.data);
+        return { id: `artifact_${createdArtifacts.length}`, ...args.data };
+      },
+    },
+  };
+  const planner = {
+    async createPlan() {
+      throw new AgentPlannerClarificationRequiredError(route);
+    },
+  };
+  const contextBuilder = {
+    async buildForPlan() { return { schemaVersion: 2, userMessage: '扩充角色并融入单元故事', runtime: { mode: 'plan' }, session: {}, constraints: {}, availableTools: [] }; },
+    createDigest() { return 'digest'; },
+  };
+  const traceEvents: Array<Record<string, unknown>> = [];
+  const trace = { async recordDecision(_runId: string, event: Record<string, unknown>) { traceEvents.push(event); } };
+  const runtime = new AgentRuntimeService(prisma as never, planner as never, contextBuilder as never, {} as never, {} as never, trace as never);
+
+  const result = await runtime.plan('run1');
+
+  assert.equal(result.currentRun?.status, 'waiting_review');
+  assert.equal(updatedRun.error, null);
+  assert.equal(createdArtifacts[0].artifactType, 'agent_clarification_request');
+  const content = createdArtifacts[0].content as { replanPatch?: { questionForUser?: string; choices?: Array<{ id?: string; label?: string }> } };
+  assert.equal(content.replanPatch?.questionForUser, '这些新增角色要保存成正式角色卡吗？');
+  assert.deepEqual(content.replanPatch?.choices?.map((choice) => choice.id), ['llm_choice_save', 'llm_choice_preview']);
+  assert.equal(content.replanPatch?.choices?.some((choice) => choice.id === 'save_character_assets'), false);
+  assert.equal(traceEvents[0]?.name, 'Planner 澄清请求');
 });
 
 test('AgentRuntime 多轮澄清状态保留问题候选和最新选择', async () => {

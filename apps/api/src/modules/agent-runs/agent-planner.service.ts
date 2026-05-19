@@ -174,6 +174,14 @@ export class AgentPlannerFailedError extends Error {
   }
 }
 
+export class AgentPlannerClarificationRequiredError extends Error {
+  constructor(readonly route: RouteDecision) {
+    const questions = route.ambiguity?.questions?.join('; ') || '请补充任务边界。';
+    super(`Agent Planner Graph route needs clarification for ${route.domain}:${route.intent}: ${questions}`);
+    this.name = 'AgentPlannerClarificationRequiredError';
+  }
+}
+
 /**
  * Agent Planner 负责把用户自然语言目标转换为受控 JSON Plan。
  * taskType 和步骤编排由 LLM 根据用户目标与 Tool Schema 决定；后端只校验工具白名单、审批和引用边界。
@@ -196,7 +204,7 @@ export class AgentPlannerService {
       if (this.plannerGraph && this.isGraphPlannerEnabled()) return await this.createGraphWrappedPlan(goal, defaults, llmBudget, context);
       return await this.createLlmPlan(goal, defaults, llmBudget, context);
     } catch (error) {
-      if (error instanceof AgentPlannerFailedError) throw error;
+      if (error instanceof AgentPlannerFailedError || error instanceof AgentPlannerClarificationRequiredError) throw error;
       const failures = [...llmBudget.failures, this.failureDetail('planner_failed', error)];
       const diagnostics = { llmCalls: llmBudget.used, maxLlmCalls: llmBudget.max, failures };
       throw new AgentPlannerFailedError(`Agent Planner 生成高质量计划失败：${JSON.stringify(diagnostics)}`, diagnostics);
@@ -292,7 +300,10 @@ export class AgentPlannerService {
             'Do not use deterministic keyword matching. Decide the creative intent from meaning.',
             'For numeric language such as "chapter 3", "3 chapters", "target 50 chapters", or "split into 50 chapters", decide whether it means chapterNo, chapterCount, volume-scale planning, story-unit allocation, or chapter-outline splitting. Return that decision as structured fields only.',
             'Do not classify a request as outline:split_volume_to_chapters unless the user wants chapter outlines, chapter planning, or explicit splitting into per-chapter outlines. A target chapter count for a volume outline or story-unit plan is not by itself a chapter-outline request.',
+            'Return targetArtifacts as the durable assets the user wants delivered, not just the primary route bundle. Multi-asset goals must keep every requested asset target, such as storyUnitPlan plus characterAssets.',
+            'If the goal includes durable character/person assets or official role cards, include characterAssets. If it only reshapes story units using existing characters, omit characterAssets. If that persistence boundary is unclear, set ambiguity.needsClarification=true.',
             'Choose domain and intent only from the provided routeOptions. If the goal is ambiguous, set ambiguity.needsClarification=true and ask short questions.',
+            'When clarification would naturally be answered from a few explicit options, return ambiguity.choices with concise user-facing labels and structured payload that states the clarified route fields. Do not rely on backend code to invent those options.',
           ].join('\n'),
         },
         {
@@ -307,6 +318,7 @@ export class AgentPlannerService {
                 intent: 'one routeOptions[].intents[] for that domain',
                 confidence: 'number between 0 and 1',
                 reasons: ['string'],
+                targetArtifacts: ['volumeOutline|storyUnitPlan|chapterOutline|characterAssets|chapterDraft|sceneCards|timelineEvents|storyBible|projectAssets'],
                 volumeNo: 'optional positive integer if the LLM can determine it',
                 chapterNo: 'optional positive integer if the LLM can determine it',
                 chapterCountSource: 'optional: context_volume | generated_volume | user_explicit | planner_unspecified',
@@ -320,6 +332,13 @@ export class AgentPlannerService {
                 ambiguity: {
                   needsClarification: 'boolean',
                   questions: ['string'],
+                  choices: [
+                    {
+                      id: 'optional stable string',
+                      label: 'short user-facing option',
+                      payload: 'optional structured clarification payload',
+                    },
+                  ],
                 },
               },
             },
@@ -367,6 +386,7 @@ export class AgentPlannerService {
           domain: state.route.domain,
           intent: state.route.intent,
           confidence: state.route.confidence,
+          targetArtifacts: state.route.targetArtifacts,
         },
         toolBundleName: selectedBundle.bundleName,
         selectedToolNames,
@@ -395,6 +415,7 @@ export class AgentPlannerService {
       ? {
           needsClarification: Boolean(ambiguityRecord.needsClarification),
           questions: this.nonEmptyStringArray(ambiguityRecord.questions),
+          choices: this.normalizeClarificationChoices(ambiguityRecord.choices),
         }
       : undefined;
     if (ambiguity && ambiguity.needsClarification && !ambiguity.questions.length) {
@@ -414,9 +435,11 @@ export class AgentPlannerService {
       confidence,
       reasons,
     };
+    const targetArtifacts = this.normalizeTargetArtifacts(record.targetArtifacts);
     const volumeNo = this.optionalPositiveInt(record.volumeNo, 'volumeNo');
     const chapterNo = this.optionalPositiveInt(record.chapterNo, 'chapterNo');
     const chapterCountSource = this.optionalChapterCountSource(record.chapterCountSource, 'chapterCountSource');
+    if (targetArtifacts.length) route.targetArtifacts = targetArtifacts;
     if (volumeNo) route.volumeNo = volumeNo;
     if (chapterNo) route.chapterNo = chapterNo;
     if (chapterCountSource) route.chapterCountSource = chapterCountSource;
@@ -434,8 +457,7 @@ export class AgentPlannerService {
   private requireGraphRoute(state: AgentPlannerGraphState): RouteDecision {
     if (!state.route) throw new Error('Agent Planner Graph did not classify a route');
     if (state.route.ambiguity?.needsClarification || state.route.confidence < 0.5) {
-      const questions = state.route.ambiguity?.questions?.join('; ') || 'Please clarify the creative task type.';
-      throw new Error(`Agent Planner Graph route needs clarification for ${state.route.domain}:${state.route.intent}: ${questions}`);
+      throw new AgentPlannerClarificationRequiredError(state.route);
     }
     return state.route;
   }
@@ -732,8 +754,9 @@ export class AgentPlannerService {
       ? new Set(toolScope.selectedTools.map((tool) => tool.name))
       : undefined;
     const plan = this.validateAndNormalizeLlmPlan(data, defaults, context, selectedToolNames);
-    validator?.validate({ plan, context, route: toolScope?.route, selectedBundle: toolScope?.selectedBundle });
-    return plan;
+    const scopedPlan = this.withRouteTargetArtifacts(plan, toolScope?.route);
+    validator?.validate({ plan: scopedPlan, context, route: toolScope?.route, selectedBundle: toolScope?.selectedBundle });
+    return scopedPlan;
   }
 
   private contextForPrompt(context?: AgentContextV2, options: { lightweight?: boolean } = {}): AgentContextPromptPayload | undefined {
@@ -832,6 +855,7 @@ export class AgentPlannerService {
             confidence: scope.route.confidence,
             volumeNo: scope.route.volumeNo,
             chapterNo: scope.route.chapterNo,
+            targetArtifacts: scope.route.targetArtifacts,
             chapterCountSource: scope.route.chapterCountSource,
             routeHints: scope.route.routeHints,
             needsApproval: scope.route.needsApproval,
@@ -1613,6 +1637,28 @@ export class AgentPlannerService {
   private normalizeTargetArtifacts(value: unknown): string[] {
     if (!Array.isArray(value)) return [];
     return [...new Set(value.filter((item): item is string => typeof item === 'string').filter((item) => ALLOWED_TARGET_ARTIFACTS.has(item)))];
+  }
+
+  private normalizeClarificationChoices(value: unknown): NonNullable<NonNullable<RouteDecision['ambiguity']>['choices']> {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map((item, index) => {
+        const record = this.asRecord(item);
+        const label = typeof record.label === 'string' && record.label.trim() ? record.label.trim() : '';
+        if (!label) return undefined;
+        return this.removeUndefinedArgs({
+          id: typeof record.id === 'string' && record.id.trim() ? record.id.trim() : `choice_${index + 1}`,
+          label,
+          payload: record.payload,
+        }) as { id?: string; label: string; payload?: unknown };
+      })
+      .filter((item): item is { id?: string; label: string; payload?: unknown } => Boolean(item))
+      .slice(0, 5);
+  }
+
+  private withRouteTargetArtifacts(plan: AgentPlanSpec, route?: RouteDecision): AgentPlanSpec {
+    const targetArtifacts = [...new Set([...(route?.targetArtifacts ?? []), ...(plan.targetArtifacts ?? [])])];
+    return targetArtifacts.length ? { ...plan, targetArtifacts } : plan;
   }
 
   private normalizeMissingInfo(value: unknown): AgentPlanSpec['missingInfo'] {

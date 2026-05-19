@@ -21,6 +21,7 @@ export interface RouteDecision {
   intent: string;
   confidence: number;
   reasons: string[];
+  targetArtifacts?: string[];
   volumeNo?: number;
   chapterNo?: number;
   chapterCountSource?: OutlineChapterCountSource;
@@ -36,6 +37,7 @@ export interface RouteDecision {
   ambiguity?: {
     needsClarification: boolean;
     questions: string[];
+    choices?: Array<{ id?: string; label: string; payload?: unknown }>;
   };
 }
 
@@ -62,7 +64,7 @@ export interface PlannerGraphOutputDefaults {
 
 export interface AgentPlannerGraphDiagnostics {
   graphVersion: string;
-  route?: Pick<RouteDecision, 'domain' | 'intent' | 'confidence'>;
+  route?: Pick<RouteDecision, 'domain' | 'intent' | 'confidence' | 'targetArtifacts'>;
   toolBundleName?: string;
   promptChars?: number;
   selectedToolCount?: number;

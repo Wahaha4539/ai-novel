@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AgentPageContext, useAgentRun } from '../../hooks/useAgentRun';
 import { getCreativeDocumentExtension, uploadCreativeDocument } from '../../lib/uploadCreativeDocument';
 import { AgentInputBox, type AgentInputSubmitOptions, type ChatMessage, type CreativeDocumentAttachmentItem } from './AgentInputBox';
+import { extractPendingClarification } from './agentClarification';
 import { AgentMissionWindow } from './AgentMissionWindow';
 import { AgentRunHistoryPanel } from './AgentRunHistoryPanel';
 import { PROJECT_IMPORT_ASSET_LABELS, StatusBadge, approvalRiskSummary, latestPlan, latestPlanVersion, type ProjectImportAssetType } from './AgentSharedWidgets';
@@ -51,6 +52,7 @@ export function AgentWorkspace({
   const msgIdCounter = useRef(0);
   const attachmentIdCounter = useRef(0);
   const plan = useMemo(() => latestPlan(currentRun), [currentRun]);
+  const pendingClarification = useMemo(() => extractPendingClarification(currentRun), [currentRun]);
   const activePlanVersion = useMemo(() => latestPlanVersion(currentRun), [currentRun]);
   const approvalStepNos = useMemo(() => plan?.requiredApprovals?.flatMap((item) => item.target?.stepNos ?? []) ?? [], [plan]);
   const canAct = !!currentRun && (currentRun.status === 'waiting_approval' || currentRun.status === 'waiting_review');
@@ -157,6 +159,16 @@ export function AgentWorkspace({
       pushMessage('system', `已导入创意文档：${uploadedCreativeDocumentAttachments.map((item) => item.fileName).join('、')}`);
     }
     setGoal('');
+    if (pendingClarification && currentRun) {
+      pushMessage('agent', '收到，我会按这个边界重新生成计划。');
+      await answerClarification(currentRun.id, {
+        id: 'freeform_clarification',
+        label: message,
+        payload: { response: message },
+      });
+      await listByProject(projectId);
+      return;
+    }
     // 等待审批时先请求 LLM 判定用户回复意图；只有 LLM 明确判定为确认时才执行写入类工具。
     if (canAct && currentRun) {
       const intent = await interpretMessage(currentRun.id, message);
@@ -177,7 +189,7 @@ export function AgentWorkspace({
     }
     const run = await createPlan(projectId, message, requestContext, uploadedCreativeDocumentAttachments);
     if (run) pushMessage('agent', '已收到任务，正在生成计划…');
-  }, [goal, loading, hasUploadingCreativeDocument, uploadedCreativeDocumentAttachments, canAct, currentRun, interpretMessage, handleAct, replan, listByProject, passageRevisionContextPatch, createPlan, projectId, pageContext, pushMessage]);
+  }, [goal, loading, hasUploadingCreativeDocument, uploadedCreativeDocumentAttachments, pendingClarification, currentRun, answerClarification, listByProject, projectId, canAct, interpretMessage, handleAct, replan, passageRevisionContextPatch, createPlan, pageContext, pushMessage]);
 
   const handleCreativeDocumentSelect = useCallback(async (file: File) => {
     attachmentIdCounter.current += 1;
@@ -227,9 +239,12 @@ export function AgentWorkspace({
   }, [currentRun, replan, goal, passageRevisionContextPatch, listByProject, projectId]);
   const handleClarification = useCallback(async (choice: Parameters<typeof answerClarification>[1]) => {
     if (!currentRun) return;
+    const label = choice.label ?? choice.id ?? '澄清选择';
+    pushMessage('user', label);
+    pushMessage('agent', '收到，我会按这个边界重新生成计划。');
     await answerClarification(currentRun.id, choice);
     await listByProject(projectId);
-  }, [answerClarification, currentRun, listByProject, projectId]);
+  }, [answerClarification, currentRun, listByProject, projectId, pushMessage]);
 
   const handleWorldbuildingPersistSelection = useCallback(async (titles: string[]) => {
     if (!currentRun || !titles.length) return;
@@ -315,12 +330,14 @@ export function AgentWorkspace({
               actionMessage={actionMessage}
               currentRunGoal={currentRun?.goal}
               riskSummary={riskSummary}
+              pendingClarification={pendingClarification}
               chatHistory={chatHistory}
               creativeDocumentAttachments={creativeDocumentAttachments}
               onGoalChange={setGoal}
               onSubmit={handleSubmit}
               onReplan={handleReplan}
               onRefresh={async () => { if (currentRun) await refresh(currentRun.id); }}
+              onAnswerClarification={handleClarification}
               onCreativeDocumentSelect={handleCreativeDocumentSelect}
               onCreativeDocumentRemove={handleCreativeDocumentRemove}
             />

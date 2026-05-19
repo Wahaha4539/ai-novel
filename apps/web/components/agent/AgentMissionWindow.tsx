@@ -13,6 +13,7 @@ import type {
 import { AgentApprovalDialog } from './AgentApprovalDialog';
 import { AgentArtifactPanel } from './AgentArtifactPanel';
 import { AgentAuditPanel } from './AgentAuditPanel';
+import { extractPendingClarification } from './agentClarification';
 import { AgentObservationPanel } from './AgentObservationPanel';
 import { AgentResultPanel } from './AgentResultPanel';
 import {
@@ -526,7 +527,8 @@ export function AgentMissionWindow({
   const failedStepLabel = failedStep ? `步骤 ${failedStep.stepNo}: ${failedStep.name ?? failedStep.tool ?? '未命名步骤'}` : undefined;
   const outputRows = resultRows(currentRun?.output);
   const status = currentRun?.status ?? 'idle';
-  const shouldShowApproval = Boolean(currentRun && canAct);
+  const pendingClarification = extractPendingClarification(currentRun);
+  const shouldShowApproval = Boolean(currentRun && canAct && !pendingClarification);
 
   return (
     <section className="agent-mission-window" aria-label="Agent 任务执行窗口">
@@ -706,7 +708,7 @@ export function AgentMissionWindow({
             <span>最后总结</span>
             <strong>{latestArtifactTitle(currentRun)}</strong>
           </div>
-          {currentRun?.error ? (
+          {currentRun?.error && !pendingClarification ? (
             <div className="agent-mission-error">
               <strong>{failedStep ? `失败步骤：${failedStep.name ?? failedStep.stepNo}` : '执行失败'}</strong>
               <pre>{safeJson(currentRun.error)}</pre>

@@ -1,9 +1,10 @@
 'use client';
 
 import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentImportAssetType, AgentImportPreviewMode, AgentPlanPayload, AgentRunStepRecord } from '../../hooks/useAgentRun';
+import type { AgentImportAssetType, AgentImportPreviewMode, AgentPlanPayload, AgentRunStepRecord, ReplanClarificationChoice } from '../../hooks/useAgentRun';
 import { CREATIVE_DOCUMENT_ACCEPT } from '../../lib/uploadCreativeDocument';
 import type { AgentCreativeDocumentAttachment, AgentCreativeDocumentExtension } from '../../types/agent-attachment';
+import type { PendingAgentClarification } from './agentClarification';
 import {
   chapterNosFromPlanStep,
   chapterRangeLabel,
@@ -73,6 +74,7 @@ interface AgentInputBoxProps {
   actionMessage?: string;
   currentRunGoal?: string;
   riskSummary?: string[];
+  pendingClarification?: PendingAgentClarification;
   /** 聊天历史记录，按时间正序排列 */
   chatHistory?: ChatMessage[];
   creativeDocumentAttachments?: CreativeDocumentAttachmentItem[];
@@ -80,6 +82,7 @@ interface AgentInputBoxProps {
   onSubmit: (options?: AgentInputSubmitOptions) => void | Promise<void>;
   onReplan: () => void | Promise<void>;
   onRefresh: () => void | Promise<void>;
+  onAnswerClarification?: (choice: ReplanClarificationChoice) => void | Promise<void>;
   onCreativeDocumentSelect?: (file: File) => void | Promise<void>;
   onCreativeDocumentRemove?: (id: string) => void;
 }
@@ -89,7 +92,7 @@ interface AgentInputBoxProps {
  * 输入：受控 goal 文本、当前 Run/Plan 摘要与外部运行状态；输出：通过回调触发计划生成、聊天确认执行、重新规划或刷新；
  * 副作用：提交表单会调用上层 API 流程，具体执行分支由父组件根据消息意图决定。
  */
-export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct = false, plan, runSteps = [], activePlanVersion = 1, runStatus, actionMessage, currentRunGoal, riskSummary = [], chatHistory = [], creativeDocumentAttachments = [], onGoalChange, onSubmit, onReplan, onRefresh, onCreativeDocumentSelect, onCreativeDocumentRemove }: AgentInputBoxProps) {
+export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct = false, plan, runSteps = [], activePlanVersion = 1, runStatus, actionMessage, currentRunGoal, riskSummary = [], pendingClarification, chatHistory = [], creativeDocumentAttachments = [], onGoalChange, onSubmit, onReplan, onRefresh, onAnswerClarification, onCreativeDocumentSelect, onCreativeDocumentRemove }: AgentInputBoxProps) {
   /** 当前输入长度，超过阈值时展示字符计数 */
   const charCount = useMemo(() => goal.length, [goal]);
   const showCounter = charCount >= CHAR_COUNT_THRESHOLD;
@@ -111,7 +114,7 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
     if (threadRef.current) {
       threadRef.current.scrollTop = threadRef.current.scrollHeight;
     }
-  }, [chatHistory.length, loading]);
+  }, [chatHistory.length, loading, pendingClarification?.question, pendingClarification?.choices.length]);
 
   useEffect(() => {
     if (!goal.trim()) {
@@ -237,6 +240,14 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
               )}
             </div>
           </div>
+        )}
+
+        {pendingClarification && (
+          <AgentClarificationMessage
+            clarification={pendingClarification}
+            loading={loading}
+            onAnswerClarification={onAnswerClarification}
+          />
         )}
 
         {/* 加载中 — 三点跳动指示器 */}
@@ -545,6 +556,52 @@ function stripPreviousTargetPrompt(goal: string, previousPrompt: string) {
     .slice(previousPrompt.length)
     .replace(/^\s*补充要求：?/, '')
     .trim();
+}
+
+function AgentClarificationMessage({
+  clarification,
+  loading,
+  onAnswerClarification,
+}: {
+  clarification: PendingAgentClarification;
+  loading: boolean;
+  onAnswerClarification?: (choice: ReplanClarificationChoice) => void | Promise<void>;
+}) {
+  const choices = clarification.choices ?? [];
+  const timestamp = clarification.createdAt ? new Date(clarification.createdAt).getTime() : Date.now();
+  return (
+    <div className="agent-chat-row agent-chat-row--assistant animate-fade-in">
+      <div className="agent-chat-avatar agent-chat-avatar--muted" aria-hidden="true">?</div>
+      <div className="agent-chat-bubble agent-chat-bubble--assistant agent-chat-bubble--clarification">
+        <div className="agent-chat-name">Agent</div>
+        <div className="agent-chat-clarification__eyebrow">需要先确认</div>
+        <div className="agent-chat-clarification__question">
+          {clarification.question.split('\n').map((line, index) => (
+            <p key={`${index}-${line}`}>{line}</p>
+          ))}
+        </div>
+        {choices.length ? (
+          <div className="agent-chat-clarification__choices" aria-label="澄清选项">
+            {choices.map((choice, index) => (
+              <button
+                key={choice.id ?? `${index}-${choice.label ?? 'choice'}`}
+                type="button"
+                disabled={loading || !onAnswerClarification}
+                onClick={() => { void onAnswerClarification?.(choice); }}
+                className="agent-chat-clarification__choice"
+              >
+                <span>{String.fromCharCode(65 + index)}</span>
+                <strong>{choice.label ?? `选项 ${index + 1}`}</strong>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="agent-chat-clarification__hint">直接回复你的边界，我会基于这次补充重新规划。</p>
+        )}
+        <span className="agent-chat-bubble__time">{formatTime(timestamp)}</span>
+      </div>
+    </div>
+  );
 }
 
 /**

@@ -91,7 +91,7 @@ export class PlanValidatorService {
     if (!plan) return;
     this.assertBundleTools(plan, input.selectedBundle);
     this.assertPlatformPlanningProfileKeys(plan);
-    this.assertTargetArtifactPersistence(plan);
+    this.assertTargetArtifactPersistence(plan, input.route);
     this.assertVolumeCharacterCandidateSelection(plan);
     this.assertVolumeCharacterCandidateOutlinePersistence(plan);
     this.assertRouteBoundaries(plan, input.route, input.context);
@@ -102,7 +102,7 @@ export class PlanValidatorService {
     this.assertBundleTools(input.plan, input.selectedBundle, { allowPlannerInjectedQualityTools: true });
     this.assertWriteApproval(input.plan);
     this.assertPlatformPlanningProfileKeys(input.plan);
-    this.assertTargetArtifactPersistence(input.plan);
+    this.assertTargetArtifactPersistence(input.plan, input.route);
     this.assertVolumeCharacterCandidateSelection(input.plan);
     this.assertVolumeCharacterCandidateOutlinePersistence(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
@@ -135,11 +135,14 @@ export class PlanValidatorService {
     if (unsafe.length) throw new Error(`PlanValidator blocked write tools without approval: ${unsafe.map((step) => step.tool).join(', ')}`);
   }
 
-  private assertTargetArtifactPersistence(plan: AgentPlanSpec): void {
-    if (!this.nonEmptyStringArray(plan.targetArtifacts).includes('characterAssets')) return;
+  private assertTargetArtifactPersistence(plan: AgentPlanSpec, route?: RouteDecision): void {
+    const planTargets = this.nonEmptyStringArray(plan.targetArtifacts);
+    const routeTargets = this.nonEmptyStringArray(route?.targetArtifacts);
+    if (!planTargets.includes('characterAssets') && !routeTargets.includes('characterAssets')) return;
     const hasCharacterPersist = plan.steps.some((step) => step.tool === PERSIST_VOLUME_CHARACTER_CANDIDATES_TOOL);
     if (!hasCharacterPersist) {
-      throw new Error('PlanValidator blocked targetArtifacts=characterAssets without persist_volume_character_candidates.');
+      const source = routeTargets.includes('characterAssets') ? 'route targetArtifacts=characterAssets' : 'targetArtifacts=characterAssets';
+      throw new Error(`PlanValidator blocked ${source} without persist_volume_character_candidates.`);
     }
   }
 
