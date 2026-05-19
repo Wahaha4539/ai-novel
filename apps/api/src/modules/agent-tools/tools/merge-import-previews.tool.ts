@@ -51,7 +51,7 @@ export class MergeImportPreviewsTool implements BaseTool<MergeImportPreviewsInpu
     outputSchema: this.outputSchema,
     parameterHints: {
       requestedAssetTypes: { source: 'user_message', description: '必须与用户选择的目标产物一致；未选择时传空数组，输出也必须为空。' },
-      outlinePreview: { source: 'previous_step', description: '来自 generate_import_outline_preview 或 fallback 导入预览中的大纲字段。' },
+      outlinePreview: { source: 'previous_step', description: 'Outline fields from build_import_preview or a legacy target preview; merge keeps outline scoped to projectProfile.outline and volumes.' },
       writingRulesPreview: { source: 'previous_step', description: '来自 generate_import_writing_rules_preview 的写作规则预览。' },
     },
     examples: [
@@ -59,13 +59,13 @@ export class MergeImportPreviewsTool implements BaseTool<MergeImportPreviewsInpu
         user: '根据文档只生成剧情大纲和写作规则',
         context: { requestedAssetTypes: ['outline', 'writingRules'] },
         plan: [
-          { tool: 'generate_import_outline_preview', args: { analysis: '{{steps.analyze_source_text.output}}', instruction: '{{context.userMessage}}' } },
+          { tool: 'build_import_preview', args: { analysis: '{{steps.analyze_source_text.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline'] } },
           { tool: 'generate_import_writing_rules_preview', args: { analysis: '{{steps.analyze_source_text.output}}', instruction: '{{context.userMessage}}' } },
           {
             tool: 'merge_import_previews',
             args: {
               requestedAssetTypes: ['outline', 'writingRules'],
-              outlinePreview: '{{steps.generate_import_outline_preview.output}}',
+              outlinePreview: '{{steps.build_import_preview.output}}',
               writingRulesPreview: '{{steps.generate_import_writing_rules_preview.output}}',
             },
           },
@@ -102,12 +102,10 @@ export class MergeImportPreviewsTool implements BaseTool<MergeImportPreviewsInpu
     }
 
     let volumes: ImportPreviewOutput['volumes'] = [];
-    let chapters: ImportPreviewOutput['chapters'] = [];
     if (requested.has('outline')) {
       const outlineRecord = this.asRecord(args.outlinePreview);
       projectProfile.outline = this.optionalScalarText(this.asRecord(outlineRecord.projectProfile).outline);
       volumes = this.normalizeVolumes(outlineRecord.volumes);
-      chapters = this.normalizeChapters(outlineRecord.chapters);
       this.collectRisks(risks, 'outline', args.outlinePreview);
     }
 
@@ -127,7 +125,7 @@ export class MergeImportPreviewsTool implements BaseTool<MergeImportPreviewsInpu
       lorebookEntries,
       writingRules,
       volumes,
-      chapters,
+      chapters: [],
       risks,
     };
   }

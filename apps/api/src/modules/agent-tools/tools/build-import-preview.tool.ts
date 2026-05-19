@@ -96,6 +96,7 @@ export class BuildImportPreviewTool implements BaseTool<BuildImportPreviewInput,
             'You are an AI novel project import agent. Return JSON only, no Markdown.',
             'The document is only an input source. Generate only the asset types requested by requestedAssetTypes.',
             'If an asset type is not requested, leave its array empty and do not place that content in another field.',
+            'For requestedAssetTypes containing outline, extract only projectProfile.outline and volumes. Do not generate chapters or chapter outlines during document import.',
             'writingRules are for writing constraints, forbidden wording, POV/style constraints, and structural rules. Do not put them in lorebookEntries.',
           ].join('\n'),
         },
@@ -265,7 +266,7 @@ export class BuildImportPreviewTool implements BaseTool<BuildImportPreviewInput,
     if (requestedAssetTypes.includes('characters')) keys.push('characters');
     if (requestedAssetTypes.includes('worldbuilding')) keys.push('lorebookEntries');
     if (requestedAssetTypes.includes('writingRules')) keys.push('writingRules');
-    if (requestedAssetTypes.includes('outline')) keys.push('volumes', 'chapters');
+    if (requestedAssetTypes.includes('outline')) keys.push('volumes');
     return keys;
   }
 

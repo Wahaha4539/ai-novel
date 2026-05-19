@@ -222,7 +222,6 @@ function createRegistryWithSelectTool(): ToolRegistryService {
     'build_import_brief',
     'build_import_preview',
     'generate_import_project_profile_preview',
-    'generate_import_outline_preview',
     'generate_import_characters_preview',
     'generate_import_worldbuilding_preview',
     'generate_import_writing_rules_preview',

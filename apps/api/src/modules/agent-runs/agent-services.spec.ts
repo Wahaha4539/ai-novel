@@ -2412,7 +2412,6 @@ test('VCC merge chapter outline previews rejects missing characterExecution', as
 
 const TARGETED_IMPORT_PREVIEW_TOOL_NAMES = [
   'generate_import_project_profile_preview',
-  'generate_import_outline_preview',
   'generate_import_characters_preview',
   'generate_import_worldbuilding_preview',
   'generate_import_writing_rules_preview',
@@ -3704,9 +3703,9 @@ test('Executor records distinguishable costs for every full import target tool',
   );
 
   assert.deepEqual(costs.map((cost) => cost.toolName), TARGETED_IMPORT_PREVIEW_TOOL_NAMES);
-  assert.deepEqual(costs.map((cost) => cost.stepNo), [1, 2, 3, 4, 5]);
+  assert.deepEqual(costs.map((cost) => cost.stepNo), [1, 2, 3, 4]);
   assert.equal(new Set(costs.map((cost) => cost.model)).size, TARGETED_IMPORT_PREVIEW_TOOL_NAMES.length);
-  assert.deepEqual(costs.map((cost) => (cost.tokenUsage as Record<string, number>).total_tokens), [100, 200, 300, 400, 500]);
+  assert.deepEqual(costs.map((cost) => (cost.tokenUsage as Record<string, number>).total_tokens), [100, 200, 300, 400]);
   assert.ok(costs.every((cost) => typeof cost.elapsedMs === 'number'));
 });
 
@@ -3721,7 +3720,7 @@ test('Executor records fallback build_import_preview cost metadata', async () =>
           lorebookEntries: [],
           writingRules: [],
           volumes: [{ volumeNo: 1, title: '第一卷' }],
-          chapters: [{ chapterNo: 1, title: '逃离', outline: '修桥' }],
+          chapters: [],
           risks: [],
         },
         result: {
@@ -3763,6 +3762,7 @@ test('Executor records fallback build_import_preview cost metadata', async () =>
 
   assert.deepEqual((outputs[1] as Record<string, unknown>).requestedAssetTypes, ['outline']);
   assert.equal(((outputs[1] as Record<string, unknown>).characters as unknown[]).length, 0);
+  assert.equal(((outputs[1] as Record<string, unknown>).chapters as unknown[]).length, 0);
   assert.equal(metadata?.executionCost.toolName, 'build_import_preview');
   assert.equal(metadata?.executionCost.model, 'mock-fallback-model');
   assert.deepEqual(metadata?.executionCost.tokenUsage, { prompt_tokens: 21, completion_tokens: 9, total_tokens: 30 });
@@ -4186,8 +4186,9 @@ test('ValidateImportedAssetsTool 生成导入写入前 diff，并标记重复/�
   assert.equal(result.writePreview?.summary.characterSkipCount, 2);
   assert.equal(result.writePreview?.summary.writingRuleCreateCount, 1);
   assert.equal(result.writePreview?.summary.writingRuleSkipCount, 1);
-  assert.equal(result.writePreview?.summary.chapterCreateCount, 1);
-  assert.equal(result.writePreview?.summary.chapterSkipCount, 1);
+  assert.equal(result.writePreview?.summary.chapterCreateCount, 0);
+  assert.equal(result.writePreview?.summary.chapterSkipCount, 0);
+  assert.equal(result.stats.chapterCount, 0);
 });
 
 test('CollectChapterContextTool 生成章节草稿、事实和记忆写入前预览', async () => {
@@ -4869,7 +4870,7 @@ test('AgentRuntime 为文档导入提升 merge_import_previews 输出', () => {
 
   assert.deepEqual(artifacts.map((item) => item.artifactType), ['writing_rules_preview', 'outline_preview', 'import_validation_report']);
   assert.equal(artifacts[0].content, preview.writingRules);
-  assert.deepEqual(artifacts[1].content, { outline: '主线', volumes: preview.volumes, chapters: preview.chapters, risks: preview.risks });
+  assert.deepEqual(artifacts[1].content, { outline: '主线', volumes: preview.volumes, risks: preview.risks });
 });
 
 test('AgentRuntime 为文档导入提升目标 Tool 输出', () => {
@@ -4899,17 +4900,12 @@ test('AgentRuntime 为文档导入提升目标 Tool 输出', () => {
     steps,
   );
 
-  assert.deepEqual(artifacts.map((item) => item.artifactType), ['project_profile_preview', 'characters_preview', 'lorebook_preview', 'writing_rules_preview', 'outline_preview', 'import_validation_report']);
+  assert.deepEqual(artifacts.map((item) => item.artifactType), ['project_profile_preview', 'characters_preview', 'lorebook_preview', 'writing_rules_preview', 'import_validation_report']);
   assert.deepEqual(artifacts[0].content, projectProfilePreview.projectProfile);
   assert.deepEqual(artifacts[1].content, charactersPreview.characters);
   assert.deepEqual(artifacts[2].content, worldbuildingPreview.lorebookEntries);
   assert.deepEqual(artifacts[3].content, writingRulesPreview.writingRules);
-  assert.deepEqual(artifacts[4].content, {
-    outline: outlinePreview.projectProfile.outline,
-    volumes: outlinePreview.volumes,
-    chapters: outlinePreview.chapters,
-    risks: ['标题待确认', '大纲待确认'],
-  });
+  assert.deepEqual(artifacts[4].content, validation);
 });
 
 test('AgentRuntime 为目标 Tool 输出只展示用户选择的产物', () => {
@@ -4929,8 +4925,7 @@ test('AgentRuntime 为目标 Tool 输出只展示用户选择的产物', () => {
 
   const artifacts = runtime.buildPreviewArtifacts('project_import_preview', { 1: outlinePreview }, steps);
 
-  assert.deepEqual(artifacts.map((item) => item.artifactType), ['outline_preview']);
-  assert.deepEqual(artifacts[0].content, { outline: '只看大纲', volumes: outlinePreview.volumes, chapters: outlinePreview.chapters, risks: [] });
+  assert.deepEqual(artifacts.map((item) => item.artifactType), []);
 });
 
 test('AgentRuntime maps continuity preview/validation/persist artifacts', () => {
@@ -9668,7 +9663,7 @@ test('BuildImportPreviewTool normalizes LLM object and array scalar fields', asy
           lorebookEntries: [{ title: { name: 'Sea' }, entryType: ['setting'], content: { summary: 'inverted sea' }, tags: ['sky', { value: 'tide' }] }],
           writingRules: [{ title: { primary: 'No Slang' }, ruleType: ['style'], content: { summary: 'avoid memes' }, severity: 'warn' }],
           volumes: [{ volumeNo: '1', title: { primary: 'First Tide' } }],
-          chapters: [{ chapterNo: '1', volumeNo: '1', title: { primary: 'Escape' }, outline: { summary: 'fix bridge' } }],
+          chapters: [],
           risks: [],
         },
         result: { model: 'mock' },
@@ -9690,7 +9685,7 @@ test('BuildImportPreviewTool normalizes LLM object and array scalar fields', asy
   assert.deepEqual(output.writingRules[0], { title: 'No Slang', ruleType: 'style', content: 'avoid memes', severity: 'warning', appliesFromChapterNo: undefined, appliesToChapterNo: undefined, entityType: undefined, entityRef: undefined, status: 'active' });
   assert.equal(output.projectProfile.outline, undefined);
   assert.equal(output.volumes[0].title, 'First Tide');
-  assert.equal(output.chapters[0].outline, 'fix bridge');
+  assert.equal(output.chapters.length, 0);
 });
 
 test('build_import_preview risks 包装错误可由 LLM 修复', async () => {
@@ -9784,7 +9779,7 @@ test('CrossTargetConsistencyCheckTool 检出角色动机冲突和目标混放', 
   assert.equal(tool.riskLevel, 'low');
   assert.equal(output.valid, true);
   assert.equal(output.summary.status, 'needs_review');
-  assert.ok(output.issues.some((issue) => issue.dimension === 'character_outline' && issue.severity === 'warning' && issue.message.includes('林澈')));
+  assert.equal(output.issues.some((issue) => issue.dimension === 'character_outline'), false);
   assert.ok(output.issues.some((issue) => issue.dimension === 'worldbuilding_writing_rules' && issue.message.includes('写作规则')));
   assert.ok(output.issues.some((issue) => issue.dimension === 'worldbuilding_writing_rules' && issue.message.includes('世界设定')));
 });
@@ -9826,7 +9821,7 @@ test('MergeImportPreviewsTool 单选大纲只合并 outline/volumes/chapters', a
   assert.equal(output.projectProfile.title, undefined);
   assert.equal(output.projectProfile.outline, 'main line');
   assert.equal(output.volumes[0].title, '第一卷');
-  assert.equal(output.chapters[0].outline, '逃离');
+  assert.deepEqual(output.chapters, []);
   assert.deepEqual(output.characters, []);
   assert.deepEqual(output.risks, ['[outline] 章节数量需复核']);
 });
@@ -9852,6 +9847,7 @@ test('MergeImportPreviewsTool 双目标合并并对写作规则去重', async ()
   assert.equal(output.writingRules.length, 1);
   assert.equal(output.writingRules[0].severity, 'warning');
   assert.deepEqual(output.lorebookEntries, []);
+  assert.deepEqual(output.chapters, []);
   assert.ok(output.risks.some((risk) => risk.includes('写作规则存在同名预览')));
 });
 
@@ -9875,6 +9871,7 @@ test('MergeImportPreviewsTool 全套合并并对角色和世界设定去重', as
   assert.equal(output.characters.length, 1);
   assert.equal(output.lorebookEntries.length, 1);
   assert.equal(output.writingRules.length, 1);
+  assert.deepEqual(output.chapters, []);
   assert.ok(output.risks.some((risk) => risk.includes('角色存在同名预览')));
   assert.ok(output.risks.some((risk) => risk.includes('世界设定存在同名预览')));
 });
@@ -9969,9 +9966,9 @@ test('PersistProjectAssetsTool normalizes legacy object and array scalar fields 
   assert.equal(createdWritingRules[0].title, 'No Modern Slang');
   assert.equal(createdWritingRules[0].severity, 'warning');
   assert.equal(upsertedVolumes[0].create.title, 'First Tide');
-  assert.equal(createdChapters[0].title, 'Escape');
-  assert.equal(createdChapters[0].outline, 'fix bridge');
+  assert.equal(createdChapters.length, 0);
   assert.equal(result.characterCreatedCount, 1);
+  assert.equal(result.chapterCreatedCount, 0);
 });
 
 test('PersistProjectAssetsTool 按 requestedAssetTypes 阻止未选择资产写入', async () => {
@@ -10047,11 +10044,11 @@ test('PersistProjectAssetsTool 按 requestedAssetTypes 阻止未选择资产写�
   assert.equal(createdLorebookEntries.length, 0);
   assert.equal(createdWritingRules.length, 0);
   assert.equal(upsertedVolumes.length, 1);
-  assert.equal(createdChapters.length, 1);
+  assert.equal(createdChapters.length, 0);
   assert.equal(result.characterCreatedCount, 0);
   assert.equal(result.lorebookCreatedCount, 0);
   assert.equal(result.writingRuleCreatedCount, 0);
-  assert.equal(result.chapterCreatedCount, 1);
+  assert.equal(result.chapterCreatedCount, 0);
 });
 
 test('Planner 归一化 LLM Plan 时强制使用 act mode', () => {
@@ -10130,7 +10127,7 @@ test('Planner 为分目标导入计划补齐 merge 后校验和审批写入步�
     list: () => [
       createTool({ name: 'read_source_document', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'analyze_source_text', requiresApproval: false, sideEffects: [] }),
-      createTool({ name: 'generate_import_outline_preview', requiresApproval: false, sideEffects: [] }),
+      createTool({ name: 'build_import_preview', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'generate_import_writing_rules_preview', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'merge_import_previews', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'validate_imported_assets', requiresApproval: false, sideEffects: [] }),
@@ -10150,7 +10147,7 @@ test('Planner 为分目标导入计划补齐 merge 后校验和审批写入步�
       steps: [
         { stepNo: 1, name: '读取文档', tool: 'read_source_document', mode: 'act', requiresApproval: false, args: { attachmentUrl: '{{context.attachments.0.url}}' } },
         { stepNo: 2, name: '分析文档', tool: 'analyze_source_text', mode: 'act', requiresApproval: false, args: { sourceText: '{{steps.1.output.sourceText}}' } },
-        { stepNo: 3, name: '生成大纲预览', tool: 'generate_import_outline_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
+        { stepNo: 3, name: '生成导入预览', tool: 'build_import_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}', requestedAssetTypes: ['outline', 'writingRules'] } },
         { stepNo: 4, name: '生成写作规则预览', tool: 'generate_import_writing_rules_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
         { stepNo: 5, name: '合并预览', tool: 'merge_import_previews', mode: 'act', requiresApproval: false, args: { requestedAssetTypes: ['outline', 'writingRules'], outlinePreview: '{{steps.3.output}}', writingRulesPreview: '{{steps.4.output}}' } },
       ],
@@ -10158,12 +10155,12 @@ test('Planner 为分目标导入计划补齐 merge 后校验和审批写入步�
     { taskType: 'general', summary: 'fallback', assumptions: [], risks: [] },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'generate_import_outline_preview', 'generate_import_writing_rules_preview', 'merge_import_previews', 'validate_imported_assets', 'persist_project_assets']);
-  assert.deepEqual(plan.steps[4].args, { requestedAssetTypes: ['outline', 'writingRules'], outlinePreview: '{{steps.3.output}}', writingRulesPreview: '{{steps.4.output}}' });
-  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.5.output}}' });
-  assert.deepEqual(plan.steps[6].args, { preview: '{{steps.5.output}}' });
-  assert.equal(plan.steps[6].requiresApproval, true);
-  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [7]);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline', 'writingRules'] });
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.equal(plan.steps[4].requiresApproval, true);
+  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [5]);
 });
 
 test('Planner 按结构化 requestedAssetTypes 裁掉未选择的导入目标 Tool', () => {
@@ -10171,7 +10168,7 @@ test('Planner 按结构化 requestedAssetTypes 裁掉未选择的导入目标 To
     list: () => [
       createTool({ name: 'read_source_document', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'analyze_source_text', requiresApproval: false, sideEffects: [] }),
-      createTool({ name: 'generate_import_outline_preview', requiresApproval: false, sideEffects: [] }),
+      createTool({ name: 'build_import_preview', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'generate_import_characters_preview', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'merge_import_previews', requiresApproval: false, sideEffects: [] }),
       createTool({ name: 'validate_imported_assets', requiresApproval: false, sideEffects: [] }),
@@ -10191,7 +10188,7 @@ test('Planner 按结构化 requestedAssetTypes 裁掉未选择的导入目标 To
       steps: [
         { stepNo: 1, name: '读取文档', tool: 'read_source_document', mode: 'act', requiresApproval: false, args: { attachmentUrl: '{{context.attachments.0.url}}' } },
         { stepNo: 2, name: '分析文档', tool: 'analyze_source_text', mode: 'act', requiresApproval: false, args: { sourceText: '{{steps.1.output.sourceText}}' } },
-        { stepNo: 3, name: '生成大纲预览', tool: 'generate_import_outline_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
+        { stepNo: 3, name: '生成导入预览', tool: 'build_import_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}', requestedAssetTypes: ['outline', 'characters'] } },
         { stepNo: 4, name: '错误生成角色预览', tool: 'generate_import_characters_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
         { stepNo: 5, name: '合并预览', tool: 'merge_import_previews', mode: 'act', requiresApproval: false, args: { requestedAssetTypes: ['outline', 'characters'], outlinePreview: '{{steps.3.output}}', charactersPreview: '{{steps.4.output}}' } },
         { stepNo: 6, name: '校验预览', tool: 'validate_imported_assets', mode: 'act', requiresApproval: false, args: { preview: '{{steps.5.output}}' } },
@@ -10202,11 +10199,11 @@ test('Planner 按结构化 requestedAssetTypes 裁掉未选择的导入目标 To
     { session: { requestedAssetTypes: ['outline'] } },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'generate_import_outline_preview', 'merge_import_previews', 'validate_imported_assets', 'persist_project_assets']);
-  assert.deepEqual(plan.steps[3].args, { requestedAssetTypes: ['outline'], outlinePreview: '{{steps.3.output}}' });
-  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.4.output}}' });
-  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.4.output}}' });
-  assert.equal(plan.steps[5].requiresApproval, true);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline'] });
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.equal(plan.steps[4].requiresApproval, true);
 });
 
 test('Planner 单选大纲只编排对应目标 Tool', () => {
@@ -10230,16 +10227,14 @@ test('Planner 单选大纲只编排对应目标 Tool', () => {
     { session: { requestedAssetTypes: ['outline'] } },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_brief', 'generate_import_outline_preview', 'merge_import_previews', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
-  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline'], projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[3].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[4].args, { requestedAssetTypes: ['outline'], outlinePreview: '{{steps.4.output}}' });
-  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.5.output}}', instruction: '{{context.userMessage}}' });
-  assert.deepEqual(plan.steps[6].args, { preview: '{{steps.5.output}}' });
-  assert.deepEqual(plan.steps[7].args, { preview: '{{steps.5.output}}' });
-  assert.equal(plan.steps[7].requiresApproval, true);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline'] });
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}', instruction: '{{context.userMessage}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.3.output}}' });
+  assert.equal(plan.steps[5].requiresApproval, true);
   assert.deepEqual(plan.requiredApprovals[0].target?.tools, ['persist_project_assets']);
-  assert.equal(plan.steps.some((step) => ['generate_import_characters_preview', 'generate_import_worldbuilding_preview', 'generate_import_writing_rules_preview', 'build_import_preview'].includes(step.tool)), false);
+  assert.equal(plan.steps.some((step) => ['generate_import_characters_preview', 'generate_import_worldbuilding_preview', 'generate_import_writing_rules_preview', 'build_import_brief', 'merge_import_previews'].includes(step.tool)), false);
 });
 
 test('Planner 替换 fallback 时保持 validate 后审批写入顺序', () => {
@@ -10266,13 +10261,13 @@ test('Planner 替换 fallback 时保持 validate 后审批写入顺序', () => {
     { session: { requestedAssetTypes: ['outline'] } },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_brief', 'generate_import_outline_preview', 'merge_import_previews', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
-  assert.deepEqual(plan.steps[3].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.5.output}}', instruction: '{{context.userMessage}}' });
-  assert.deepEqual(plan.steps[6].args, { preview: '{{steps.5.output}}' });
-  assert.deepEqual(plan.steps[7].args, { preview: '{{steps.5.output}}' });
-  assert.equal(plan.steps[7].requiresApproval, true);
-  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [8]);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', requestedAssetTypes: ['outline'], instruction: '{{context.userMessage}}' });
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}', instruction: '{{context.userMessage}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.3.output}}' });
+  assert.equal(plan.steps[5].requiresApproval, true);
+  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [6]);
 });
 
 test('Planner 双选大纲和写作规则只编排两个对应目标 Tool', () => {
@@ -10296,16 +10291,13 @@ test('Planner 双选大纲和写作规则只编排两个对应目标 Tool', () =
     { session: { requestedAssetTypes: ['outline', 'writingRules'] } },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_brief', 'generate_import_outline_preview', 'generate_import_writing_rules_preview', 'merge_import_previews', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
-  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline', 'writingRules'], projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[3].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[4].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[5].args, { requestedAssetTypes: ['outline', 'writingRules'], outlinePreview: '{{steps.4.output}}', writingRulesPreview: '{{steps.5.output}}' });
-  assert.deepEqual(plan.steps[6].args, { preview: '{{steps.6.output}}', instruction: '{{context.userMessage}}' });
-  assert.deepEqual(plan.steps[7].args, { preview: '{{steps.6.output}}' });
-  assert.deepEqual(plan.steps[8].args, { preview: '{{steps.6.output}}' });
-  assert.equal(plan.steps[8].requiresApproval, true);
-  assert.equal(plan.steps.some((step) => ['generate_import_project_profile_preview', 'generate_import_characters_preview', 'generate_import_worldbuilding_preview', 'build_import_preview'].includes(step.tool)), false);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline', 'writingRules'] });
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}', instruction: '{{context.userMessage}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.3.output}}' });
+  assert.equal(plan.steps[5].requiresApproval, true);
+  assert.equal(plan.steps.some((step) => ['generate_import_project_profile_preview', 'generate_import_characters_preview', 'generate_import_worldbuilding_preview', 'generate_import_writing_rules_preview', 'build_import_brief', 'merge_import_previews'].includes(step.tool)), false);
 });
 
 test('Planner 全套目标可编排五个专用导入 Tool', () => {
@@ -10333,13 +10325,7 @@ test('Planner 全套目标可编排五个专用导入 Tool', () => {
   assert.deepEqual(plan.steps.map((step) => step.tool), [
     'read_source_document',
     'analyze_source_text',
-    'build_import_brief',
-    'generate_import_project_profile_preview',
-    'generate_import_outline_preview',
-    'generate_import_characters_preview',
-    'generate_import_worldbuilding_preview',
-    'generate_import_writing_rules_preview',
-    'merge_import_previews',
+    'build_import_preview',
     'cross_target_consistency_check',
     'validate_imported_assets',
     'persist_project_assets',
@@ -10348,25 +10334,11 @@ test('Planner 全套目标可编排五个专用导入 Tool', () => {
     analysis: '{{steps.2.output}}',
     instruction: '{{context.userMessage}}',
     requestedAssetTypes,
-    projectContext: '{{context.project}}',
   });
-  assert.deepEqual(plan.steps[3].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[4].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[5].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[6].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[7].args, { analysis: '{{steps.2.output}}', importBrief: '{{steps.3.output}}', instruction: '{{context.userMessage}}', projectContext: '{{context.project}}' });
-  assert.deepEqual(plan.steps[8].args, {
-    requestedAssetTypes,
-    projectProfilePreview: '{{steps.4.output}}',
-    outlinePreview: '{{steps.5.output}}',
-    charactersPreview: '{{steps.6.output}}',
-    worldbuildingPreview: '{{steps.7.output}}',
-    writingRulesPreview: '{{steps.8.output}}',
-  });
-  assert.deepEqual(plan.steps[9].args, { preview: '{{steps.9.output}}', instruction: '{{context.userMessage}}' });
-  assert.deepEqual(plan.steps[10].args, { preview: '{{steps.9.output}}' });
-  assert.deepEqual(plan.steps[11].args, { preview: '{{steps.9.output}}' });
-  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [12]);
+  assert.deepEqual(plan.steps[3].args, { preview: '{{steps.3.output}}', instruction: '{{context.userMessage}}' });
+  assert.deepEqual(plan.steps[4].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.steps[5].args, { preview: '{{steps.3.output}}' });
+  assert.deepEqual(plan.requiredApprovals[0].target?.stepNos, [6]);
 });
 
 test('Planner quick importPreviewMode prefers build_import_preview even when target tools are available', () => {
@@ -10385,7 +10357,7 @@ test('Planner quick importPreviewMode prefers build_import_preview even when tar
       steps: [
         { stepNo: 1, name: 'Read', tool: 'read_source_document', mode: 'act', requiresApproval: false, args: { attachmentUrl: '{{context.attachments.0.url}}' } },
         { stepNo: 2, name: 'Analyze', tool: 'analyze_source_text', mode: 'act', requiresApproval: false, args: { sourceText: '{{steps.1.output.sourceText}}' } },
-        { stepNo: 3, name: 'Outline', tool: 'generate_import_outline_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
+        { stepNo: 3, name: 'Preview', tool: 'build_import_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}', requestedAssetTypes } },
         { stepNo: 4, name: 'Rules', tool: 'generate_import_writing_rules_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.2.output}}' } },
         { stepNo: 5, name: 'Merge', tool: 'merge_import_previews', mode: 'act', requiresApproval: false, args: { requestedAssetTypes, outlinePreview: '{{steps.3.output}}', writingRulesPreview: '{{steps.4.output}}' } },
       ],
@@ -10400,7 +10372,7 @@ test('Planner quick importPreviewMode prefers build_import_preview even when tar
   assert.equal(plan.steps[5].requiresApproval, true);
 });
 
-test('Planner auto importPreviewMode uses deep for one or two targets', () => {
+test('Planner auto importPreviewMode falls back to build_import_preview for outline import', () => {
   const tools = createProjectImportToolRegistry();
   const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), {} as LlmGatewayService) as unknown as {
     validateAndNormalizeLlmPlan: (data: unknown, baseline: { taskType: string; summary: string; assumptions: string[]; risks: string[] }, context?: unknown) => ImportPlannerTestPlan;
@@ -10421,8 +10393,8 @@ test('Planner auto importPreviewMode uses deep for one or two targets', () => {
     { session: { requestedAssetTypes: ['outline'], importPreviewMode: 'auto' } },
   );
 
-  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_brief', 'generate_import_outline_preview', 'merge_import_previews', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
-  assert.equal(plan.steps.some((step) => step.tool === 'build_import_preview'), false);
+  assert.deepEqual(plan.steps.map((step) => step.tool), ['read_source_document', 'analyze_source_text', 'build_import_preview', 'cross_target_consistency_check', 'validate_imported_assets', 'persist_project_assets']);
+  assert.deepEqual(plan.steps[2].args, { analysis: '{{steps.2.output}}', instruction: '{{context.userMessage}}', requestedAssetTypes: ['outline'] });
 });
 
 test('Planner auto importPreviewMode uses quick fallback for more than two targets', () => {
@@ -11379,9 +11351,9 @@ test('ASP-P7-002 import bundle scopes tools by mode and requested assets', () =>
   const route = { domain: 'import' as const, intent: 'project_import_preview' };
 
   const deepOutline = createRegistry().resolveForRoute(route, { session: { requestedAssetTypes: ['outline'], importPreviewMode: 'deep' } } as AgentContextV2);
-  assert.ok(deepOutline.strictToolNames.includes('generate_import_outline_preview'));
-  assert.ok(deepOutline.strictToolNames.includes('merge_import_previews'));
-  assert.ok(!deepOutline.strictToolNames.includes('build_import_preview'));
+  assert.ok(deepOutline.strictToolNames.includes('build_import_preview'));
+  assert.ok(!deepOutline.strictToolNames.includes('generate_import_outline_preview'));
+  assert.ok(!deepOutline.strictToolNames.includes('merge_import_previews'));
   assert.ok(!deepOutline.strictToolNames.includes('generate_import_characters_preview'));
 
   const quickFull = createRegistry().resolveForRoute(route, { session: { requestedAssetTypes: ['projectProfile', 'outline', 'characters', 'worldbuilding', 'writingRules'], importPreviewMode: 'quick' } } as AgentContextV2);
@@ -11390,14 +11362,12 @@ test('ASP-P7-002 import bundle scopes tools by mode and requested assets', () =>
   assert.ok(!quickFull.strictToolNames.includes('generate_import_outline_preview'));
 
   const autoDual = createRegistry().resolveForRoute(route, { session: { requestedAssetTypes: ['outline', 'writingRules'], importPreviewMode: 'auto' } } as AgentContextV2);
-  assert.ok(autoDual.strictToolNames.includes('generate_import_outline_preview'));
-  assert.ok(autoDual.strictToolNames.includes('generate_import_writing_rules_preview'));
+  assert.ok(autoDual.strictToolNames.includes('build_import_preview'));
+  assert.ok(!autoDual.strictToolNames.includes('generate_import_outline_preview'));
+  assert.ok(!autoDual.strictToolNames.includes('generate_import_writing_rules_preview'));
   assert.ok(!autoDual.strictToolNames.includes('generate_import_characters_preview'));
 
-  assert.throws(
-    () => createRegistry(allBundleToolNames.filter((name) => name !== 'generate_import_outline_preview')).resolveForRoute(route, { session: { requestedAssetTypes: ['outline'], importPreviewMode: 'deep' } } as AgentContextV2),
-    /ToolBundle import\.project_assets references unregistered tools: generate_import_outline_preview/,
-  );
+  assert.equal(allBundleToolNames.includes('generate_import_outline_preview'), false);
 });
 
 test('ASP-P7-003 quality timeline and worldbuilding bundles stay isolated', () => {
@@ -12434,7 +12404,7 @@ test('ASP-P4-003 import scoped plan rejects expanded asset targets', async () =>
           steps: [
             { stepNo: 1, name: 'Analyze', tool: 'analyze_source_text', mode: 'act', requiresApproval: false, args: { sourceText: '{{context.session.selectedText}}' } },
             { stepNo: 2, name: 'Brief', tool: 'build_import_brief', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.1.output}}', requestedAssetTypes: ['outline', 'characters'] } },
-            { stepNo: 3, name: 'Outline', tool: 'generate_import_outline_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.1.output}}', importBrief: '{{steps.2.output}}' } },
+            { stepNo: 3, name: 'Preview', tool: 'build_import_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.1.output}}', requestedAssetTypes: ['outline', 'characters'] } },
             { stepNo: 4, name: 'Characters', tool: 'generate_import_characters_preview', mode: 'act', requiresApproval: false, args: { analysis: '{{steps.1.output}}', importBrief: '{{steps.2.output}}' } },
             { stepNo: 5, name: 'Merge', tool: 'merge_import_previews', mode: 'act', requiresApproval: false, args: { requestedAssetTypes: ['outline', 'characters'], outlinePreview: '{{steps.3.output}}', charactersPreview: '{{steps.4.output}}' } },
             { stepNo: 6, name: 'Validate', tool: 'validate_imported_assets', mode: 'act', requiresApproval: false, args: { preview: '{{steps.5.output}}' } },
@@ -12451,7 +12421,6 @@ test('ASP-P4-003 import scoped plan rejects expanded asset targets', async () =>
     'build_import_brief',
     'build_import_preview',
     'generate_import_project_profile_preview',
-    'generate_import_outline_preview',
     'generate_import_characters_preview',
     'generate_import_worldbuilding_preview',
     'generate_import_writing_rules_preview',
@@ -18136,11 +18105,11 @@ test('AppModule compiles with phase4 CRUD and phase5 quality modules registered'
   assert.match(volumeOutlinePersistManifest.whenNotToUse.join(' | '), /章节细纲|persist_outline/);
   const targetedImportTools = [
     ['generate_import_project_profile_preview', /项目资料|作品资料|书名/],
-    ['generate_import_outline_preview', /剧情大纲|卷章结构|章节规划/],
     ['generate_import_characters_preview', /角色|人设|人物关系/],
     ['generate_import_worldbuilding_preview', /世界设定|地点|势力|规则/],
     ['generate_import_writing_rules_preview', /写作规则|文风|视角|节奏/],
   ] as const;
+  assert.equal(registry.get('generate_import_outline_preview'), undefined);
   for (const [toolName, targetPattern] of targetedImportTools) {
     assert.ok(registry.get(toolName));
     const manifest = manifests.find((item) => item.name === toolName);
@@ -18265,7 +18234,7 @@ test('AgentRuntime importTargetRegeneration writingRules creates scoped plan ver
   assert.deepEqual(steps[0].args.importBrief, importBriefOutput);
   assert.deepEqual(steps[1].args.requestedAssetTypes, ['projectProfile', 'outline', 'characters', 'worldbuilding', 'writingRules']);
   assert.deepEqual(steps[1].args.projectProfilePreview, projectProfilePreview);
-  assert.deepEqual(steps[1].args.outlinePreview, outlinePreview);
+  assert.deepEqual(steps[1].args.outlinePreview, { projectProfile: { outline: 'Old outline' }, volumes: outlinePreview.volumes, chapters: [], risks: [] });
   assert.deepEqual(steps[1].args.charactersPreview, charactersPreview);
   assert.deepEqual(steps[1].args.worldbuildingPreview, worldbuildingPreview);
   assert.equal(steps[1].args.writingRulesPreview, '{{steps.1.output}}');

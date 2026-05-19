@@ -19,16 +19,17 @@ export interface RawPlanValidatorInput {
   selectedBundle?: SelectedToolBundle;
 }
 
-const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Record<ImportAssetType, string> = {
+const LEGACY_IMPORT_OUTLINE_TOOL = 'generate_import_outline_preview';
+
+const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Partial<Record<ImportAssetType, string>> = {
   projectProfile: 'generate_import_project_profile_preview',
-  outline: 'generate_import_outline_preview',
   characters: 'generate_import_characters_preview',
   worldbuilding: 'generate_import_worldbuilding_preview',
   writingRules: 'generate_import_writing_rules_preview',
 };
 
 const IMPORT_TARGET_ASSET_BY_TOOL = new Map<string, ImportAssetType>(
-  Object.entries(IMPORT_TARGET_TOOL_BY_ASSET_TYPE).map(([assetType, tool]) => [tool, assetType as ImportAssetType]),
+  Object.entries(IMPORT_TARGET_TOOL_BY_ASSET_TYPE).flatMap(([assetType, tool]) => (tool ? [[tool, assetType as ImportAssetType]] : [])),
 );
 
 const WRITE_TOOL_NAMES = new Set([
@@ -388,6 +389,9 @@ export class PlanValidatorService {
 
   private assertImportScope(plan: AgentPlanSpec, route?: RouteDecision, context?: AgentContextV2): void {
     if (route?.domain !== 'import') return;
+    if (plan.steps.some((step) => step.tool === LEGACY_IMPORT_OUTLINE_TOOL)) {
+      throw new Error('PlanValidator blocked legacy outline import tool; use build_import_preview for outline document import.');
+    }
     const requestedAssetTypes = this.importAssetTypes(context?.session.requestedAssetTypes);
     if (!requestedAssetTypes.length) return;
     const requested = new Set(requestedAssetTypes);

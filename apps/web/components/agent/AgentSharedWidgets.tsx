@@ -89,10 +89,10 @@ export const PROJECT_IMPORT_TARGET_SOURCES = [
   {
     assetType: 'outline',
     label: PROJECT_IMPORT_ASSET_LABELS.outline,
-    tool: 'generate_import_outline_preview',
+    tool: 'build_import_preview',
     artifactType: 'outline_preview',
-    purpose: '生成卷结构、章节规划、冲突、钩子和字数建议。',
-    frontendSurface: '剧情大纲 / 卷与章节列表',
+    purpose: '导入项目主线和分卷梗概，不生成章节细纲。',
+    frontendSurface: '剧情大纲 / 分卷梗概',
   },
   {
     assetType: 'characters',
@@ -490,7 +490,7 @@ export function approvalRiskSummary(plan: AgentPlanPayload | undefined, approved
     const scope = writeInfo.projectImportAssetLabels.length ? writeInfo.projectImportAssetLabels.join('、') : '当前导入预览中的项目资产';
     summaries.push(`项目资产写入：确认后会按当前计划范围写入 ${scope}。`);
   } else if (requiredTools.includes('persist_outline')) {
-    summaries.push('项目资产写入：确认后会新增或更新剧情大纲、卷和章节规划。');
+    summaries.push('项目资产写入：确认后会新增或更新剧情大纲和章节细纲。');
   }
   if (requiredTools.includes('persist_volume_character_candidates')) {
     summaries.push('角色候选写入：确认后会把已审批的卷级角色候选写入正式角色表，可同时创建关系边；章节临时角色不会写入。');

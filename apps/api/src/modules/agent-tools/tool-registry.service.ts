@@ -22,7 +22,6 @@ import { GenerateChapterOutlineBatchPreviewTool, MergeChapterOutlineBatchPreview
 import { GenerateChapterOutlinePreviewTool, MergeChapterOutlinePreviewsTool } from './tools/chapter-outline-preview-tools.tool';
 import { ApplyChapterPassageRevisionTool, ReviseChapterPassagePreviewTool } from './tools/chapter-passage-revision.tool';
 import { GenerateImportCharactersPreviewTool } from './tools/generate-import-characters-preview.tool';
-import { GenerateImportOutlinePreviewTool } from './tools/generate-import-outline-preview.tool';
 import { GenerateImportProjectProfilePreviewTool } from './tools/generate-import-project-profile-preview.tool';
 import { GenerateImportWorldbuildingPreviewTool } from './tools/generate-import-worldbuilding-preview.tool';
 import { GenerateImportWritingRulesPreviewTool } from './tools/generate-import-writing-rules-preview.tool';
@@ -145,7 +144,6 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
-    private readonly generateImportOutlinePreviewTool: GenerateImportOutlinePreviewTool,
     private readonly generateImportCharactersPreviewTool: GenerateImportCharactersPreviewTool,
     private readonly generateImportWorldbuildingPreviewTool: GenerateImportWorldbuildingPreviewTool,
     private readonly generateImportWritingRulesPreviewTool: GenerateImportWritingRulesPreviewTool,
@@ -225,7 +223,6 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);
-    this.register(this.generateImportOutlinePreviewTool);
     this.register(this.generateImportCharactersPreviewTool);
     this.register(this.generateImportWorldbuildingPreviewTool);
     this.register(this.generateImportWritingRulesPreviewTool);

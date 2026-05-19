@@ -3,9 +3,10 @@ import type { AgentContextV2 } from '../../agent-context-builder.service';
 
 type ImportAssetType = NonNullable<AgentContextV2['session']['requestedAssetTypes']>[number];
 
-const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Record<ImportAssetType, string> = {
+const IMPORT_ASSET_TYPES: ImportAssetType[] = ['projectProfile', 'outline', 'characters', 'worldbuilding', 'writingRules'];
+
+const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Partial<Record<ImportAssetType, string>> = {
   projectProfile: 'generate_import_project_profile_preview',
-  outline: 'generate_import_outline_preview',
   characters: 'generate_import_characters_preview',
   worldbuilding: 'generate_import_worldbuilding_preview',
   writingRules: 'generate_import_writing_rules_preview',
@@ -44,7 +45,6 @@ export const importToolBundles: ToolBundleDefinition[] = [
       'build_import_brief',
       'build_import_preview',
       'generate_import_project_profile_preview',
-      'generate_import_outline_preview',
       'generate_import_characters_preview',
       'generate_import_worldbuilding_preview',
       'generate_import_writing_rules_preview',
@@ -57,7 +57,8 @@ export const importToolBundles: ToolBundleDefinition[] = [
     deniedToolNames: ['write_chapter', 'write_chapter_series', 'persist_outline'],
     plannerGuidance: [
       'Never expand requestedAssetTypes beyond the route or session scope.',
-      'Use target-specific preview tools for deep targeted imports and merge before validation.',
+      'Outline document import is handled by build_import_preview, scoped to projectProfile.outline and volumes; do not use a dedicated outline import tool or generate chapters.',
+      'Use target-specific preview tools for deep targeted imports only when every requested target has a registered target tool, then merge before validation.',
     ],
   },
 ];
@@ -69,17 +70,21 @@ export function selectImportProjectAssetsStrictTools(context?: AgentContextV2): 
     ? 'deep'
     : 'quick';
   if (effectiveMode === 'quick' || !requestedAssetTypes.length) return [...IMPORT_QUICK_STRICT_TOOLS];
+  const targetTools = requestedAssetTypes
+    .map((assetType) => IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType])
+    .filter((tool): tool is string => Boolean(tool));
+  if (targetTools.length !== requestedAssetTypes.length) return [...IMPORT_QUICK_STRICT_TOOLS];
   return [
     ...IMPORT_DEEP_COMMON_STRICT_TOOLS,
-    ...requestedAssetTypes.map((assetType) => IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType]),
+    ...targetTools,
     ...IMPORT_DEEP_FINAL_STRICT_TOOLS,
   ];
 }
 
 function importAssetTypes(value: unknown): ImportAssetType[] {
-  const allowed = new Set(Object.keys(IMPORT_TARGET_TOOL_BY_ASSET_TYPE));
+  const allowed = new Set(IMPORT_ASSET_TYPES);
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((item): item is ImportAssetType => typeof item === 'string' && allowed.has(item)))];
+  return [...new Set(value.filter((item): item is ImportAssetType => typeof item === 'string' && allowed.has(item as ImportAssetType)))];
 }
 
 function importPreviewMode(value: unknown): AgentContextV2['session']['importPreviewMode'] {

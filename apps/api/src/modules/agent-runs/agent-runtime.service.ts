@@ -31,9 +31,8 @@ type ProjectImportAssetType = 'projectProfile' | 'outline' | 'characters' | 'wor
 const PROJECT_IMPORT_ASSET_TYPES: ProjectImportAssetType[] = ['projectProfile', 'outline', 'characters', 'worldbuilding', 'writingRules'];
 const CROSS_TARGET_CONSISTENCY_CHECK_TOOL = 'cross_target_consistency_check';
 
-const PROJECT_IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Record<ProjectImportAssetType, string> = {
+const PROJECT_IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Partial<Record<ProjectImportAssetType, string>> = {
   projectProfile: 'generate_import_project_profile_preview',
-  outline: 'generate_import_outline_preview',
   characters: 'generate_import_characters_preview',
   worldbuilding: 'generate_import_worldbuilding_preview',
   writingRules: 'generate_import_writing_rules_preview',
@@ -41,7 +40,6 @@ const PROJECT_IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Record<ProjectImportAssetType, s
 
 const PROJECT_IMPORT_TARGET_TOOL_ASSET_TYPE: Record<string, ProjectImportAssetType> = {
   generate_import_project_profile_preview: 'projectProfile',
-  generate_import_outline_preview: 'outline',
   generate_import_characters_preview: 'characters',
   generate_import_worldbuilding_preview: 'worldbuilding',
   generate_import_writing_rules_preview: 'writingRules',
@@ -883,7 +881,19 @@ export class AgentRuntimeService {
     instruction: string;
     projectContext?: unknown;
   }): AgentPlanSpec['steps'] {
-    const targetTool = PROJECT_IMPORT_TARGET_TOOL_BY_ASSET_TYPE[input.assetType];
+    const targetTool = PROJECT_IMPORT_TARGET_TOOL_BY_ASSET_TYPE[input.assetType] ?? 'build_import_preview';
+    const targetArgs = targetTool === 'build_import_preview'
+      ? {
+        analysis: input.analysis,
+        instruction: input.instruction,
+        requestedAssetTypes: [input.assetType],
+      }
+      : this.removeUndefinedArgs({
+        analysis: input.analysis,
+        importBrief: input.importBrief,
+        instruction: input.instruction,
+        projectContext: input.projectContext,
+      });
     const targetStep: AgentPlanSpec['steps'][number] = {
       id: targetTool,
       stepNo: 1,
@@ -892,12 +902,7 @@ export class AgentRuntimeService {
       tool: targetTool,
       mode: 'act',
       requiresApproval: false,
-      args: this.removeUndefinedArgs({
-        analysis: input.analysis,
-        importBrief: input.importBrief,
-        instruction: input.instruction,
-        projectContext: input.projectContext,
-      }),
+      args: targetArgs,
     };
 
     const mergeArgs: Record<string, unknown> = { requestedAssetTypes: input.requestedAssetTypes };
@@ -975,7 +980,7 @@ export class AgentRuntimeService {
     if (assetType === 'projectProfile') return { projectProfile: this.projectProfileWithoutOutline(preview.projectProfile), risks };
     if (assetType === 'outline') {
       const profile = this.asRecord(preview.projectProfile);
-      return { projectProfile: this.removeUndefinedArgs({ outline: profile.outline }), volumes: preview.volumes ?? [], chapters: preview.chapters ?? [], risks };
+      return { projectProfile: this.removeUndefinedArgs({ outline: profile.outline }), volumes: preview.volumes ?? [], chapters: [], risks };
     }
     if (assetType === 'characters') return { characters: preview.characters ?? [], risks };
     if (assetType === 'worldbuilding') return { lorebookEntries: preview.lorebookEntries ?? [], risks };
@@ -998,7 +1003,7 @@ export class AgentRuntimeService {
     const profile = this.asRecord(record.projectProfile);
     const inferred: ProjectImportAssetType[] = [];
     if (['title', 'genre', 'theme', 'tone', 'logline', 'synopsis'].some((key) => profile[key] !== undefined)) inferred.push('projectProfile');
-    if (profile.outline !== undefined || (Array.isArray(record.volumes) && record.volumes.length) || (Array.isArray(record.chapters) && record.chapters.length)) inferred.push('outline');
+    if (profile.outline !== undefined || (Array.isArray(record.volumes) && record.volumes.length)) inferred.push('outline');
     if (Array.isArray(record.characters) && record.characters.length) inferred.push('characters');
     if (Array.isArray(record.lorebookEntries) && record.lorebookEntries.length) inferred.push('worldbuilding');
     if (Array.isArray(record.writingRules) && record.writingRules.length) inferred.push('writingRules');
@@ -1552,7 +1557,7 @@ export class AgentRuntimeService {
       ...(this.shouldShowImportArtifact(preview, 'characters') ? [{ artifactType: 'characters_preview', title: '角色预览', content: preview?.characters ?? [] }] : []),
       ...(this.shouldShowImportArtifact(preview, 'worldbuilding') ? [{ artifactType: 'lorebook_preview', title: '设定预览', content: preview?.lorebookEntries ?? [] }] : []),
       ...(this.shouldShowImportArtifact(preview, 'writingRules') ? [{ artifactType: 'writing_rules_preview', title: '写作规则预览', content: preview?.writingRules ?? [] }] : []),
-      ...(this.shouldShowImportArtifact(preview, 'outline') ? [{ artifactType: 'outline_preview', title: '卷与章节预览', content: this.removeUndefinedArgs({ outline: this.asRecord(preview?.projectProfile).outline, volumes: preview?.volumes ?? [], chapters: preview?.chapters ?? [], risks: preview?.risks ?? [] }) }] : []),
+      ...(this.shouldShowImportArtifact(preview, 'outline') ? [{ artifactType: 'outline_preview', title: '剧情大纲预览', content: this.removeUndefinedArgs({ outline: this.asRecord(preview?.projectProfile).outline, volumes: preview?.volumes ?? [], risks: preview?.risks ?? [] }) }] : []),
       ...(validation ? [{ artifactType: 'import_validation_report', title: '导入校验报告', content: validation }] : []),
       ...(persist ? [{ artifactType: 'import_persist_result', title: '导入写入结果', content: persist }] : []),
     ];
@@ -1579,7 +1584,7 @@ export class AgentRuntimeService {
       if (assetType === 'outline') {
         preview.projectProfile = { ...this.asRecord(preview.projectProfile), ...this.asRecord(output.projectProfile) };
         preview.volumes = output.volumes;
-        preview.chapters = output.chapters;
+        preview.chapters = [];
       }
       if (assetType === 'characters') preview.characters = output.characters;
       if (assetType === 'worldbuilding') preview.lorebookEntries = output.lorebookEntries;

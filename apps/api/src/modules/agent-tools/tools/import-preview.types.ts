@@ -40,7 +40,7 @@ export function filterImportPreviewByAssetTypes(preview: ImportPreviewOutput): I
     lorebookEntries: requested.has('worldbuilding') ? preview.lorebookEntries ?? [] : [],
     writingRules: requested.has('writingRules') ? preview.writingRules ?? [] : [],
     volumes: requested.has('outline') ? preview.volumes ?? [] : [],
-    chapters: requested.has('outline') ? preview.chapters ?? [] : [],
+    chapters: [],
     risks: preview.risks ?? [],
   };
 }

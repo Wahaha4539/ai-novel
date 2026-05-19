@@ -99,19 +99,19 @@ interface PlannerPromptToolManifest extends Omit<ToolManifestForPlanner, 'inputS
   examples?: ToolManifestExample[];
 }
 
-const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Record<ImportAssetType, string> = {
+const IMPORT_TARGET_TOOL_BY_ASSET_TYPE: Partial<Record<ImportAssetType, string>> = {
   projectProfile: 'generate_import_project_profile_preview',
-  outline: 'generate_import_outline_preview',
   characters: 'generate_import_characters_preview',
   worldbuilding: 'generate_import_worldbuilding_preview',
   writingRules: 'generate_import_writing_rules_preview',
 };
 
 const IMPORT_TARGET_ASSET_BY_TOOL = new Map<string, ImportAssetType>(
-  Object.entries(IMPORT_TARGET_TOOL_BY_ASSET_TYPE).map(([assetType, tool]) => [tool, assetType as ImportAssetType]),
+  Object.entries(IMPORT_TARGET_TOOL_BY_ASSET_TYPE).flatMap(([assetType, tool]) => (tool ? [[tool, assetType as ImportAssetType]] : [])),
 );
 
 const BUILD_IMPORT_BRIEF_TOOL = 'build_import_brief';
+const LEGACY_IMPORT_OUTLINE_TOOL = 'generate_import_outline_preview';
 const CROSS_TARGET_CONSISTENCY_CHECK_TOOL = 'cross_target_consistency_check';
 const GENERATE_OUTLINE_PREVIEW_TOOL = 'generate_outline_preview';
 const GENERATE_VOLUME_OUTLINE_PREVIEW_TOOL = 'generate_volume_outline_preview';
@@ -321,8 +321,9 @@ export class AgentPlannerService {
           '导入类任务不是固定全量流程。用户指定目标产物时，build_import_preview.args.requestedAssetTypes 必须只包含用户明确要求的资产：projectProfile、outline、characters、worldbuilding、writingRules；例如只要故事大纲就只传 ["outline"]。',
           '导入类任务如果 agentContext.session.requestedAssetTypes 存在，它是最高优先级的结构化目标产物范围；只能为这些目标产物生成预览，不能因为有上传文档就扩成全套导入。',
           '导入预览模式由 agentContext.session.importPreviewMode 控制：quick 优先 build_import_preview；deep 优先分目标 generate_import_*_preview；auto 在单目标/双目标时走 deep，多目标时走 quick。',
-          '导入分目标优先链路：read_source_document -> analyze_source_text -> build_import_brief（若可用） -> 按 requestedAssetTypes 调用已注册的 generate_import_*_preview 专用工具 -> merge_import_previews -> cross_target_consistency_check（若可用） -> validate_imported_assets -> persist_project_assets。',
-          '如果某个 generate_import_*_preview 专用工具未出现在 Available Tools，允许 fallback 到 build_import_preview；fallback 的 requestedAssetTypes 仍必须等于用户选择的目标范围。',
+          'outline/剧情大纲导入必须使用 build_import_preview，范围只包括 projectProfile.outline 和 volumes；不要使用 generate_import_outline_preview，也不要生成 chapters/章节细纲。',
+          '导入分目标优先链路：read_source_document -> analyze_source_text -> build_import_brief（若可用） -> 按 requestedAssetTypes 调用已注册且非 outline 的 generate_import_*_preview 专用工具 -> merge_import_previews -> cross_target_consistency_check（若可用） -> validate_imported_assets -> persist_project_assets。',
+          '如果某个 generate_import_*_preview 专用工具未出现在 Available Tools，或目标范围包含 outline，使用 build_import_preview fallback；fallback 的 requestedAssetTypes 仍必须等于用户选择的目标范围。',
           '只要导入预览未来可写入，计划中必须包含 persist_project_assets，且它必须是需要审批的写入步骤；validate_imported_assets 必须读取 merge_import_previews 或 build_import_preview 的统一预览输出。',
           '可引用上下文：{{context.session.currentProjectId}}、{{context.session.currentChapterId}}、{{context.session.currentDraftId}}、{{context.session.currentDraftVersion}}、{{context.session.selectedText}}、{{context.session.selectedRange}}、{{context.session.selectedParagraphRange}}、{{context.session.passageRevision.previewId}}、{{context.session.passageRevision.previousReplacementText}}、{{context.session.passageRevision.previousEditSummary}}、{{context.project.defaultWordCount}}、{{context.attachments.0}}、{{context.attachments.0.url}}、{{context.session.guided.currentStep}}、{{context.session.guided.currentStepData}}。',
           '当 sourcePage=editor_passage_agent 且 selectionIntent=chapter_passage_revision，同时具备 selectedText、selectedRange、currentDraftId、currentDraftVersion 时，taskType 必须优先选择 chapter_passage_revision，并使用 revise_chapter_passage_preview -> apply_chapter_passage_revision 的局部链路。',
@@ -464,8 +465,9 @@ export class AgentPlannerService {
             'taskType 由 userGoal 语义决定；不要依赖后端关键词分类。',
             '修复导入计划时必须保留用户指定的目标产物范围；build_import_preview.args.requestedAssetTypes 只能包含用户明确要求的资产，不能因为有上传文档就扩成全套导入。',
             '修复导入计划时必须保留 agentContext.session.importPreviewMode：quick 使用 build_import_preview，deep 使用分目标工具，auto 由目标数量决定。',
-            '修复导入分目标计划时，优先使用 build_import_brief（若可用）和已注册的 generate_import_*_preview 专用工具；目标专用预览后必须调用 merge_import_previews、cross_target_consistency_check（若可用），再把合并结果传给 validate_imported_assets。',
-            '如果专用目标工具未注册，使用 build_import_preview fallback，但 requestedAssetTypes 仍必须等于用户选择的目标范围；persist_project_assets 必须作为需审批写入步骤保留。',
+            '修复 outline/剧情大纲导入计划时必须使用 build_import_preview，且 requestedAssetTypes 只能保留用户选择的范围；不要加入 generate_import_outline_preview 或章节细纲生成。',
+            '修复导入分目标计划时，优先使用 build_import_brief（若可用）和已注册且非 outline 的 generate_import_*_preview 专用工具；目标专用预览后必须调用 merge_import_previews、cross_target_consistency_check（若可用），再把合并结果传给 validate_imported_assets。',
+            '如果专用目标工具未注册，或目标范围包含 outline，使用 build_import_preview fallback，但 requestedAssetTypes 仍必须等于用户选择的目标范围；persist_project_assets 必须作为需审批写入步骤保留。',
             '如果 agentContext.session.guided.currentStep 存在，修复后的 taskType 仍应优先使用 guided_step_consultation、guided_step_generate 或 guided_step_finalize，不要修成 chapter_write。',
             '修复卷大纲计划时，如果用户没有明确要求单元故事、章节细纲、拆成 N 章、章节规划或 Chapter.craftBrief，taskType 应为 outline_design，并使用 generate_volume_outline_preview -> persist_volume_outline；卷纲预览要保留/刷新 characterPlan.newCharacterCandidates，但只有用户明确要求保存全部或选定候选角色时才追加 persist_volume_character_candidates；不要生成章节细纲。',
             '修复角色扩充计划时，如果用户明确说增加角色、扩充角色、角色太少、角色不够、撑不起整本书或扩充角色阵容，应把新增重要角色放入卷级 characterPlan.newCharacterCandidates；如果同时要求章节细纲，先 generate_volume_outline_preview，再 generate_story_units_preview，然后逐章 generate_chapter_outline_preview，并把 volumeOutline/storyUnitPlan 传给每个单章步骤。',
@@ -1028,9 +1030,10 @@ export class AgentPlannerService {
   }
 
   private constrainImportTargetsToRequestedAssets(steps: AgentPlanStepSpec[], requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
-    if (!requestedAssetTypes.length) return steps;
+    const withoutLegacyOutline = steps.filter((step) => step.tool !== LEGACY_IMPORT_OUTLINE_TOOL);
+    if (!requestedAssetTypes.length) return withoutLegacyOutline.length === steps.length ? steps : this.renumberSteps(withoutLegacyOutline);
     const requested = new Set(requestedAssetTypes);
-    const filtered = steps
+    const filtered = withoutLegacyOutline
       .filter((step) => {
         const assetType = IMPORT_TARGET_ASSET_BY_TOOL.get(step.tool);
         return !assetType || requested.has(assetType);
@@ -1051,7 +1054,7 @@ export class AgentPlannerService {
 
   private ensureBuildImportPreviewScope(steps: AgentPlanStepSpec[], requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
     if (!requestedAssetTypes.length) return steps;
-    return steps.map((step) => step.tool === 'build_import_preview' ? { ...step, args: { ...step.args, requestedAssetTypes } } : step);
+    return steps.map((step) => step.tool === 'build_import_preview' ? { ...step, args: { ...step.args, instruction: step.args.instruction ?? '{{context.userMessage}}', requestedAssetTypes } } : step);
   }
 
   private ensureQuickImportPreviewSource(steps: AgentPlanStepSpec[], registeredTools: Set<string>, requiresApproval: (tool: string) => boolean, requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
@@ -1066,7 +1069,10 @@ export class AgentPlannerService {
   private ensureImportBriefStep(steps: AgentPlanStepSpec[], registeredTools: Set<string>, requiresApproval: (tool: string) => boolean, requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
     if (!registeredTools.has(BUILD_IMPORT_BRIEF_TOOL)) return steps;
     const hasTargetPreview = steps.some((step) => IMPORT_TARGET_ASSET_BY_TOOL.has(step.tool));
-    const canUseRequestedTargetTools = requestedAssetTypes.length > 0 && requestedAssetTypes.every((assetType) => registeredTools.has(IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType]));
+    const canUseRequestedTargetTools = requestedAssetTypes.length > 0 && requestedAssetTypes.every((assetType) => {
+      const tool = IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType];
+      return Boolean(tool && registeredTools.has(tool));
+    });
     if (!hasTargetPreview && !canUseRequestedTargetTools) return steps;
     const withoutBrief = this.renumberSteps(steps.filter((step) => step.tool !== BUILD_IMPORT_BRIEF_TOOL));
     const analysisStep = [...withoutBrief].reverse().find((step) => step.tool === 'analyze_source_text');
@@ -1092,13 +1098,20 @@ export class AgentPlannerService {
   private ensureImportPreviewSource(steps: AgentPlanStepSpec[], registeredTools: Set<string>, requiresApproval: (tool: string) => boolean, requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
     const hasTargetPreview = steps.some((step) => IMPORT_TARGET_ASSET_BY_TOOL.has(step.tool));
     if (requestedAssetTypes.length) {
-      const allRequestedTargetToolsAvailable = requestedAssetTypes.every((assetType) => registeredTools.has(IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType]));
+      const allRequestedTargetToolsAvailable = requestedAssetTypes.every((assetType) => {
+        const tool = IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType];
+        return Boolean(tool && registeredTools.has(tool));
+      });
       if (allRequestedTargetToolsAvailable) {
         const withoutFallback = this.renumberSteps(steps.filter((step) => step.tool !== 'build_import_preview'));
         const withTargetPreviews = this.ensureRequestedTargetPreviewSteps(withoutFallback, requiresApproval, requestedAssetTypes);
         if (this.hasAllRequestedTargetPreviewSteps(withTargetPreviews, requestedAssetTypes)) return withTargetPreviews;
       }
-      const fallbackSteps = this.renumberSteps(steps.filter((step) => !IMPORT_TARGET_ASSET_BY_TOOL.has(step.tool) && step.tool !== 'merge_import_previews'));
+      const fallbackSteps = this.renumberSteps(steps.filter((step) => (
+        step.tool !== BUILD_IMPORT_BRIEF_TOOL
+        && !IMPORT_TARGET_ASSET_BY_TOOL.has(step.tool)
+        && step.tool !== 'merge_import_previews'
+      )));
       return this.ensureBuildImportPreviewStep(fallbackSteps, registeredTools, requiresApproval, requestedAssetTypes);
     }
     if (this.findImportPreviewSourceStep(steps) || hasTargetPreview) return steps;
@@ -1114,15 +1127,16 @@ export class AgentPlannerService {
     if (!analysisStep) return steps;
     return [
       ...steps,
-      ...missingAssetTypes.map((assetType, index) => {
+      ...missingAssetTypes.flatMap((assetType, index) => {
         const tool = IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType];
+        if (!tool) return [];
         const args = this.removeUndefinedArgs({
           analysis: `{{steps.${analysisStep.stepNo}.output}}`,
           importBrief: importBriefStep ? `{{steps.${importBriefStep.stepNo}.output}}` : undefined,
           instruction: '{{context.userMessage}}',
           projectContext: '{{context.project}}',
         });
-        return {
+        return [{
           id: tool,
           stepNo: steps.length + index + 1,
           name: IMPORT_TARGET_STEP_NAME_BY_ASSET_TYPE[assetType],
@@ -1131,7 +1145,7 @@ export class AgentPlannerService {
           mode: 'act' as const,
           requiresApproval: requiresApproval(tool),
           args,
-        };
+        }];
       }),
     ];
   }
@@ -1148,7 +1162,10 @@ export class AgentPlannerService {
 
   private hasAllRequestedTargetPreviewSteps(steps: AgentPlanStepSpec[], requestedAssetTypes: ImportAssetType[]): boolean {
     const existingTools = new Set(steps.map((step) => step.tool));
-    return requestedAssetTypes.every((assetType) => existingTools.has(IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType]));
+    return requestedAssetTypes.every((assetType) => {
+      const tool = IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType];
+      return Boolean(tool && existingTools.has(tool));
+    });
   }
 
   private ensureBuildImportPreviewStep(steps: AgentPlanStepSpec[], registeredTools: Set<string>, requiresApproval: (tool: string) => boolean, requestedAssetTypes: ImportAssetType[]): AgentPlanStepSpec[] {
@@ -1209,6 +1226,7 @@ export class AgentPlannerService {
     const args: Record<string, unknown> = { requestedAssetTypes };
     for (const assetType of requestedAssetTypes) {
       const tool = IMPORT_TARGET_TOOL_BY_ASSET_TYPE[assetType];
+      if (!tool) continue;
       const step = [...steps].reverse().find((item) => item.tool === tool);
       if (step) args[MERGE_PREVIEW_ARG_BY_ASSET_TYPE[assetType]] = `{{steps.${step.stepNo}.output}}`;
     }

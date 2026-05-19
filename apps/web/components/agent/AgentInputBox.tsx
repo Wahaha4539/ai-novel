@@ -24,7 +24,7 @@ export interface AgentInputSubmitOptions {
 }
 
 const TARGET_PRODUCTS: Array<{ id: AgentTargetProductId; label: string; promptLabel: string; detail: string }> = [
-  { id: 'outline', label: '剧情大纲', promptLabel: '剧情大纲', detail: '卷纲、章节规划、主线推进' },
+  { id: 'outline', label: '剧情大纲', promptLabel: '剧情大纲', detail: '故事主线、分卷梗概' },
   { id: 'characters', label: '角色与人设', promptLabel: '角色与人设（角色档案、动机、关系，不包含世界设定）', detail: '主配角、动机、关系基线' },
   { id: 'worldbuilding', label: '世界设定', promptLabel: '世界设定', detail: '地点、势力、规则、背景' },
   { id: 'writingRules', label: '写作规则', promptLabel: '写作规则', detail: '文风、视角、禁写规则' },
@@ -32,9 +32,9 @@ const TARGET_PRODUCTS: Array<{ id: AgentTargetProductId; label: string; promptLa
 ];
 
 const IMPORT_PREVIEW_MODES: Array<{ id: AgentImportPreviewMode; label: string; detail: string }> = [
-  { id: 'auto', label: '自动', detail: '单目标或双目标使用深度拆分，多目标使用快速预览' },
+  { id: 'auto', label: '自动', detail: 'Agent 自动选择导入预览方式；剧情大纲不会生成章节细纲' },
   { id: 'quick', label: '快速', detail: '优先使用 build_import_preview 生成统一预览' },
-  { id: 'deep', label: '深度', detail: '优先使用分目标工具并合并预览' },
+  { id: 'deep', label: '深度', detail: '优先使用分目标工具；剧情大纲仍走 Agent 统一预览' },
 ];
 
 /** 聊天消息类型：user=用户发送，agent=Agent 回复，system=系统提示 */

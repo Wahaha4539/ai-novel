@@ -11,13 +11,13 @@ interface PersistProjectAssetsInput {
 }
 
 /**
- * 项目资料导入工具：审批后把导入预览写入项目、角色、设定、卷和计划章节。
- * 只追加角色/设定，并只创建缺失章节或更新 planned 章节，降低批量导入污染风险。
+ * 项目资料导入工具：审批后把导入预览写入项目、角色、设定、写作规则和分卷信息。
+ * 文件导入不写入章节细纲；章节规划必须走显式章节细纲生成和 persist_outline 审批链路。
  */
 @Injectable()
 export class PersistProjectAssetsTool implements BaseTool<PersistProjectAssetsInput, Record<string, unknown>> {
   name = 'persist_project_assets';
-  description = '审批后将文案拆解预览写入项目资料、角色、设定、卷和章节。';
+  description = '审批后将文案拆解预览写入项目资料、角色、设定、写作规则和分卷信息；不会写入章节细纲。';
   inputSchema = { type: 'object' as const, required: ['preview'], additionalProperties: false, properties: { preview: { type: 'object' as const, required: ['projectProfile', 'characters', 'lorebookEntries', 'volumes', 'chapters'], properties: { requestedAssetTypes: { type: 'array' as const, items: { type: 'string' as const } }, projectProfile: { type: 'object' as const }, characters: { type: 'array' as const }, lorebookEntries: { type: 'array' as const }, writingRules: { type: 'array' as const }, volumes: { type: 'array' as const }, chapters: { type: 'array' as const } } } } };
   outputSchema = {
     type: 'object' as const,
@@ -37,7 +37,7 @@ export class PersistProjectAssetsTool implements BaseTool<PersistProjectAssetsIn
   allowedModes: Array<'plan' | 'act'> = ['act'];
   riskLevel: 'high' = 'high';
   requiresApproval = true;
-  sideEffects = ['update_project_profile', 'create_characters', 'create_lorebook_entries', 'create_writing_rules', 'upsert_volumes', 'create_or_update_planned_chapters'];
+  sideEffects = ['update_project_profile', 'create_characters', 'create_lorebook_entries', 'create_writing_rules', 'upsert_volumes'];
 
   constructor(private readonly prisma: PrismaService, private readonly cacheService: NovelCacheService) {}
 
@@ -144,7 +144,7 @@ export class PersistProjectAssetsTool implements BaseTool<PersistProjectAssetsIn
     });
 
     if (this.hasRetrievalRelevantWrites(result)) {
-      // 导入资料可能新增设定、角色或章节规划，这些都会改变后续召回输入/结果，写入后清空项目级召回缓存。
+      // 导入资料可能新增设定、角色、写作规则或分卷信息，这些都会改变后续召回输入/结果，写入后清空项目级召回缓存。
       await this.cacheService.deleteProjectRecallResults(context.projectId);
     }
 
@@ -274,7 +274,7 @@ export class PersistProjectAssetsTool implements BaseTool<PersistProjectAssetsIn
     return fallback;
   }
 
-  /** 批量导入写库前的最后防线，避免重复卷号/章节号造成 upsert 或章节覆盖语义不明确。 */
+  /** 批量导入写库前的最后防线，避免重复卷号或遗留章节号造成 upsert/写入语义不明确。 */
   private assertSafePreview(preview: ImportPreviewOutput) {
     const volumeNos = preview.volumes.map((volume) => Number(volume.volumeNo));
     const chapterNos = preview.chapters.map((chapter) => Number(chapter.chapterNo));
