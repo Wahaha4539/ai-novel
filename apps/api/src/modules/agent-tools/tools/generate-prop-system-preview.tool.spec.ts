@@ -162,6 +162,30 @@ test('generate_prop_system_preview returns layered prop system and item Story Bi
   assert.match(messages[1].content, /Target total prop slots: 4/);
 });
 
+test('generate_prop_system_preview removes natural-language relatedEntityIds before validation', async () => {
+  const validReferenceId = '11111111-1111-4111-8111-111111111111';
+  const { tool, llm } = createTool(validLlmOutput({
+    storyBiblePreview: {
+      candidates: [
+        candidate('Reference Safe Prop', 0, {
+          relatedEntityIds: [validReferenceId, 'Lu Chenzhou', 'not-a-uuid'],
+        }),
+      ],
+    },
+  }));
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    targetTotalCount: 4,
+    maxStoryBibleCandidates: 1,
+  }, toolContext);
+
+  assert.deepEqual(output.storyBiblePreview.candidates[0].relatedEntityIds, [validReferenceId]);
+  const messages = llm.calls[0].messages as Array<{ role: string; content: string }>;
+  assert.match(messages[0].content, /relatedEntityIds must contain only real UUIDs/);
+});
+
 test('generate_prop_system_preview compacts nested project and task context before prompting', async () => {
   const { tool, llm } = createTool();
   const longDraft = 'draft-detail '.repeat(2000);

@@ -224,6 +224,7 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
             'Story Bible candidates are only for long-term props that need future recall. Scene-only props must stay in sceneOnlyCandidates and must not be added to storyBiblePreview by default.',
             'Every Story Bible candidate returned by this tool must be entryType="item". Do not return rules, powers, factions, locations, or settings as candidates.',
             'Every Story Bible candidate must include non-empty title, summary, content, impactAnalysis, lockedFactHandling, tags, triggerKeywords, relatedEntityIds, priority, relatedExistingFacts, and metadata.',
+            'relatedEntityIds must contain only real UUIDs supplied by context/resolvers. If you only know a natural-language name, keep the name in prose/tags and set relatedEntityIds to [].',
             'Every candidate metadata.propSystem must include propCategory, secondaryRoles, narrativeLevel, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, and riskNotes.',
             'metadata.propSystem.narrativeLevel for Story Bible candidates must be book, volume, character, or chapter; scene-only props are not Story Bible candidates.',
             'Do not claim planned props already appeared in chapter text unless the supplied context says they appeared. Do not overwrite locked facts.',
@@ -473,6 +474,7 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
           'You are the AI Novel Story Bible item candidate writer for a planned prop system. Return JSON only, no Markdown.',
           'Return exactly {"candidates":[...]} with one candidate for each supplied propPlanItem, in the same order.',
           'Every candidate must have entryType="item" and non-empty title, summary, content, impactAnalysis, lockedFactHandling, tags, triggerKeywords, relatedEntityIds, priority, relatedExistingFacts, and metadata.',
+          'relatedEntityIds must contain only real UUIDs supplied by context/resolvers. If only a natural-language name is known, keep it in prose/tags and use relatedEntityIds=[].',
           'metadata.propSystem must include propCategory, secondaryRoles, narrativeLevel, ownerOrFaction, firstAppearanceSuggestion, payoffPlan, constraints, and riskNotes derived from the supplied propPlanItem.',
           'Do not create rules, factions, locations, powers, or settings as candidates. Do not add scene-only props.',
           'Keep candidate prose concise but complete; no placeholders and no deterministic templates.',
@@ -720,7 +722,7 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
       ? explicitTriggerKeywords
       : [...new Set([title, ...tags].filter(Boolean))];
     if (!triggerKeywords.length) throw new Error(`storyBiblePreview.candidates[${index}].triggerKeywords must contain at least one keyword.`);
-    const relatedEntityIds = this.stringArray(record.relatedEntityIds);
+    const relatedEntityIds = this.uuidArray(record.relatedEntityIds);
     const priority = Math.min(100, Math.max(0, Number(record.priority) || 50));
     const candidateId = this.text(record.candidateId, '') || this.buildCandidateId(title, entryType, index);
     const propSystem = this.candidatePropSystemMetadata(record, index);
@@ -1092,6 +1094,14 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
   private stringArray(value: unknown): string[] {
     if (typeof value === 'string' && value.trim().length > 0) return [value.trim()];
     return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()))] : [];
+  }
+
+  private uuidArray(value: unknown): string[] {
+    return this.stringArray(value).filter((item) => this.looksLikeUuid(item));
+  }
+
+  private looksLikeUuid(value: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
   private nonEmptyStringArray(value: unknown, path: string): string[] {
