@@ -317,8 +317,8 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
       },
     );
 
-    const propSystem = this.normalizePropSystem(structureData.propSystem, quantity);
-    const sceneOnlyCandidates = this.normalizeSceneOnlyCandidates(structureData.sceneOnlyCandidates);
+    const repairedStructure = await this.normalizeBatchedStructureWithRepair(structureData, args, context, quantity, instruction, focus);
+    const { propSystem, sceneOnlyCandidates } = repairedStructure;
     const totalPlanned = this.totalPlannedCount(propSystem, sceneOnlyCandidates);
     if (totalPlanned < quantity.minTotalCount) {
       throw new Error(`generate_prop_system_preview planned ${totalPlanned} prop slots, fewer than required ${quantity.minTotalCount} for ${quantity.scope} scope.`);
@@ -369,9 +369,56 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
       propSystem,
       storyBiblePreview: { candidates: rawCandidates },
       sceneOnlyCandidates,
-      assumptions: structureData.assumptions,
-      risks: structureData.risks,
+      assumptions: repairedStructure.assumptions,
+      risks: repairedStructure.risks,
     }, args, context, quantity);
+  }
+
+  private async normalizeBatchedStructureWithRepair(
+    data: PropSystemLlmOutput,
+    args: GeneratePropSystemPreviewInput,
+    context: ToolContext,
+    quantity: QuantityPlan,
+    instruction: string,
+    focus: string[],
+  ): Promise<{
+    propSystem: PropSystemPreviewOutput['propSystem'];
+    sceneOnlyCandidates: PropPlanItem[];
+    assumptions: string[];
+    risks: string[];
+  }> {
+    return normalizeWithLlmRepair({
+      toolName: this.name,
+      loggerEventPrefix: 'prop_system_preview.structure',
+      llm: this.llm,
+      context,
+      data,
+      normalize: (candidate) => {
+        const output = this.asRecord(candidate) as PropSystemLlmOutput | null;
+        if (!output) throw new Error('generate_prop_system_preview structure output must be an object.');
+        return {
+          propSystem: this.normalizePropSystem(output.propSystem, quantity),
+          sceneOnlyCandidates: this.normalizeSceneOnlyCandidates(output.sceneOnlyCandidates),
+          assumptions: this.stringArray(output.assumptions),
+          risks: this.stringArray(output.risks),
+        };
+      },
+      shouldRepair: ({ error, data: invalidOutput }) => this.shouldRepairPropSystemStructureOutput(invalidOutput, error),
+      buildRepairMessages: ({ invalidOutput, validationError }) =>
+        this.buildStructureRepairMessages(invalidOutput, validationError, args, quantity, instruction, focus),
+      progress: {
+        phaseMessage: 'Repairing prop system structure',
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+      },
+      llmOptions: {
+        appStep: 'generate_prop_system_preview_repair',
+        timeoutMs: PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS,
+        temperature: 0.1,
+        providerParams: { reasoning_effort: 'low', thinking: { type: 'disabled' } },
+        maxTokens: this.structureRepairMaxOutputTokens(quantity),
+      },
+      maxRepairAttempts: 1,
+    });
   }
 
   private buildStructureMessages(
@@ -449,7 +496,7 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
 
   private shouldRepairPropSystemOutput(data: unknown, error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
-    if (!/propSystem\.(scope|allocationRationale)/.test(message)) return false;
+    if (!/propSystem\.(scope|allocationRationale|chapterPropGuidelines)/.test(message)) return false;
     const output = this.asRecord(data) ?? {};
     const propSystem = this.asRecord(output.propSystem) ?? {};
     if (!Object.keys(propSystem).length) return false;
@@ -458,6 +505,16 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
     const storyBiblePreview = this.asRecord(output.storyBiblePreview) ?? {};
     const hasCandidates = Array.isArray(storyBiblePreview.candidates) || Array.isArray(output.candidates);
     return hasPropLayer && hasCandidates;
+  }
+
+  private shouldRepairPropSystemStructureOutput(data: unknown, error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/propSystem\.(scope|allocationRationale|chapterPropGuidelines)/.test(message)) return false;
+    const output = this.asRecord(data) ?? {};
+    const propSystem = this.asRecord(output.propSystem) ?? {};
+    if (!Object.keys(propSystem).length) return false;
+    return ['bookLevelProps', 'volumeLevelProps', 'characterBoundProps', 'chapterPropGuidelines']
+      .some((key) => Array.isArray(propSystem[key]) || this.asRecord(propSystem[key]));
   }
 
   private buildRepairMessages(
@@ -493,6 +550,48 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
           requiredLocalFix: [
             'If propSystem.scope is missing, set it exactly to requestedScope while preserving all existing creative content.',
             'If propSystem.allocationRationale is missing or too short, write one concise rationale from the existing prop layers only; do not add props, candidates, plot facts, constraints, payoff plans, or scene-only items.',
+            'If propSystem.chapterPropGuidelines is an object/map, convert its existing key/value guidance into an array of guideline objects with title, narrativeUse, recommendedScenes, constraints, and riskNotes; do not add prop items or Story Bible candidates.',
+          ].join(' '),
+        }),
+      },
+    ];
+  }
+
+  private buildStructureRepairMessages(
+    invalidOutput: unknown,
+    validationError: string,
+    args: GeneratePropSystemPreviewInput,
+    quantity: QuantityPlan,
+    instruction: string,
+    focus: string[],
+  ): Array<{ role: 'system' | 'user'; content: string }> {
+    return [
+      {
+        role: 'system',
+        content: [
+          'You are a JSON structure repair agent for an AI Novel prop-system structure preview. Return JSON only, no Markdown.',
+          'Repair only local structural omissions named by the validation error. Preserve existing prop items, scene-only items, assumptions, risks, constraints, payoff plans, and risk notes.',
+          'Do not invent new prop items, do not add Story Bible candidates, and do not turn scene-only props into persistent props.',
+          'If chapterPropGuidelines is an object/map, convert the existing keys and values into an array. Use each key as title and the existing value as narrativeUse, then express recommendedScenes, constraints, and riskNotes as concise structure derived from that existing guidance.',
+          'If the invalid output does not contain enough existing guideline content to repair safely, return it unchanged so validation still fails.',
+          'The repaired output must keep this top-level shape: {"propSystem":{...},"sceneOnlyCandidates":[...],"assumptions":[...],"risks":[...]}.',
+        ].join('\n'),
+      },
+      {
+        role: 'user',
+        content: JSON.stringify({
+          validationError,
+          requestedScope: quantity.scope,
+          volumeNo: args.volumeNo ?? null,
+          chapterNo: args.chapterNo ?? null,
+          characterName: args.characterName ?? null,
+          instruction,
+          focus,
+          invalidOutput,
+          requiredLocalFix: [
+            'If propSystem.scope is missing, set it exactly to requestedScope while preserving all existing creative content.',
+            'If propSystem.allocationRationale is missing or too short, write one concise rationale from the existing prop layers only; do not add props, candidates, plot facts, constraints, payoff plans, or scene-only items.',
+            'If propSystem.chapterPropGuidelines is an object/map, convert its existing entries into array items with title, narrativeUse, recommendedScenes, constraints, and riskNotes.',
           ].join(' '),
         }),
       },
@@ -953,6 +1052,10 @@ ${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX
 
   private structureMaxOutputTokens(quantity: QuantityPlan): number {
     return Math.min(4_800, quantity.targetTotalCount * 95 + 1_200);
+  }
+
+  private structureRepairMaxOutputTokens(quantity: QuantityPlan): number {
+    return Math.min(5_200, quantity.targetTotalCount * 110 + 1_300);
   }
 
   private candidateBatchMaxOutputTokens(batchSize: number): number {

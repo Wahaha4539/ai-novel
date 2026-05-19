@@ -239,6 +239,54 @@ test('generate_prop_system_preview batches whole-book defaults into smaller LLM 
   assert.match(structureMessages[1].content, /Minimum Story Bible item candidates to mark: 15/);
 });
 
+test('generate_prop_system_preview repairs batched chapter guidelines object through LLM', async () => {
+  const persistableBookProps = Array.from({ length: 5 }, (_item, index) => planItem(`Book Repair Prop ${index + 1}`, 'book', true));
+  const persistableVolumeProps = Array.from({ length: 5 }, (_item, index) => planItem(`Volume Repair Prop ${index + 1}`, 'volume', true));
+  const persistableCharacterProps = Array.from({ length: 5 }, (_item, index) => planItem(`Character Repair Prop ${index + 1}`, 'character', true));
+  const repairedStructure = {
+    propSystem: {
+      scope: 'book',
+      allocationRationale: 'Distribute planned props across book, volume, character, and chapter layers for a full-book system.',
+      bookLevelProps: persistableBookProps,
+      volumeLevelProps: persistableVolumeProps,
+      characterBoundProps: persistableCharacterProps,
+      chapterPropGuidelines: Array.from({ length: 10 }, (_item, index) => guideline(`Repaired Guide ${index + 1}`)),
+    },
+    sceneOnlyCandidates: Array.from({ length: 5 }, (_item, index) => planItem(`Repair Scene Prop ${index + 1}`, 'scene', false)),
+    assumptions: ['Uses existing outline.'],
+    risks: ['Requires approval before write.'],
+  };
+  const invalidStructure = {
+    ...repairedStructure,
+    propSystem: {
+      ...repairedStructure.propSystem,
+      chapterPropGuidelines: {
+        engineeringTools: 'Each engineering chapter should use a concrete tool, material, measurement, failure mode, and visible repair cost.',
+        politicalTokens: 'Diplomatic props should carry law, leverage, and enforcement cost instead of acting as decoration.',
+      },
+    },
+  };
+  const candidateBatches = [0, 5, 10].map((start) => ({
+    candidates: Array.from({ length: 5 }, (_item, offset) => candidate(`Repair Batch Relic ${start + offset + 1}`, start + offset)),
+  }));
+  const { tool, llm } = createTool([invalidStructure, repairedStructure, ...candidateBatches]);
+
+  const output = await tool.run({
+    instruction: 'Design the book prop system.',
+    scope: 'book',
+    context: { projectDigest: { title: 'Bridge Novel' } },
+  }, toolContext);
+
+  assert.equal(output.candidates.length, 15);
+  assert.equal(output.propSystem.chapterPropGuidelines.length, 10);
+  assert.equal(llm.calls.length, 5);
+  assert.equal(llm.calls[1].options.appStep, 'generate_prop_system_preview_repair');
+  assert.equal(llm.calls[2].options.appStep, 'generate_prop_system_preview_candidates');
+  const repairMessages = llm.calls[1].messages as Array<{ role: string; content: string }>;
+  assert.match(repairMessages[0].content, /chapterPropGuidelines is an object\/map/);
+  assert.match(repairMessages[1].content, /engineeringTools/);
+});
+
 test('generate_prop_system_preview repairs missing propSystem.scope through LLM', async () => {
   const missingScope = validLlmOutput({
     propSystem: {
