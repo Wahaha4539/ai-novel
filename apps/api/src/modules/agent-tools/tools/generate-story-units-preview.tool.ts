@@ -31,7 +31,7 @@ interface GenerateStoryUnitsPreviewInput {
   densityPreference?: string;
   purposeMix?: Record<string, unknown> | Array<Record<string, unknown>>;
   plotMechanismCandidates?: Array<Record<string, unknown>>;
-  plotMechanismSourceTrace?: Record<string, unknown>;
+  plotMechanismSourceTrace?: Record<string, unknown> | Array<Record<string, unknown>>;
   platformPlanningProfileKey?: string;
 }
 
@@ -62,7 +62,7 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       densityPreference: { type: 'string' as const },
       purposeMix: { type: ['object', 'array'] as const },
       plotMechanismCandidates: { type: 'array' as const, items: { type: 'object' as const } },
-      plotMechanismSourceTrace: { type: 'object' as const },
+      plotMechanismSourceTrace: { type: ['object', 'array'] as const, items: { type: 'object' as const } },
       platformPlanningProfileKey: { type: 'string' as const },
     },
   };

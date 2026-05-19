@@ -874,7 +874,7 @@ test('generate_story_units_preview prompt includes upstream plot mechanism candi
       volumeNo: 1,
       chapterCount: 4,
       plotMechanismCandidates: [{ id: 'bridge_001', name: '压力桥', patternType: 'reversal', applicableScenes: ['调查受阻'] }],
-      plotMechanismSourceTrace: { source: 'global_builtin_seed' },
+      plotMechanismSourceTrace: [{ source: 'global_builtin_seed' }],
     },
     { agentRunId: 'run-story-units-plot-mechanisms', projectId: 'p1', mode: 'plan', approved: false, outputs: {}, policy: {} },
   );
@@ -2588,6 +2588,25 @@ test('Executor Schema 校验整数、字符串格式和数组长度', () => {
   assert.throws(() => executor.assertSchema(schema, { chapterNo: 1, requestId: 'bad id !', tags: ['a'] }, 'tool.input'), /格式不符合/);
   assert.throws(() => executor.assertSchema(schema, { chapterNo: 1, requestId: 'req_123456', tags: [] }, 'tool.input'), /数组长度不能小于/);
   assert.doesNotThrow(() => executor.assertSchema(schema, { chapterNo: 1, requestId: 'req_123456', tags: ['a', 'b'] }, 'tool.input'));
+});
+
+test('generate_story_units_preview schema accepts plot mechanism sourceTrace arrays', () => {
+  const executor = new AgentExecutorService({} as never, {} as never, {} as never, {} as never) as unknown as { assertSchema: (schema: unknown, value: unknown, path: string) => void };
+  const tool = new GenerateStoryUnitsPreviewTool({} as never);
+  const input = {
+    context: {},
+    volumeOutline: {},
+    plotMechanismCandidates: [{ id: 'bridge_001' }],
+    plotMechanismSourceTrace: [{ source: 'global_builtin_seed' }],
+    volumeNo: 1,
+    chapterCount: 4,
+  };
+
+  assert.doesNotThrow(() => executor.assertSchema(tool.inputSchema, input, 'generate_story_units_preview.input'));
+  assert.throws(
+    () => executor.assertSchema(tool.inputSchema, { ...input, plotMechanismSourceTrace: ['bad-trace'] }, 'generate_story_units_preview.input'),
+    /plotMechanismSourceTrace\[0\]/,
+  );
 });
 
 test('Executor 解析完整步骤输出引用时保留对象类型', () => {
