@@ -196,7 +196,7 @@ test('generate_prop_system_preview compacts nested project and task context befo
   assert.match(messages[1].content, /Locked Bridge Fact/);
   assert.doesNotMatch(messages[1].content, /latestDraftExcerpt/);
   assert.ok(messages[1].content.length < 15000);
-  assert.equal(llm.calls[0].options.maxTokens, 3720);
+  assert.equal(llm.calls[0].options.maxTokens, 2080);
 });
 
 test('generate_prop_system_preview repairs missing propSystem.scope through LLM', async () => {

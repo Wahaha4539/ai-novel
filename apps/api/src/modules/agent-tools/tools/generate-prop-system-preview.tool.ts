@@ -85,12 +85,14 @@ interface QuantityPlan {
   minStoryBibleCandidates: number;
 }
 
-const PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS = DEFAULT_LLM_TIMEOUT_MS;
-const PROP_SYSTEM_PREVIEW_LLM_RETRIES = 1;
+const PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS = Math.min(DEFAULT_LLM_TIMEOUT_MS, 240_000);
+const PROP_SYSTEM_PREVIEW_LLM_RETRIES = 0;
 const PROP_SYSTEM_PREVIEW_PHASE_TIMEOUT_MS = PROP_SYSTEM_PREVIEW_LLM_TIMEOUT_MS * (PROP_SYSTEM_PREVIEW_LLM_RETRIES + 1) + 5_000;
+const PROP_SYSTEM_PROMPT_CONTEXT_MAX_CHARS = 8_000;
+const PROP_SYSTEM_MAX_OUTPUT_TOKENS = 7_500;
 
 const SCOPE_DEFAULTS: Record<PropSystemScope, { total: number; storyBible: number; minTotal: number; minStoryBible: number }> = {
-  book: { total: 40, storyBible: 20, minTotal: 30, minStoryBible: 15 },
+  book: { total: 30, storyBible: 15, minTotal: 30, minStoryBible: 15 },
   volume: { total: 12, storyBible: 8, minTotal: 8, minStoryBible: 5 },
   character: { total: 4, storyBible: 3, minTotal: 2, minStoryBible: 1 },
   chapter: { total: 5, storyBible: 2, minTotal: 3, minStoryBible: 0 },
@@ -156,8 +158,8 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
       chapterNo: { source: 'resolver', description: 'Only pass when scope=chapter.' },
       characterName: { source: 'resolver', description: 'Only pass when scope=character or the user names a target character.' },
       focus: { source: 'literal', description: 'Optional focus areas such as clue_props, evidence, emotional_anchors, power_tools, locked_world_facts.' },
-      targetTotalCount: { source: 'literal', description: 'Total prop slots to plan. Defaults by scope: book 40, volume 12, character 4, chapter 5.' },
-      maxStoryBibleCandidates: { source: 'literal', description: 'Maximum long-term item candidates to put in storyBiblePreview. Defaults by scope: book 20, volume 8, character 3, chapter 2.' },
+      targetTotalCount: { source: 'literal', description: 'Total prop slots to plan. Defaults by scope: book 30, volume 12, character 4, chapter 5.' },
+      maxStoryBibleCandidates: { source: 'literal', description: 'Maximum long-term item candidates to put in storyBiblePreview. Defaults by scope: book 15, volume 8, character 3, chapter 2.' },
     },
     examples: [
       {
@@ -221,6 +223,7 @@ export class GeneratePropSystemPreviewTool implements BaseTool<GeneratePropSyste
             'Do not claim planned props already appeared in chapter text unless the supplied context says they appeared. Do not overwrite locked facts.',
             'Do not use template placeholders such as Prop 1, Mysterious Item, TBD, or fill-in-later prose.',
             'Keep every field concise and specific: one sentence for summaries, payoffPlan, and each constraints/riskNotes array item is enough.',
+            'When the request provides a candidate range rather than an exact count, return the minimum valid number of Story Bible candidates and distribute the remaining prop slots as concise propSystem or scene-only entries.',
           ].join('\n'),
         },
         {
@@ -235,7 +238,7 @@ Target total prop slots: ${quantity.targetTotalCount}
 Max Story Bible item candidates: ${quantity.maxStoryBibleCandidates}
 Minimum Story Bible item candidates for this request: ${quantity.minStoryBibleCandidates}
 Project context summary:
-${JSON.stringify(promptContext, null, 2).slice(0, 12000)}`,
+${JSON.stringify(promptContext, null, 2).slice(0, PROP_SYSTEM_PROMPT_CONTEXT_MAX_CHARS)}`,
         },
       ],
       {
@@ -745,7 +748,7 @@ ${JSON.stringify(promptContext, null, 2).slice(0, 12000)}`,
   }
 
   private maxOutputTokens(quantity: QuantityPlan): number {
-    return Math.min(12000, quantity.maxStoryBibleCandidates * 420 + quantity.targetTotalCount * 120 + 2400);
+    return Math.min(PROP_SYSTEM_MAX_OUTPUT_TOKENS, quantity.maxStoryBibleCandidates * 280 + quantity.targetTotalCount * 80 + 1200);
   }
 
   private compactText(value: string, maxLength: number): string {
