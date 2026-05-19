@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { BUILTIN_SKILLS } from '../agent-skills/builtin-skills';
 import type { BaseTool } from '../agent-tools/base-tool';
 import { ToolRegistryService } from '../agent-tools/tool-registry.service';
-import { classifyIntent } from './planner-graph/supervisors/root-supervisor';
 import { ToolBundleRegistry } from './planner-graph/tool-bundles';
 import { worldbuildingToolBundles } from './planner-graph/tool-bundles/worldbuilding.tool-bundle';
 
@@ -137,18 +136,8 @@ const bundleRegistry = new ToolBundleRegistry({
 const selected = bundleRegistry.resolveBundle('worldbuilding.prop_system');
 assert.deepEqual(selected.strictToolNames, bundle.strictToolNames);
 
-const route = classifyIntent({ goal: '帮我生成本书的道具体系，要能支撑全书，不要只给几个道具。' });
-assert.equal(route.domain, 'worldbuilding');
-assert.equal(route.intent, 'prop_system_design');
-assert.equal(route.needsApproval, true);
-
-const volumeRoute = classifyIntent({ goal: '帮我给第一卷生成关键道具和线索物。' });
-assert.equal(volumeRoute.intent, 'prop_system_design');
-assert.equal(volumeRoute.volumeNo, 1);
-
-const writingRoute = classifyIntent({ goal: '帮我写第十二章，里面出现旧玉佩这个道具。' });
-assert.equal(writingRoute.domain, 'writing');
-assert.equal(writingRoute.intent, 'chapter_write');
+const routeSelected = bundleRegistry.resolveForRoute({ domain: 'worldbuilding', intent: 'prop_system_design' });
+assert.equal(routeSelected.bundleName, 'worldbuilding.prop_system');
 
 const builtinSkill = BUILTIN_SKILLS.find((skill) => skill.name === 'creative-agent-mvp');
 assert.ok(builtinSkill?.taskTypes.includes('prop_system_design'));

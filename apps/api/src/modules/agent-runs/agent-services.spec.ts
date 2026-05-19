@@ -25,9 +25,6 @@ import { AgentPlannerGraphService } from './planner-graph/agent-planner-graph.se
 import { PlanValidatorService } from './planner-graph/plan-validator.service';
 import { createDomainPlannerNode, createSelectToolBundleNode } from './planner-graph/nodes';
 import { TOOL_BUNDLE_DEFINITIONS, ToolBundleRegistry } from './planner-graph/tool-bundles';
-import { invokeOutlineSubgraph } from './planner-graph/subgraphs/outline.subgraph';
-import { OutlineSupervisor } from './planner-graph/supervisors/outline-supervisor';
-import { RootSupervisor, validateRouteDecision } from './planner-graph/supervisors/root-supervisor';
 import { AgentPolicyService, AgentSecondConfirmationRequiredError } from './agent-policy.service';
 import { AgentTraceService } from './agent-trace.service';
 import { AgentRunsService } from './agent-runs.service';
@@ -853,6 +850,38 @@ test('generate_story_units_preview 未传 volumeOutline 时从 inspect context �
   assert.equal(result.chapterCount, 4);
   assert.match(receivedMessages[1].content, /ContextVolumeOutlineToken/);
   assert.match(receivedMessages[1].content, /context objective/);
+});
+
+test('generate_story_units_preview prompt includes upstream plot mechanism candidates', async () => {
+  let receivedMessages: Array<{ role: string; content: string }> = [];
+  const storyUnitPlan = createVccStoryUnitPlan(4);
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>) {
+      receivedMessages = messages;
+      return {
+        data: { volumeNo: 1, chapterCount: 4, storyUnitPlan, risks: [] },
+        result: { model: 'mock-story-units-plot-mechanisms' },
+      };
+    },
+  };
+  const tool = new GenerateStoryUnitsPreviewTool(llm as never);
+
+  await tool.run(
+    {
+      context: { project: { title: 'Plot Mechanism Project' }, characters: [{ name: '林澈' }] },
+      volumeOutline: { volumeNo: 1, title: '第一卷', chapterCount: 4, narrativePlan: createVccNarrativePlanForChapterCount(4, { storyUnits: undefined }) },
+      instruction: '故事单元要参考剧情机制库',
+      volumeNo: 1,
+      chapterCount: 4,
+      plotMechanismCandidates: [{ id: 'bridge_001', name: '压力桥', patternType: 'reversal', applicableScenes: ['调查受阻'] }],
+      plotMechanismSourceTrace: { source: 'global_builtin_seed' },
+    },
+    { agentRunId: 'run-story-units-plot-mechanisms', projectId: 'p1', mode: 'plan', approved: false, outputs: {}, policy: {} },
+  );
+
+  assert.match(receivedMessages[1].content, /Plot mechanism candidates selected by upstream LLM/);
+  assert.match(receivedMessages[1].content, /bridge_001/);
+  assert.match(receivedMessages[1].content, /global_builtin_seed/);
 });
 
 test('generate_story_units_preview 不从 instruction 或卷目标文本推导目标章数', async () => {
@@ -10510,7 +10539,21 @@ test('Planner routes editor passage agent requests to local passage revision too
       },
     } as unknown as ToolRegistryService;
     const llm = {
-      async chatJson(messages: Array<{ role: string; content: string }>) {
+      async chatJson(messages: Array<{ role: string; content: string }>, options: { appStep?: string } = {}) {
+        if (options.appStep === 'agent_planner.route') {
+          return {
+            data: {
+              domain: 'revision',
+              intent: 'chapter_passage_revision',
+              confidence: 0.95,
+              reasons: ['The editor passage context contains a concrete selected range and asks for a local revision.'],
+              chapterNo: 1,
+              needsApproval: true,
+              needsPersistence: true,
+            },
+            result: { model: 'route-mock' },
+          };
+        }
         capturedMessages = messages;
         return {
           data: {
@@ -10551,7 +10594,7 @@ test('Planner routes editor passage agent requests to local passage revision too
         };
       },
     };
-    const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), llm as never);
+    const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), llm as never, new AgentPlannerGraphService(), new PlanValidatorService());
 
     const plan = await planner.createPlan('把选中的这段压紧一点，保留事实。', {
       schemaVersion: 2,
@@ -10642,7 +10685,22 @@ test('Planner prompt 将长章节细纲引导到 outline_design 而非正文写�
     })),
   } as unknown as ToolRegistryService;
   const llm = {
-    async chatJson(messages: Array<{ role: string; content: string }>, options: { timeoutMs?: number }) {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: { timeoutMs?: number; appStep?: string }) {
+      if (options.appStep === 'agent_planner.route') {
+        return {
+          data: {
+            domain: 'outline',
+            intent: 'split_volume_to_chapters',
+            confidence: 0.95,
+            reasons: ['The user explicitly asks to rewrite chapter outlines.'],
+            volumeNo: 1,
+            chapterCountSource: 'user_explicit',
+            needsApproval: true,
+            needsPersistence: true,
+          },
+          result: { model: 'route-mock' },
+        };
+      }
       capturedMessages = messages;
       capturedOptions = options;
       const chapterSteps = Array.from({ length: 60 }, (_, index) => {
@@ -11152,7 +11210,21 @@ test('Planner graph feature flag scopes createPlan to selected bundle tools', as
     })),
   } as unknown as ToolRegistryService;
   const llm = {
-    async chatJson(messages: Array<{ role: string; content: string }>) {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: { appStep?: string } = {}) {
+      if (options.appStep === 'agent_planner.route') {
+        return {
+          data: {
+            domain: 'outline',
+            intent: 'generate_volume_outline',
+            confidence: 0.95,
+            reasons: ['The user asks for a volume outline and explicitly excludes chapter outlines.'],
+            volumeNo: 1,
+            needsApproval: true,
+            needsPersistence: true,
+          },
+          result: { model: 'route-mock' },
+        };
+      }
       promptPayloads.push(JSON.parse(messages[1].content));
       return {
         data: {
@@ -11186,7 +11258,7 @@ test('Planner graph feature flag scopes createPlan to selected bundle tools', as
     assert.deepEqual(graphPlan.plannerDiagnostics?.selectedToolNames, ['inspect_project_context', 'generate_volume_outline_preview', 'persist_volume_outline', 'persist_volume_character_candidates']);
     assert.deepEqual(
       (graphPlan.plannerDiagnostics?.graphNodes as Array<{ name: string }>).map((node) => node.name),
-      ['classifyIntent', 'outlineSupervisor', 'selectToolBundle', 'domainPlanner'],
+      ['llmRouteClassifier', 'selectToolBundle', 'domainPlanner'],
     );
   } finally {
     if (previousFlag === undefined) delete process.env.AGENT_PLANNER_GRAPH_ENABLED;
@@ -11222,7 +11294,21 @@ test('ASP-P9-001 graph planner defaults on for test/local and remains closable',
     })),
   } as unknown as ToolRegistryService;
   const llm = {
-    async chatJson() {
+    async chatJson(_messages: unknown, options: { appStep?: string } = {}) {
+      if (options.appStep === 'agent_planner.route') {
+        return {
+          data: {
+            domain: 'outline',
+            intent: 'generate_volume_outline',
+            confidence: 0.95,
+            reasons: ['The user asks for a volume outline and explicitly excludes chapter outlines.'],
+            volumeNo: 1,
+            needsApproval: true,
+            needsPersistence: true,
+          },
+          result: { model: 'route-mock' },
+        };
+      }
       return {
         data: {
           taskType: 'outline_design',
@@ -12579,178 +12665,92 @@ test('Tool manifest filtering preserves requested order and fails on unknown too
   assert.deepEqual(planner.toolManifestsForPrompt(['beta_tool']).map((manifest) => manifest.name), ['beta_tool']);
 });
 
-test('RootSupervisor classifies planner domains without tool manifests', () => {
-  const supervisor = new RootSupervisor();
-  const cases: Array<{ goal: string; domain: string; intent: string }> = [
-    { goal: '帮我重写第一卷大纲。', domain: 'outline', intent: 'outline' },
-    { goal: '把第一卷拆成 30 章。', domain: 'outline', intent: 'outline' },
-    { goal: '角色太少，帮我扩充角色阵容。', domain: 'outline', intent: 'outline' },
-    { goal: '重写第一卷章节细纲，同时增加角色。', domain: 'outline', intent: 'outline' },
-    { goal: '帮我写第十二章正文。', domain: 'writing', intent: 'chapter_write' },
-    { goal: '重写第十二章，不沿用旧稿。', domain: 'revision', intent: 'chapter_rewrite' },
-    { goal: '导入文档，只要故事大纲。', domain: 'import', intent: 'project_import_preview' },
-    { goal: '检查男主人设是不是崩了。', domain: 'quality', intent: 'character_consistency_check' },
-    { goal: '基于当前大纲生成计划时间线候选，不要写入。', domain: 'timeline', intent: 'timeline_plan' },
-    { goal: '补充宗门体系，但不要影响已有剧情。', domain: 'worldbuilding', intent: 'worldbuilding_expand' },
-  ];
-
-  for (const item of cases) {
-    const route = supervisor.classify({ goal: item.goal });
-    assert.equal(route.domain, item.domain);
-    assert.equal(route.intent, item.intent);
-    assert.equal(route.ambiguity?.needsClarification, undefined);
-    assert.ok(route.confidence >= 0.8);
-    assert.doesNotThrow(() => validateRouteDecision(route));
-  }
-
-  const guidedRoute = supervisor.classify({
-    goal: '帮我解释当前步骤应该怎么填。',
-    context: {
-      session: { guided: { currentStep: 'guided_volume', currentStepLabel: '卷规划' } },
-    } as AgentContextV2,
-  });
-  assert.equal(guidedRoute.domain, 'guided');
-  assert.equal(guidedRoute.intent, 'guided_step_consultation');
-  assert.ok(guidedRoute.confidence >= 0.9);
-
-  const unclear = supervisor.classify({ goal: '帮我弄一下。' });
-  assert.equal(unclear.domain, 'general');
-  assert.equal(unclear.intent, 'clarify');
-  assert.equal(unclear.ambiguity?.needsClarification, true);
-  assert.ok(unclear.confidence < 0.5);
-});
-
-test('RootSupervisor prefers passage revision for editor passage selections and only escalates on explicit whole-chapter requests', () => {
-  const supervisor = new RootSupervisor();
-  const completePassageContext = {
-    session: {
-      sourcePage: 'editor_passage_agent',
-      selectionIntent: 'chapter_passage_revision',
-      currentChapterId: 'chapter-1',
-      currentDraftId: 'draft-1',
-      currentDraftVersion: 3,
-      selectedText: '她把钥匙扣进掌心，没再回头。',
-      selectedRange: { start: 24, end: 38 },
-      selectedParagraphRange: { start: 4, end: 4, count: 1 },
-    },
-  } as AgentContextV2;
-
-  for (const goal of ['把这段润色一下，保留事实。', '把这段压缩节奏一点。', '把这段角色口吻调得更像她。', '保留第二句，其他重写。']) {
-    const route = supervisor.classify({ goal, context: completePassageContext });
-    assert.equal(route.domain, 'revision');
-    assert.equal(route.intent, 'chapter_passage_revision');
-    assert.ok(route.confidence >= 0.9);
-  }
-
-  const wholeChapterRewrite = supervisor.classify({
-    goal: '整章重写，不沿用旧稿。',
-    context: completePassageContext,
-  });
-  assert.equal(wholeChapterRewrite.domain, 'revision');
-  assert.equal(wholeChapterRewrite.intent, 'chapter_rewrite');
-
-  const incompleteContext = {
-    session: {
-      ...completePassageContext.session,
-      selectedRange: undefined,
-    },
-  } as AgentContextV2;
-  const fallback = supervisor.classify({
-    goal: '把这段压缩节奏一点。',
-    context: incompleteContext,
-  });
-  assert.equal(fallback.domain, 'revision');
-  assert.equal(fallback.intent, 'chapter_revision');
-});
-
-test('ASP-P6-001 OutlineSupervisor classifies outline sub-intents without tools', () => {
-  const supervisor = new OutlineSupervisor();
-  const cases: Array<{ goal: string; outlineIntent: string; intent: string }> = [
-    { goal: '帮我重写第一卷大纲。', outlineIntent: 'volume_outline', intent: 'generate_volume_outline' },
-    { goal: '请只完成第 2 卷《盐风峡路》的卷大纲。不要生成 storyUnitPlan、不要生成章节细纲、不要写正文。', outlineIntent: 'volume_outline', intent: 'generate_volume_outline' },
-    { goal: '请完成第 2 卷《盐风峡路》的卷大纲和故事单元。', outlineIntent: 'story_units', intent: 'story_units' },
-    { goal: '把第一卷拆成 30 章。', outlineIntent: 'chapter_outline', intent: 'split_volume_to_chapters' },
-    { goal: '角色太少，帮我扩充角色阵容。', outlineIntent: 'volume_outline', intent: 'generate_volume_outline' },
-    { goal: '重写第一卷章节细纲，同时增加角色。', outlineIntent: 'chapter_outline', intent: 'split_volume_to_chapters' },
-    { goal: '给第十二章补一张 Chapter.craftBrief 推进卡。', outlineIntent: 'craft_brief', intent: 'chapter_craft_brief' },
-    { goal: '把第十二章拆成场景卡。', outlineIntent: 'scene_card', intent: 'scene_card_planning' },
-  ];
-
-  for (const item of cases) {
-    const route = supervisor.classify({ goal: item.goal });
-    assert.equal(route.domain, 'outline');
-    assert.equal(route.outlineIntent, item.outlineIntent);
-    assert.equal(route.intent, item.intent);
-    assert.ok(route.confidence >= 0.86);
-    assert.doesNotThrow(() => validateRouteDecision(route));
-  }
-});
-
-test('ASP-P6-001 outline subgraph returns RouteDecision diagnostics only', async () => {
-  const result = await invokeOutlineSubgraph({ goal: '给第十二章拆成场景卡。' });
-
-  assert.equal(result.route?.domain, 'outline');
-  assert.equal(result.route?.intent, 'scene_card_planning');
-  assert.deepEqual(result.diagnostics.nodes.map((node) => node.name), ['outlineSupervisor']);
-  const resultRecord = result as unknown as Record<string, unknown>;
-  assert.equal(resultRecord.selectedTools, undefined);
-  assert.equal(resultRecord.plan, undefined);
-});
-
-test('ASP-P6-002 selectToolBundleNode refines outline route through outline subgraph', async () => {
+test('Graph Planner uses LLM route decision for volume outline plus story units target count', async () => {
+  const previousFlag = process.env.AGENT_PLANNER_GRAPH_ENABLED;
+  process.env.AGENT_PLANNER_GRAPH_ENABLED = '1';
   const allBundleToolNames = [...new Set(TOOL_BUNDLE_DEFINITIONS.flatMap((definition) => [
     ...definition.strictToolNames,
     ...(definition.optionalToolNames ?? []),
-    ...(definition.deniedToolNames ?? []),
   ]))];
+  const toolList = allBundleToolNames.map((name) => createTool({ name, requiresApproval: name.startsWith('persist_'), riskLevel: name.startsWith('persist_') ? 'high' : 'low', sideEffects: name.startsWith('persist_') ? ['write'] : [] }));
   const tools = {
-    list: () => allBundleToolNames.map((name) => createTool({ name, requiresApproval: false, riskLevel: 'low', sideEffects: [] })),
-    listManifestsForPlanner: (toolNames?: string[]) => (toolNames?.length ? [...new Set(toolNames)] : allBundleToolNames).map((name) => ({
-      name,
-      displayName: name,
-      description: name,
-      whenToUse: [],
-      whenNotToUse: [],
-      inputSchema: { type: 'object' },
-      outputSchema: { type: 'object' },
-      allowedModes: ['plan', 'act'] as const,
-      riskLevel: 'low' as const,
-      requiresApproval: false,
-      sideEffects: [],
-    })),
+    list: () => toolList,
+    listManifestsForPlanner: (toolNames?: string[]) => (toolNames?.length ? [...new Set(toolNames)] : allBundleToolNames).map((name) => {
+      const tool = toolList.find((item) => item.name === name) ?? createTool({ name, requiresApproval: false, riskLevel: 'low', sideEffects: [] });
+      return {
+        name,
+        displayName: name,
+        description: name,
+        whenToUse: [],
+        whenNotToUse: [],
+        inputSchema: { type: 'object' },
+        outputSchema: { type: 'object' },
+        allowedModes: tool.allowedModes,
+        riskLevel: tool.riskLevel,
+        requiresApproval: tool.requiresApproval,
+        sideEffects: tool.sideEffects,
+      };
+    }),
   } as unknown as ToolRegistryService;
-  const goal = '把第一卷拆成 30 章。';
-  const rootRoute = new RootSupervisor().classify({ goal });
-  const node = createSelectToolBundleNode(new ToolBundleRegistry(tools));
+  const calls: Array<{ appStep?: string; user: string }> = [];
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: { appStep?: string }) {
+      calls.push({ appStep: options.appStep, user: messages[1]?.content ?? '' });
+      if (options.appStep === 'agent_planner.route') {
+        return {
+          data: {
+            domain: 'outline',
+            intent: 'story_units',
+            confidence: 0.94,
+            reasons: ['The user asks for a volume outline and story units; the numeric target is volume scale, not per-chapter outline generation.'],
+            volumeNo: 1,
+            chapterCountSource: 'user_explicit',
+            needsApproval: true,
+            needsPersistence: true,
+          },
+          result: { model: 'route-mock' },
+        };
+      }
+      const promptPayload = JSON.parse(messages[1].content);
+      assert.equal(promptPayload.routeDecision.intent, 'story_units');
+      assert.ok(promptPayload.availableTools.some((tool: { name: string }) => tool.name === 'select_plot_mechanisms'));
+      assert.ok(!promptPayload.availableTools.some((tool: { name: string }) => tool.name === 'generate_chapter_outline_preview'));
+      return {
+        data: {
+          schemaVersion: 2,
+          taskType: 'outline_design',
+          summary: '生成第一卷卷大纲和故事单元预览',
+          assumptions: [],
+          risks: [],
+          steps: [
+            { id: 'inspect', stepNo: 1, name: '巡检上下文', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: { focus: ['outline', 'volumes', 'characters', 'lorebook'] } },
+            { id: 'select_mechanisms', stepNo: 2, name: '选择剧情机制', tool: 'select_plot_mechanisms', mode: 'act', requiresApproval: false, args: { instruction: '{{context.userMessage}}', volumeNo: 1, limit: 12 } },
+            { id: 'volume_outline', stepNo: 3, name: '生成卷大纲', tool: 'generate_volume_outline_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', instruction: '{{context.userMessage}}', volumeNo: 1, chapterCount: 50 } },
+            { id: 'story_units', stepNo: 4, name: '生成故事单元', tool: 'generate_story_units_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', volumeOutline: '{{steps.3.output.volume}}', plotMechanismCandidates: '{{steps.2.output.candidates}}', plotMechanismSourceTrace: '{{steps.2.output.sourceTrace}}', instruction: '{{context.userMessage}}', volumeNo: 1, chapterCount: 50 } },
+            { id: 'persist_story_units', stepNo: 5, name: '审批后保存故事单元', tool: 'persist_story_units', mode: 'act', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
+          ],
+          requiredApprovals: [{ approvalType: 'plan', target: { stepNos: [5], tools: ['persist_story_units'] } }],
+        },
+        result: { model: 'planner-mock' },
+      };
+    },
+  };
+  try {
+    const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), llm as never, new AgentPlannerGraphService(), new PlanValidatorService());
+    const plan = await planner.createPlan(
+      '帮我写第一卷的大纲 和 故事单元，故事单元要参考剧情机制库，目标50章节',
+      { schemaVersion: 2, userMessage: '帮我写第一卷的大纲 和 故事单元，故事单元要参考剧情机制库，目标50章节', runtime: { mode: 'plan', locale: 'zh-CN', maxSteps: 100, maxLlmCalls: 2 }, session: {}, volumes: [{ id: 'v1', volumeNo: 1, title: '第一卷', chapterCount: 50, hasNarrativePlan: false, hasStoryUnitPlan: false, hasLegacyStoryUnits: false }], recentChapters: [], knownCharacters: [], worldFacts: [], memoryHints: [], attachments: [], constraints: { hardRules: [], styleRules: [], approvalRules: [], idPolicy: [] }, availableTools: [] } as AgentContextV2,
+    );
 
-  const result = await node({
-    goal,
-    route: rootRoute,
-    context: { volumes: [{ id: 'v1', volumeNo: 1, title: '第一卷', chapterCount: 30, hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false }] } as AgentContextV2,
-    defaults: { taskType: 'general', summary: 'smoke', assumptions: [], risks: [] },
-    diagnostics: { graphVersion: 'test', nodes: [] },
-  });
-
-  assert.equal(rootRoute.intent, 'outline');
-  assert.equal(result.route?.intent, 'split_volume_to_chapters');
-  assert.equal(result.route?.chapterCount, undefined);
-  assert.deepEqual(result.route?.routeHints, { contextChapterCount: 30, chapterCountSource: 'context_volume' });
-  assert.equal(result.selectedBundle?.bundleName, 'outline.chapter');
-  assert.ok(result.selectedTools?.some((tool) => tool.name === 'generate_chapter_outline_preview'));
-  assert.deepEqual(result.diagnostics?.nodes.map((node) => node.name), ['outlineSupervisor', 'selectToolBundle']);
-
-  const roleGoal = '角色太少，帮我扩充角色阵容。';
-  const roleRootRoute = new RootSupervisor().classify({ goal: roleGoal });
-  const roleResult = await node({
-    goal: roleGoal,
-    route: roleRootRoute,
-    context: { volumes: [{ id: 'v1', volumeNo: 1, title: '第一卷', chapterCount: 30, hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false }] } as AgentContextV2,
-    defaults: { taskType: 'general', summary: 'smoke', assumptions: [], risks: [] },
-    diagnostics: { graphVersion: 'test', nodes: [] },
-  });
-  assert.equal(roleRootRoute.intent, 'outline');
-  assert.equal(roleResult.route?.intent, 'generate_volume_outline');
-  assert.equal(roleResult.selectedBundle?.bundleName, 'outline.volume');
+    assert.deepEqual(calls.map((call) => call.appStep), ['agent_planner.route', 'agent_planner']);
+    assert.equal(plan.plannerDiagnostics?.source, 'langgraph_supervisor');
+    assert.equal((plan.plannerDiagnostics?.route as Record<string, unknown>)?.intent, 'story_units');
+    assert.deepEqual(plan.steps.map((step) => step.tool), ['inspect_project_context', 'select_plot_mechanisms', 'generate_volume_outline_preview', 'generate_story_units_preview', 'persist_story_units']);
+    assert.equal(plan.steps.some((step) => step.tool === 'generate_chapter_outline_preview'), false);
+  } finally {
+    if (previousFlag === undefined) delete process.env.AGENT_PLANNER_GRAPH_ENABLED;
+    else process.env.AGENT_PLANNER_GRAPH_ENABLED = previousFlag;
+  }
 });
 
 test('Planner prompt compacts tool manifests without losing callable input schema', async () => {

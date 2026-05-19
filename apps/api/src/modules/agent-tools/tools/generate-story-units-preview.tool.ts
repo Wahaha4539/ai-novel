@@ -30,6 +30,8 @@ interface GenerateStoryUnitsPreviewInput {
   chapterCount?: number;
   densityPreference?: string;
   purposeMix?: Record<string, unknown> | Array<Record<string, unknown>>;
+  plotMechanismCandidates?: Array<Record<string, unknown>>;
+  plotMechanismSourceTrace?: Record<string, unknown>;
   platformPlanningProfileKey?: string;
 }
 
@@ -59,6 +61,8 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       chapterCount: { type: 'number' as const },
       densityPreference: { type: 'string' as const },
       purposeMix: { type: ['object', 'array'] as const },
+      plotMechanismCandidates: { type: 'array' as const, items: { type: 'object' as const } },
+      plotMechanismSourceTrace: { type: 'object' as const },
       platformPlanningProfileKey: { type: 'string' as const },
     },
   };
@@ -99,6 +103,7 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       volumeOutline: { source: 'previous_step', description: '可选。若用户明确重写卷大纲，可传 generate_volume_outline_preview.output.volume；否则工具会从 inspect_project_context.output.volumes 中读取目标卷。' },
       instruction: { source: 'user_message', description: '保留用户对单元故事密度、支线类型和人物情感的要求。' },
       chapterCount: { source: 'user_message', description: '若用户后续要章节细分，传入目标章节数；输出必须包含独立 chapterAllocation。' },
+      plotMechanismCandidates: { source: 'previous_step', description: 'Optional candidates from select_plot_mechanisms; use as story-unit design references, not as deterministic templates.' },
       platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
     },
     examples: [
@@ -423,6 +428,13 @@ export class GenerateStoryUnitsPreviewTool implements BaseTool<GenerateStoryUnit
       chapterCount ? `目标章节数：${chapterCount}` : '目标章节数：未指定',
       args.densityPreference ? `单元密度偏好：${args.densityPreference}` : '',
       args.purposeMix ? `用户指定目的配比：${this.safeJson(args.purposeMix, 2000)}` : '',
+      args.plotMechanismCandidates?.length
+        ? [
+            'Plot mechanism candidates selected by upstream LLM (reference only; adapt them to this volume and do not copy them as template filler):',
+            this.safeJson(args.plotMechanismCandidates, 5000),
+            args.plotMechanismSourceTrace ? `Plot mechanism source trace: ${this.safeJson(args.plotMechanismSourceTrace, 2000)}` : '',
+          ].filter(Boolean).join('\n')
+        : '',
       '',
       '项目概览：',
       this.safeJson({ title: project.title, genre: project.genre, tone: project.tone, synopsis: project.synopsis, outline: project.outline }, 4000),

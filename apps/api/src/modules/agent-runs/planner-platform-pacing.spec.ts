@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE } from './planner-graph/supervisors/outline-supervisor';
+import { PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE } from './planner-graph/platform-planning-guidance';
 import { PLATFORM_PLANNING_PROFILE_KEYS } from '../agent-tools/tools/platform-planning-profiles';
 
 const guidanceText = PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE.join('\n');

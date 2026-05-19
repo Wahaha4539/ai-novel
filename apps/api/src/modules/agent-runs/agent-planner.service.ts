@@ -10,16 +10,16 @@ import { DEFAULT_LLM_TIMEOUT_MS } from '../llm/llm-timeout.constants';
 import { AgentContextV2 } from './agent-context-builder.service';
 import type { ImportPreviewModeDto } from './dto/create-agent-plan.dto';
 import { AgentPlannerGraphService } from './planner-graph/agent-planner-graph.service';
-import { classifyIntentNode, createSelectToolBundleNode } from './planner-graph/nodes';
 import { PlanValidatorService } from './planner-graph/plan-validator.service';
 import {
   appendPlannerGraphNode,
   createAgentPlannerGraphInitialState,
   type AgentPlannerGraphState,
+  type OutlineChapterCountSource,
   type RouteDecision,
   type SelectedToolBundle,
 } from './planner-graph/planner-graph.state';
-import { PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE } from './planner-graph/supervisors/outline-supervisor';
+import { PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE } from './planner-graph/platform-planning-guidance';
 import { ToolBundleRegistry } from './planner-graph/tool-bundles';
 
 export interface AgentPlanStepSpec {
@@ -181,7 +181,7 @@ export class AgentPlannerService {
     const defaults = this.createOutputDefaults(goal);
     const llmBudget: PlannerLlmBudget = { used: 0, max: this.rules.getPolicy().limits.maxLlmCalls, failures: [] };
     try {
-      if (this.isGraphPlannerEnabled()) return await this.createGraphWrappedPlan(goal, defaults, llmBudget, context);
+      if (this.plannerGraph && this.isGraphPlannerEnabled()) return await this.createGraphWrappedPlan(goal, defaults, llmBudget, context);
       return await this.createLlmPlan(goal, defaults, llmBudget, context);
     } catch (error) {
       if (error instanceof AgentPlannerFailedError) throw error;
@@ -227,11 +227,11 @@ export class AgentPlannerService {
 
   private async createGraphWrappedPlan(goal: string, defaults: PlannerOutputDefaults, llmBudget: PlannerLlmBudget, context?: AgentContextV2): Promise<AgentPlanSpec> {
     let graphState = createAgentPlannerGraphInitialState({ goal, context, defaults });
-    graphState = this.mergeGraphState(graphState, await classifyIntentNode(graphState));
+    graphState = this.mergeGraphState(graphState, await this.classifyRouteWithLlm(goal, context, llmBudget, graphState));
     this.requireGraphRoute(graphState);
 
     const registry = new ToolBundleRegistry(this.tools);
-    graphState = this.mergeGraphState(graphState, await createSelectToolBundleNode(registry)(graphState));
+    graphState = this.mergeGraphState(graphState, this.selectToolBundleFromLlmRoute(registry, graphState));
     const selectedRoute = this.requireGraphRoute(graphState);
     if (!graphState.selectedBundle || !graphState.selectedTools?.length) {
       throw new Error(`Agent Planner Graph selected no tools for route ${selectedRoute.domain}:${selectedRoute.intent}`);
@@ -251,6 +251,168 @@ export class AgentPlannerService {
       }),
     });
     return this.withGraphDiagnostics(plan, graphState);
+  }
+
+  private async classifyRouteWithLlm(
+    goal: string,
+    context: AgentContextV2 | undefined,
+    llmBudget: PlannerLlmBudget,
+    state: AgentPlannerGraphState,
+  ): Promise<Partial<AgentPlannerGraphState>> {
+    const registry = new ToolBundleRegistry(this.tools);
+    const routeOptions = registry.listDefinitions().map((definition) => ({
+      bundleName: definition.name,
+      domain: definition.domain,
+      intents: definition.intents,
+      strictToolNames: definition.strictToolNames,
+      optionalToolNames: definition.optionalToolNames ?? [],
+      deniedToolNames: definition.deniedToolNames ?? [],
+      plannerGuidance: definition.plannerGuidance,
+    }));
+    this.consumeLlmCall(llmBudget, 'route_classification');
+    const { data, result } = await this.llm.chatJson<unknown>(
+      [
+        {
+          role: 'system',
+          content: [
+            'You are the CreativeAgent semantic router. Output strict JSON only.',
+            'You, not backend keyword rules, decide the route from the user goal and structured context.',
+            'Do not use deterministic keyword matching. Decide the creative intent from meaning.',
+            'For numeric language such as "chapter 3", "3 chapters", "target 50 chapters", or "split into 50 chapters", decide whether it means chapterNo, chapterCount, volume-scale planning, story-unit allocation, or chapter-outline splitting. Return that decision as structured fields only.',
+            'Do not classify a request as outline:split_volume_to_chapters unless the user wants chapter outlines, chapter planning, or explicit splitting into per-chapter outlines. A target chapter count for a volume outline or story-unit plan is not by itself a chapter-outline request.',
+            'Choose domain and intent only from the provided routeOptions. If the goal is ambiguous, set ambiguity.needsClarification=true and ask short questions.',
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: JSON.stringify(
+            {
+              userGoal: goal,
+              agentContext: this.contextForPrompt(context, { lightweight: true }),
+              routeOptions,
+              outputContract: {
+                domain: 'one routeOptions[].domain',
+                intent: 'one routeOptions[].intents[] for that domain',
+                confidence: 'number between 0 and 1',
+                reasons: ['string'],
+                volumeNo: 'optional positive integer if the LLM can determine it',
+                chapterNo: 'optional positive integer if the LLM can determine it',
+                chapterCountSource: 'optional: context_volume | generated_volume | user_explicit | planner_unspecified',
+                routeHints: {
+                  contextChapterCount: 'optional positive integer copied from agentContext volumes when relevant',
+                  fallbackChapterCount: 'optional positive integer only when the LLM explicitly wants a fallback hint',
+                  chapterCountSource: 'optional source enum',
+                },
+                needsApproval: 'optional boolean',
+                needsPersistence: 'optional boolean',
+                ambiguity: {
+                  needsClarification: 'boolean',
+                  questions: ['string'],
+                },
+              },
+            },
+            null,
+            2,
+          ),
+        },
+      ],
+      { appStep: 'agent_planner.route', maxTokens: 2000, timeoutMs: DEFAULT_LLM_TIMEOUT_MS, retries: 1, temperature: 0 },
+    );
+    const route = this.normalizeLlmRouteDecision(data, routeOptions);
+    return {
+      route,
+      diagnostics: appendPlannerGraphNode(state.diagnostics, {
+        name: 'llmRouteClassifier',
+        status: 'ok',
+        detail: `${route.domain}:${route.intent} confidence=${route.confidence} model=${result.model}`,
+      }),
+    };
+  }
+
+  private selectToolBundleFromLlmRoute(registry: ToolBundleRegistry, state: AgentPlannerGraphState): Partial<AgentPlannerGraphState> {
+    if (!state.route) throw new Error('selectToolBundleFromLlmRoute requires route decision');
+    const selectedBundle = state.context?.session?.guided?.currentStep
+      ? registry.resolveBundle('guided.step')
+      : registry.resolveForRoute(state.route, state.context);
+    const selectedTools = registry.listManifestsForBundle(selectedBundle);
+    const allTools = registry.listAllManifestsForPlanner();
+    const selectedToolNames = selectedTools.map((tool) => tool.name);
+    const allowedToolNames = [...new Set([...selectedBundle.strictToolNames, ...selectedBundle.optionalToolNames])];
+    const selectedToolsChars = this.manifestChars(selectedTools);
+    const allToolsChars = this.manifestChars(allTools);
+    return {
+      selectedBundle,
+      selectedTools,
+      diagnostics: {
+        ...appendPlannerGraphNode(state.diagnostics, {
+          name: 'selectToolBundle',
+          status: 'ok',
+          detail: `${selectedBundle.bundleName} selectedTools=${selectedTools.length}`,
+        }),
+        selectedToolCount: selectedTools.length,
+        allToolCount: allTools.length || registry.registeredToolCount(),
+        route: {
+          domain: state.route.domain,
+          intent: state.route.intent,
+          confidence: state.route.confidence,
+        },
+        toolBundleName: selectedBundle.bundleName,
+        selectedToolNames,
+        allowedToolNames,
+        selectedToolsChars,
+        allToolsChars,
+        promptChars: selectedToolsChars,
+      },
+    };
+  }
+
+  private normalizeLlmRouteDecision(data: unknown, routeOptions: Array<{ domain: string; intents: string[] }>): RouteDecision {
+    const record = this.asRecord(data);
+    const domain = typeof record.domain === 'string' ? record.domain.trim() : '';
+    const intent = typeof record.intent === 'string' ? record.intent.trim() : '';
+    const matchingOption = routeOptions.find((option) => option.domain === domain && option.intents.includes(intent));
+    if (!matchingOption) throw new Error(`LLM route classifier returned unsupported route ${domain}:${intent}.`);
+    const confidence = Number(record.confidence);
+    if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+      throw new Error('LLM route classifier returned invalid confidence.');
+    }
+    const reasons = this.nonEmptyStringArray(record.reasons);
+    if (!reasons.length) throw new Error('LLM route classifier returned no reasons.');
+    const ambiguityRecord = this.asRecord(record.ambiguity);
+    const ambiguity = Object.keys(ambiguityRecord).length
+      ? {
+          needsClarification: Boolean(ambiguityRecord.needsClarification),
+          questions: this.nonEmptyStringArray(ambiguityRecord.questions),
+        }
+      : undefined;
+    if (ambiguity && ambiguity.needsClarification && !ambiguity.questions.length) {
+      throw new Error('LLM route classifier ambiguity requires at least one question.');
+    }
+    const routeHintsRecord = this.asRecord(record.routeHints);
+    const routeHints = Object.keys(routeHintsRecord).length
+      ? this.removeUndefinedArgs({
+          contextChapterCount: this.optionalPositiveInt(routeHintsRecord.contextChapterCount, 'routeHints.contextChapterCount'),
+          fallbackChapterCount: this.optionalPositiveInt(routeHintsRecord.fallbackChapterCount, 'routeHints.fallbackChapterCount'),
+          chapterCountSource: this.optionalChapterCountSource(routeHintsRecord.chapterCountSource, 'routeHints.chapterCountSource'),
+        }) as RouteDecision['routeHints']
+      : undefined;
+    const route: RouteDecision = {
+      domain: domain as RouteDecision['domain'],
+      intent,
+      confidence,
+      reasons,
+    };
+    const volumeNo = this.optionalPositiveInt(record.volumeNo, 'volumeNo');
+    const chapterNo = this.optionalPositiveInt(record.chapterNo, 'chapterNo');
+    const chapterCountSource = this.optionalChapterCountSource(record.chapterCountSource, 'chapterCountSource');
+    if (volumeNo) route.volumeNo = volumeNo;
+    if (chapterNo) route.chapterNo = chapterNo;
+    if (chapterCountSource) route.chapterCountSource = chapterCountSource;
+    if (routeHints && Object.keys(routeHints).length) route.routeHints = routeHints;
+    if (typeof record.needsApproval === 'boolean') route.needsApproval = record.needsApproval;
+    if (typeof record.needsPersistence === 'boolean') route.needsPersistence = record.needsPersistence;
+    if (ambiguity) route.ambiguity = ambiguity;
+    return route;
   }
 
   private mergeGraphState(state: AgentPlannerGraphState, update: Partial<AgentPlannerGraphState>): AgentPlannerGraphState {
@@ -1447,6 +1609,25 @@ export class AgentPlannerService {
     const record = this.asRecord(value);
     const bullets = this.stringArray(record.bullets, steps.map((step) => step.purpose ?? step.name));
     return { summary: typeof record.summary === 'string' && record.summary.trim() ? record.summary.trim() : summary, bullets, hiddenTechnicalSteps: record.hiddenTechnicalSteps !== false };
+  }
+
+  private optionalPositiveInt(value: unknown, label: string): number | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const numeric = Number(value);
+    if (!Number.isInteger(numeric) || numeric < 1) throw new Error(`LLM route classifier returned invalid ${label}.`);
+    return numeric;
+  }
+
+  private optionalChapterCountSource(value: unknown, label: string): OutlineChapterCountSource | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const source = String(value);
+    const allowed = new Set<OutlineChapterCountSource>(['context_volume', 'generated_volume', 'user_explicit', 'planner_unspecified']);
+    if (!allowed.has(source as OutlineChapterCountSource)) throw new Error(`LLM route classifier returned invalid ${label}.`);
+    return source as OutlineChapterCountSource;
+  }
+
+  private nonEmptyStringArray(value: unknown): string[] {
+    return this.stringArray(value, []);
   }
 
   private failureDetail(stage: string, error: unknown) {

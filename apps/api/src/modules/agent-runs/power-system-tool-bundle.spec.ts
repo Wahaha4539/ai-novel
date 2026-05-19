@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { BUILTIN_SKILLS } from '../agent-skills/builtin-skills';
 import type { BaseTool } from '../agent-tools/base-tool';
 import { ToolRegistryService } from '../agent-tools/tool-registry.service';
-import { classifyIntent } from './planner-graph/supervisors/root-supervisor';
 import { ToolBundleRegistry } from './planner-graph/tool-bundles';
 import { worldbuildingToolBundles } from './planner-graph/tool-bundles/worldbuilding.tool-bundle';
 
@@ -136,10 +135,8 @@ const bundleRegistry = new ToolBundleRegistry(registry);
 const selected = bundleRegistry.resolveBundle('worldbuilding.power_system');
 assert.deepEqual(selected.strictToolNames, bundle.strictToolNames);
 
-const route = classifyIntent({ goal: '根据当前大纲，设计一套完整力量体系，要有等级、晋升、代价和社会影响。' });
-assert.equal(route.domain, 'worldbuilding');
-assert.equal(route.intent, 'power_system_design');
-assert.equal(route.needsApproval, true);
+const routeSelected = bundleRegistry.resolveForRoute({ domain: 'worldbuilding', intent: 'power_system_design' });
+assert.equal(routeSelected.bundleName, 'worldbuilding.power_system');
 
 const builtinSkill = BUILTIN_SKILLS.find((skill) => skill.name === 'creative-agent-mvp');
 assert.ok(builtinSkill?.taskTypes.includes('power_system_design'));
