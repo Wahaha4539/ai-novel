@@ -155,6 +155,7 @@ test('generate_prop_system_preview returns layered prop system and item Story Bi
   assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
   assert.equal(llm.calls.length, 1);
   assert.equal(llm.calls[0].options.appStep, 'generate_prop_system_preview');
+  assert.deepEqual(llm.calls[0].options.providerParams, { reasoning_effort: 'low', thinking: { type: 'disabled' } });
   const messages = llm.calls[0].messages as Array<{ role: string; content: string }>;
   assert.match(messages[0].content, /not a small list of isolated prop names/);
   assert.match(messages[0].content, /entryType="item"/);

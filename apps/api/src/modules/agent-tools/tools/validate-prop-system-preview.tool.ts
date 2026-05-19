@@ -337,6 +337,8 @@ export class ValidatePropSystemPreviewTool implements BaseTool<ValidatePropSyste
       ],
       {
         appStep: 'validate_prop_system_preview_rubric',
+        temperature: 0.1,
+        providerParams: { reasoning_effort: 'low', thinking: { type: 'disabled' } },
         timeoutMs: PROP_SYSTEM_RUBRIC_TIMEOUT_MS,
         retries: PROP_SYSTEM_RUBRIC_RETRIES,
         maxTokens: 3600,

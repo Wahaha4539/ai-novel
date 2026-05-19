@@ -18387,7 +18387,7 @@ test('LlmGatewayService records provider context when HTTP transport fails', asy
         baseUrl: `http://127.0.0.1:${address.port}/v1`,
         apiKey: 'test-key',
         model: 'gpt-5.5',
-        params: {},
+        params: { reasoning_effort: 'high', thinking: { type: 'enabled' } },
         source: 'default_provider',
       };
     },
@@ -18503,17 +18503,30 @@ test('LlmGatewayService sends OpenAI-compatible JSON mode when requested', async
   };
 
   try {
-    const result = await gateway.chatJson<{ ok: boolean }>([{ role: 'user', content: 'Return JSON.' }], { appStep: 'planner', maxTokens: 777, timeoutMs: DEFAULT_LLM_TIMEOUT_MS, retries: 0, jsonMode: true });
+    const result = await gateway.chatJson<{ ok: boolean }>(
+      [{ role: 'user', content: 'Return JSON.' }],
+      {
+        appStep: 'planner',
+        maxTokens: 777,
+        timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+        retries: 0,
+        jsonMode: true,
+        providerParams: { reasoning_effort: 'low', thinking: { type: 'disabled' } },
+      },
+    );
     assert.equal(result.data.ok, true);
     assert.equal(result.result.rawPayloadSummary.finishReason, 'stop');
     assert.match(requestBody, /"response_format":\{"type":"json_object"\}/);
     assert.match(requestBody, /"max_tokens":777/);
+    assert.match(requestBody, /"reasoning_effort":"low"/);
+    assert.match(requestBody, /"thinking":\{"type":"disabled"\}/);
     const requested = logged.find((item) => item.event === 'llm.gateway.chat.requested');
     assert.ok(requested);
     const loggedRequestBody = requested.payload.requestBody as Record<string, unknown>;
     assert.equal(loggedRequestBody.requestedMaxTokens, 777);
     assert.equal(loggedRequestBody.maxTokensSent, 777);
     assert.equal(loggedRequestBody.maxTokensOmitted, false);
+    assert.deepEqual(loggedRequestBody.providerParams, { reasoning_effort: 'low', thinking: { type: 'disabled' } });
     assert.match(JSON.stringify(loggedRequestBody.messages), /Return JSON/);
     assert.doesNotMatch(JSON.stringify(loggedRequestBody), /test-key/);
   } finally {

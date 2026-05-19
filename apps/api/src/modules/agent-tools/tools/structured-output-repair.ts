@@ -35,7 +35,7 @@ export interface StructuredOutputRepairOptions<T> {
     phaseMessage: string;
     timeoutMs: number;
   };
-  llmOptions?: Pick<LlmChatOptions, 'appStep' | 'timeoutMs' | 'stream' | 'streamIdleTimeoutMs' | 'onStreamProgress' | 'temperature' | 'maxTokens' | 'jsonSchema'>;
+  llmOptions?: Pick<LlmChatOptions, 'appStep' | 'timeoutMs' | 'stream' | 'streamIdleTimeoutMs' | 'onStreamProgress' | 'temperature' | 'providerParams' | 'maxTokens' | 'jsonSchema'>;
   maxRepairAttempts?: number;
   initialModel?: string;
   logger?: StructuredOutputRepairLogger;

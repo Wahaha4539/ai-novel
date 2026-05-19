@@ -18,6 +18,8 @@ export interface LlmChatOptions {
   onStreamProgress?: (progress: LlmChatStreamProgress) => void | Promise<void>;
   retries?: number;
   tools?: unknown[];
+  /** Per-request provider params such as reasoning_effort; overrides configured provider params when supported. */
+  providerParams?: Record<string, unknown>;
   jsonMode?: boolean;
   jsonSchema?: {
     name: string;

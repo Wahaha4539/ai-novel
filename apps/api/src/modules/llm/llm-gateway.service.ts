@@ -234,6 +234,7 @@ export class LlmGatewayService {
       model: config.model,
       messages,
       ...buildProviderChatParams(config.params),
+      ...buildProviderChatParams(options.providerParams),
       temperature,
       ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
       ...(stream ? { stream: true } : {}),
