@@ -366,7 +366,11 @@ test('generate_prop_system_preview accepts concise candidate content and scene-o
   const { tool, llm } = createTool(validLlmOutput({
     storyBiblePreview: {
       candidates: [
-        candidate('Concise Relic', 0, { content: conciseContent }),
+        candidate('Concise Relic', 0, {
+          content: conciseContent,
+          impactAnalysis: 'Supports diplomacy.',
+          lockedFactHandling: 'Does not overwrite facts.',
+        }),
         candidate('Standard Relic', 1),
       ],
     },
@@ -390,9 +394,21 @@ test('generate_prop_system_preview accepts concise candidate content and scene-o
 
   assert.equal(llm.calls.length, 1);
   assert.equal(output.storyBiblePreview.candidates[0].content, conciseContent);
+  assert.equal(output.storyBiblePreview.candidates[0].impactAnalysis, 'Supports diplomacy.');
+  assert.equal(output.storyBiblePreview.candidates[0].lockedFactHandling, 'Does not overwrite facts.');
   assert.equal(output.sceneOnlyCandidates[0].narrativeLevel, 'scene');
   assert.equal(output.sceneOnlyCandidates[0].summary, sceneNarrativeUse);
   assert.equal(output.sceneOnlyCandidates[0].shouldPersistToStoryBible, false);
+});
+
+test('generate_prop_system_preview throws when candidate impactAnalysis is missing', async () => {
+  const badCandidate = candidate('Missing Impact Relic', 0, { impactAnalysis: '' });
+  const { tool } = createTool(validLlmOutput({ storyBiblePreview: { candidates: [badCandidate, candidate('Standard Relic', 1)] } }));
+
+  await assert.rejects(
+    () => tool.run({ instruction: 'Design props.', scope: 'book', targetTotalCount: 4, maxStoryBibleCandidates: 2 }, toolContext),
+    /impactAnalysis must be a non-empty string/,
+  );
 });
 
 test('generate_prop_system_preview throws when candidates are empty for book scope', async () => {
