@@ -10,6 +10,8 @@ import { assertNoUnexpectedImportTargets, assertRisksArray, buildImportPreviewRe
 import { IMPORT_ASSET_TYPES, ImportAssetType, normalizeImportAssetTypes } from './import-preview.types';
 import { normalizeWithLlmRepair } from './structured-output-repair';
 
+const IMPORT_BRIEF_REPAIRABLE_ALIASES = ['settings', 'summary', 'characters', 'rules', 'brief', 'importBrief', 'globalBrief'];
+
 export interface ImportBriefOutput {
   requestedAssetTypes: ImportAssetType[];
   coreSettings: string[];
@@ -109,6 +111,8 @@ export class BuildImportBriefTool implements BaseTool<BuildImportBriefInput, Imp
             'Create a read-only global brief for later target-specific import preview tools.',
             'Do not generate import assets, database rows, chapters, characters arrays, lorebook entries, or writing rules.',
             'Focus on shared evidence: core settings, mainline, theme, key characters, world rules, tone, and risks.',
+            'Return exactly these top-level keys: requestedAssetTypes, coreSettings, mainline, theme, keyCharacters, worldRules, tone, risks.',
+            'Do not wrap the brief inside globalBrief, importBrief, brief, corePremise, centralMainline, projectContext, or assetGeneration.',
           ].join('\n'),
         },
         {
@@ -140,7 +144,7 @@ export class BuildImportBriefTool implements BaseTool<BuildImportBriefInput, Imp
         error,
         toolName: this.name,
         targetKeys: ['coreSettings', 'mainline', 'theme', 'keyCharacters', 'worldRules', 'tone', 'risks'],
-        repairableAliases: ['settings', 'summary', 'characters', 'rules'],
+        repairableAliases: IMPORT_BRIEF_REPAIRABLE_ALIASES,
         localFieldPattern: /mainline/,
       }),
       buildRepairMessages: ({ invalidOutput, validationError }) => buildImportPreviewRepairMessages({
@@ -151,7 +155,7 @@ export class BuildImportBriefTool implements BaseTool<BuildImportBriefInput, Imp
         instruction: args.instruction,
         sourceText: analysis.sourceText,
         allowedTopLevelKeys: ['requestedAssetTypes', 'coreSettings', 'mainline', 'theme', 'keyCharacters', 'worldRules', 'tone', 'risks'],
-        repairableAliases: ['settings', 'summary', 'characters', 'rules'],
+        repairableAliases: IMPORT_BRIEF_REPAIRABLE_ALIASES,
         requestedAssetTypes,
       }),
       progress: {

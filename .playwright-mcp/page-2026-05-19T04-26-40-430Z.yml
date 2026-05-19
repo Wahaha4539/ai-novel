@@ -1,0 +1,619 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - complementary [ref=e3]:
+      - button "项目 逆潮脊梁 0 卷 / 0 章" [ref=e60] [cursor=pointer]:
+        - generic [ref=e5]: 项目
+        - generic [ref=e6]: 逆潮脊梁
+        - generic [ref=e7]: 0 卷 / 0 章
+      - navigation "创作流程导航" [ref=e61]:
+        - generic [ref=e62]:
+          - generic [ref=e63]: 开始创作
+          - list [ref=e64]:
+            - listitem [ref=e65]:
+              - button "01 Agent 工作台 任务 / 计划 / 审批" [ref=e66] [cursor=pointer]:
+                - generic [ref=e67]: "01"
+                - generic [ref=e68]:
+                  - generic [ref=e69]: Agent 工作台
+                  - generic [ref=e70]: 任务 / 计划 / 审批
+            - listitem [ref=e71]:
+              - button "02 卷与章节 卷纲 / 章目 / 顺序" [ref=e72] [cursor=pointer]:
+                - generic [ref=e73]: "02"
+                - generic [ref=e74]:
+                  - generic [ref=e75]: 卷与章节
+                  - generic [ref=e76]: 卷纲 / 章目 / 顺序
+            - listitem [ref=e77]:
+              - button "03 正文编辑 当前章节正文" [ref=e78] [cursor=pointer]:
+                - generic [ref=e79]: "03"
+                - generic [ref=e80]:
+                  - generic [ref=e81]: 正文编辑
+                  - generic [ref=e82]: 当前章节正文
+            - listitem [ref=e83]:
+              - button "04 批量生成 章节正文生产" [ref=e84] [cursor=pointer]:
+                - generic [ref=e85]: "04"
+                - generic [ref=e86]:
+                  - generic [ref=e87]: 批量生成
+                  - generic [ref=e88]: 章节正文生产
+        - generic [ref=e89]:
+          - generic [ref=e90]: 故事规划
+          - list [ref=e91]:
+            - listitem [ref=e92]:
+              - button "剧情大纲 主线 / 卷纲" [ref=e93] [cursor=pointer]:
+                - generic [ref=e95]:
+                  - generic [ref=e96]: 剧情大纲
+                  - generic [ref=e97]: 主线 / 卷纲
+            - listitem [ref=e98]:
+              - button "世界设定 规则 / 地点 / 势力" [ref=e99] [cursor=pointer]:
+                - generic [ref=e101]:
+                  - generic [ref=e102]: 世界设定
+                  - generic [ref=e103]: 规则 / 地点 / 势力
+            - listitem [ref=e104]:
+              - button "角色与设定 人物 / 设定条目" [ref=e105] [cursor=pointer]:
+                - generic [ref=e107]:
+                  - generic [ref=e108]: 角色与设定
+                  - generic [ref=e109]: 人物 / 设定条目
+            - listitem [ref=e110]:
+              - button "人物关系 关系网 / 变化" [ref=e111] [cursor=pointer]:
+                - generic [ref=e113]:
+                  - generic [ref=e114]: 人物关系
+                  - generic [ref=e115]: 关系网 / 变化
+            - listitem [ref=e116]:
+              - button "时间线 事件 / 因果" [ref=e117] [cursor=pointer]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]: 时间线
+                  - generic [ref=e121]: 事件 / 因果
+        - generic [ref=e122]:
+          - generic [ref=e123]: 写作素材
+          - list [ref=e124]:
+            - listitem [ref=e125]:
+              - button "场景库 场景卡 / 冲突" [ref=e126] [cursor=pointer]:
+                - generic [ref=e128]:
+                  - generic [ref=e129]: 场景库
+                  - generic [ref=e130]: 场景卡 / 冲突
+            - listitem [ref=e131]:
+              - button "节奏控制 节拍 / 密度" [ref=e132] [cursor=pointer]:
+                - generic [ref=e134]:
+                  - generic [ref=e135]: 节奏控制
+                  - generic [ref=e136]: 节拍 / 密度
+            - listitem [ref=e137]:
+              - button "剧情机制库 桥段 / 风险" [ref=e138] [cursor=pointer]:
+                - generic [ref=e140]:
+                  - generic [ref=e141]: 剧情机制库
+                  - generic [ref=e142]: 桥段 / 风险
+            - listitem [ref=e143]:
+              - button "伏笔看板 埋设 / 回收" [ref=e144] [cursor=pointer]:
+                - generic [ref=e146]:
+                  - generic [ref=e147]: 伏笔看板
+                  - generic [ref=e148]: 埋设 / 回收
+            - listitem [ref=e149]:
+              - button "写作规则 风格 / 禁写" [ref=e150] [cursor=pointer]:
+                - generic [ref=e152]:
+                  - generic [ref=e153]: 写作规则
+                  - generic [ref=e154]: 风格 / 禁写
+        - generic [ref=e155]:
+          - generic [ref=e156]: 质量与运营
+          - list [ref=e157]:
+            - listitem [ref=e158]:
+              - button "评分中心 多维评分" [ref=e159] [cursor=pointer]:
+                - generic [ref=e161]:
+                  - generic [ref=e162]: 评分中心
+                  - generic [ref=e163]: 多维评分
+            - listitem [ref=e164]:
+              - button "质量报告 审稿 / 问题" [ref=e165] [cursor=pointer]:
+                - generic [ref=e167]:
+                  - generic [ref=e168]: 质量报告
+                  - generic [ref=e169]: 审稿 / 问题
+            - listitem [ref=e170]:
+              - button "角色状态 阶段状态" [ref=e171] [cursor=pointer]:
+                - generic [ref=e173]:
+                  - generic [ref=e174]: 角色状态
+                  - generic [ref=e175]: 阶段状态
+        - generic [ref=e176]:
+          - generic [ref=e177]: 系统配置
+          - list [ref=e178]:
+            - listitem [ref=e179]:
+              - button "创作档案 平台 / 读者 / 节奏" [ref=e180] [cursor=pointer]:
+                - generic [ref=e182]:
+                  - generic [ref=e183]: 创作档案
+                  - generic [ref=e184]: 平台 / 读者 / 节奏
+            - listitem [ref=e185]:
+              - button "生成配置 模型参数" [ref=e186] [cursor=pointer]:
+                - generic [ref=e188]:
+                  - generic [ref=e189]: 生成配置
+                  - generic [ref=e190]: 模型参数
+            - listitem [ref=e191]:
+              - button "提示词管理 模板 / 版本" [ref=e192] [cursor=pointer]:
+                - generic [ref=e194]:
+                  - generic [ref=e195]: 提示词管理
+                  - generic [ref=e196]: 模板 / 版本
+        - generic [ref=e197]:
+          - generic [ref=e198]: 卷章节树
+          - generic [ref=e199]:
+            - generic [ref=e200]:
+              - generic [ref=e201]: 作品目录
+              - generic [ref=e202]: 0章
+            - list [ref=e203]:
+              - listitem [ref=e204]:
+                - button "全书范围" [ref=e205] [cursor=pointer]:
+                  - img [ref=e206]
+                  - text: 全书范围
+      - generic [ref=e9]:
+        - button "操作说明 写作指南" [ref=e10] [cursor=pointer]:
+          - generic [ref=e11]: 操作说明
+          - generic [ref=e12]: 写作指南
+        - button "LLM 配置 全局" [ref=e13] [cursor=pointer]:
+          - generic [ref=e14]: LLM 配置
+          - generic [ref=e15]: 全局
+        - generic [ref=e16]:
+          - generic [ref=e17]: AI
+          - generic [ref=e18]: 小说辅写台
+          - button "切换主题" [ref=e38] [cursor=pointer]
+    - article [ref=e208]:
+      - generic [ref=e209]:
+        - generic [ref=e210]:
+          - heading "AI 小说多维评分中心" [level=1] [ref=e212]
+          - generic [ref=e213]: Scoring Center
+        - generic [ref=e214]:
+          - generic [ref=e215]: 逆潮脊梁
+          - button "刷新" [ref=e216] [cursor=pointer]
+      - generic [ref=e218]:
+        - complementary [ref=e219]:
+          - generic [ref=e221]:
+            - generic [ref=e222]:
+              - text: 资产类型
+              - combobox "资产类型" [ref=e223]:
+                - option "全部可评分资产" [selected]
+                - option "总大纲"
+                - option "卷大纲"
+                - option "章节细纲"
+                - option "章节执行卡"
+                - option "章节正文"
+            - generic [ref=e224]:
+              - text: 平台评分画像
+              - combobox "平台评分画像" [ref=e225]:
+                - option "通用长篇 · generic_longform" [selected]
+                - option "起点向 · qidian_like"
+                - option "番茄向 · fanqie_like"
+                - option "晋江向 · jinjiang_like"
+                - option "出版文学向 · published_literary"
+            - generic [ref=e226]:
+              - generic [ref=e227]: 项目内评分画像：均衡关注长篇结构、人物、连续性和可写性。
+              - generic [ref=e228]: 这是项目内评分画像，不代表任何平台官方标准。
+          - generic [ref=e230]:
+            - generic [ref=e231]:
+              - generic [ref=e232]: 资产结构
+              - generic [ref=e233]: 376 项
+            - generic [ref=e234]:
+              - generic [ref=e235]:
+                - generic [ref=e236]: 项目级
+                - generic [ref=e237]: "1"
+              - button "总大纲 逆潮脊梁 Project.outline 最新评分 89.0 · pass" [ref=e239] [cursor=pointer]:
+                - generic [ref=e240]: 总大纲
+                - generic [ref=e241]:
+                  - generic [ref=e242]: 逆潮脊梁
+                  - generic [ref=e244]: Project.outline
+                  - generic [ref=e245]: 最新评分 89.0 · pass
+            - button "+ 第 1 卷 181" [ref=e247] [cursor=pointer]:
+              - generic [ref=e248]:
+                - generic [ref=e249]: +
+                - text: 第 1 卷
+              - generic [ref=e250]: "181"
+            - button "+ 第 2 卷 181" [ref=e252] [cursor=pointer]:
+              - generic [ref=e253]:
+                - generic [ref=e254]: +
+                - text: 第 2 卷
+              - generic [ref=e255]: "181"
+            - button "+ 第 3 卷 10" [ref=e257] [cursor=pointer]:
+              - generic [ref=e258]:
+                - generic [ref=e259]: +
+                - text: 第 3 卷
+              - generic [ref=e260]: "10"
+            - button "+ 第 4 卷 1" [ref=e262] [cursor=pointer]:
+              - generic [ref=e263]:
+                - generic [ref=e264]: +
+                - text: 第 4 卷
+              - generic [ref=e265]: "1"
+            - button "+ 第 5 卷 1" [ref=e267] [cursor=pointer]:
+              - generic [ref=e268]:
+                - generic [ref=e269]: +
+                - text: 第 5 卷
+              - generic [ref=e270]: "1"
+            - button "+ 第 6 卷 1" [ref=e272] [cursor=pointer]:
+              - generic [ref=e273]:
+                - generic [ref=e274]: +
+                - text: 第 6 卷
+              - generic [ref=e275]: "1"
+        - generic [ref=e276]:
+          - generic [ref=e278]:
+            - generic [ref=e279]:
+              - generic [ref=e280]:
+                - generic [ref=e281]: 总大纲
+                - heading "逆潮脊梁" [level=2] [ref=e282]
+              - generic [ref=e283]:
+                - generic [ref=e284]:
+                  - generic [ref=e285]: "来源:"
+                  - text: Project.outline
+                - generic [ref=e286]:
+                  - generic [ref=e287]: "更新:"
+                  - text: 05/06 14:38
+            - generic [ref=e288]:
+              - combobox [ref=e289]:
+                - option "05/16 11:16 · generic_longform · 89.0" [selected]
+              - button "发起评分" [ref=e290] [cursor=pointer]
+              - button "Score all profiles" [ref=e291] [cursor=pointer]
+          - generic [ref=e293]:
+            - generic [ref=e295]:
+              - generic [ref=e296]:
+                - generic [ref=e297]: Overall
+                - generic [ref=e298]: "89.0"
+                - generic [ref=e299]: pass
+              - generic [ref=e300]:
+                - generic [ref=e301]:
+                  - generic [ref=e302]: 通用长篇
+                  - generic [ref=e303]: multidimensional_scoring.rubric.v1
+                  - generic [ref=e304]: 05/16 11:16
+                - paragraph [ref=e305]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+                - button "Rewrite from report" [ref=e307] [cursor=pointer]
+            - generic [ref=e308]:
+              - generic [ref=e309]:
+                - heading "Platform comparison" [level=3] [ref=e310]
+                - generic [ref=e311]: Project-internal scoring profiles, not official standards.
+              - generic [ref=e313]:
+                - generic [ref=e314]:
+                  - strong [ref=e315]: generic_longform
+                  - generic [ref=e316]: "89.0"
+                - paragraph [ref=e319]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+            - generic [ref=e320]:
+              - generic [ref=e321]:
+                - heading "Chapter trend" [level=3] [ref=e322]
+                - generic [ref=e323]: Latest saved scores by chapter
+              - generic [ref=e324]: No chapter trend points yet.
+            - generic [ref=e325]:
+              - generic [ref=e326]:
+                - heading "维度评分" [level=3] [ref=e327]
+                - generic [ref=e328]: 10 dimensions
+              - generic [ref=e329]:
+                - generic [ref=e330]:
+                  - generic [ref=e331]:
+                    - generic [ref=e332]:
+                      - strong [ref=e333]: 核心设定强度
+                      - generic [ref=e334]: premise_strength · weight 14 · high
+                    - generic [ref=e335]:
+                      - button "Rewrite dimension" [ref=e336] [cursor=pointer]
+                      - strong [ref=e337]: "92.0"
+                  - generic [ref=e340]:
+                    - generic [ref=e341]:
+                      - generic [ref=e342]: "evidence:"
+                      - text: logline明确为“背负塌桥害死三百人罪名的流放桥匠陆沉舟”，凭“承重眼”在十二年归潮前共建横贯七陆的生路，并把个人救世神话改造成万城共担制度。
+                    - generic [ref=e343]:
+                      - generic [ref=e344]: "reason:"
+                      - text: 核心钩子兼具罪名压迫、禁忌能力、工程建造、灾难倒计时、文明制度重构，辨识度高且不是单一外挂爽点。承重眼既能解决工程问题，又以盐化、失忆和喂养负海形成反噬，长期张力充足。
+                    - generic [ref=e345]:
+                      - generic [ref=e346]: "suggestion:"
+                      - text: 保持“工程奇观+责任分配”的独特性，后续宣传和开篇应优先突出塌桥罪名、承重眼代价、小归潮救亡桥三个最易理解的强钩子，避免一开始同时抛出七陆、垂海、负海、税权等过多概念。
+                - generic [ref=e347]:
+                  - generic [ref=e348]:
+                    - generic [ref=e349]:
+                      - strong [ref=e350]: 主线清晰度
+                      - generic [ref=e351]: mainline_clarity · weight 12 · high
+                    - generic [ref=e352]:
+                      - button "Rewrite dimension" [ref=e353] [cursor=pointer]
+                      - strong [ref=e354]: "90.0"
+                  - generic [ref=e357]:
+                    - generic [ref=e358]:
+                      - generic [ref=e359]: "evidence:"
+                      - text: 总纲按黑脊救亡、盐风峡通路权、沧斗迁城、七陆会盟、天闸真相、最终归潮六阶段推进；第1卷和第2卷均拆出主线段、单元、章节分配和卷末交接。
+                    - generic [ref=e360]:
+                      - generic [ref=e361]: "reason:"
+                      - text: 主角目标从洗罪救妹到立工队、夺路权、迁城、会盟、揭真相、改造文明制度，路径清楚。前两卷尤其明确，单元目标、冲突、状态变化和卷末钩子都能支撑实际写作。后四卷目前只有目标级概述，主线清晰度在全书后半存在未细化风险。
+                    - generic [ref=e362]:
+                      - generic [ref=e363]: "suggestion:"
+                      - text: 优先补齐第3至第6卷的卷内主线段、关键反转、人物阶段变化和卷末交接，尤其是沧斗迁城如何承接盐风峡路权、七陆会盟如何从工程问题升级为政治制度问题。
+                - generic [ref=e364]:
+                  - generic [ref=e365]:
+                    - generic [ref=e366]:
+                      - strong [ref=e367]: 冲突引擎
+                      - generic [ref=e368]: conflict_engine · weight 12 · high
+                    - generic [ref=e369]:
+                      - button "Rewrite dimension" [ref=e370] [cursor=pointer]
+                      - strong [ref=e371]: "91.0"
+                  - generic [ref=e374]:
+                    - generic [ref=e375]:
+                      - generic [ref=e376]: "evidence:"
+                      - text: 核心冲突被反复表述为“孤立能避免剥削但会逐个灭亡，连接能带来生存也会带来征服、债务和灾厄”；具体阻力包括归潮、浮税盟、活盐骨、账册封锁、城邦路权、静城教拒绝和负海真相。
+                    - generic [ref=e377]:
+                      - generic [ref=e378]: "reason:"
+                      - text: 冲突不是靠偶发反派袭击，而是由灾害周期、交通垄断、材料阴谋、制度合法性、群体信任和主角能力代价共同驱动，具有长篇持续发动能力。每一卷都能自然制造新的工程难题和制度难题。
+                    - generic [ref=e379]:
+                      - generic [ref=e380]: "suggestion:"
+                      - text: 实际写作中应持续让冲突落到具体选择上，例如救谁先过桥、哪段必须断、谁来赔付、谁有签押权，避免后期制度博弈抽象化。
+                - generic [ref=e381]:
+                  - generic [ref=e382]:
+                    - generic [ref=e383]:
+                      - strong [ref=e384]: 人物弧光
+                      - generic [ref=e385]: character_arc · weight 10 · high
+                    - generic [ref=e386]:
+                      - button "Rewrite dimension" [ref=e387] [cursor=pointer]
+                      - strong [ref=e388]: "87.0"
+                  - generic [ref=e391]:
+                    - generic [ref=e392]:
+                      - generic [ref=e393]: "evidence:"
+                      - text: 陆沉舟从“只想洗清罪名、救出妹妹的技术匠人”变为工队首领、跨城工程战略家、七陆盟约制定者；曹钧、闻青栀、阿砾、辛白榫、孟鹤年等均有卷内目标、压力、选择和状态变化。
+                    - generic [ref=e394]:
+                      - generic [ref=e395]: "reason:"
+                      - text: 人物弧光设计扎实，尤其陆沉舟的“独自承重”到“制度共承”、闻青栀从逐利账师到新路权共创者、曹钧从匠班自保到共同授艺，都与主题高度一致。弱项是反派孟鹤年目前更偏制度压力源，个人情感维度和阶段性失败后的变化还可更丰富。
+                    - generic [ref=e396]:
+                      - generic [ref=e397]: "suggestion:"
+                      - text: 补强孟鹤年、高陆贵族、静城教等中后期对手的自洽价值观与个人代价，避免后期反派只承担制度阻力；同时给陆知微更多主动行动线，避免长期停留在被救目标。
+                - generic [ref=e398]:
+                  - generic [ref=e399]:
+                    - generic [ref=e400]:
+                      - strong [ref=e401]: 世界观参与度
+                      - generic [ref=e402]: worldbuilding_integration · weight 10 · high
+                    - generic [ref=e403]:
+                      - button "Rewrite dimension" [ref=e404] [cursor=pointer]
+                      - strong [ref=e405]: "92.0"
+                  - generic [ref=e408]:
+                    - generic [ref=e409]:
+                      - generic [ref=e410]: "evidence:"
+                      - text: 归潮会冲刷记忆与契约，浮税盟控制桥税和灾价，活盐骨会吞誓扰力，盐风峡有周期性改向，垂海和负海构成终局真相。
+                    - generic [ref=e411]:
+                      - generic [ref=e412]: "reason:"
+                      - text: 世界观深度参与剧情选择，不是背景装饰。灾害规则决定工程方案，税权规则决定通行合法性，记忆与契约冲刷决定证据稀缺，活盐骨决定旧案和技术路线，最终负海真相反转整个逆潮脊梁工程。
+                    - generic [ref=e413]:
+                      - generic [ref=e414]: "suggestion:"
+                      - text: 设定密度很高，连载时需要采用“场景先行、规则后置”的释放方式：先让读者看到桥断、人死、账被冻结，再解释规则，避免说明性堆叠。
+                - generic [ref=e415]:
+                  - generic [ref=e416]:
+                    - generic [ref=e417]:
+                      - strong [ref=e418]: 伏笔与回收设计
+                      - generic [ref=e419]: payoff_design · weight 9 · high
+                    - generic [ref=e420]:
+                      - button "Rewrite dimension" [ref=e421] [cursor=pointer]
+                      - strong [ref=e422]: "88.0"
+                  - generic [ref=e425]:
+                    - generic [ref=e426]:
+                      - generic [ref=e427]: "evidence:"
+                      - text: 第1卷有承重眼盐化、活盐骨替材、账册缺页、陆知微压印、可控断裂、三册合一、罗嵩供词被潮水冲坏等伏笔；第2卷有盐风三响、补册伪页、旧锚孔、活盐骨吞誓、空白赔付栏等回收计划。
+                    - generic [ref=e428]:
+                      - generic [ref=e429]: "reason:"
+                      - text: 伏笔对象、出现范围和回收方式都较清楚，且多数伏笔同时服务工程、人物和制度三层效果。可控断裂从被嘲笑到救人，补册伪页从细节异常到公开反压，设计成熟。风险在于后四卷伏笔回收网尚未充分展开，终局大反转需要更早、更隐蔽但公平的铺垫。
+                    - generic [ref=e430]:
+                      - generic [ref=e431]: "suggestion:"
+                      - text: 为第3至第6卷建立同等粒度的伏笔表，特别是负海、天闸维护者、承重眼责任器官、单一脊梁变食道这些终局信息，需要在前中期以工程异常和契约异常逐步铺垫。
+                - generic [ref=e432]:
+                  - generic [ref=e433]:
+                    - generic [ref=e434]:
+                      - strong [ref=e435]: 市场钩子
+                      - generic [ref=e436]: market_hook · weight 9 · medium
+                    - generic [ref=e437]:
+                      - button "Rewrite dimension" [ref=e438] [cursor=pointer]
+                      - strong [ref=e439]: "84.0"
+                  - generic [ref=e442]:
+                    - generic [ref=e443]:
+                      - generic [ref=e444]: "evidence:"
+                      - text: 类型标注为“异世工程建造 / 迁徙求生 / 城邦外交博弈 / 男频长篇奇幻”；爽点包括修逃生桥、夺通路权、迁移低城、七陆会盟、最终活承网。
+                    - generic [ref=e445]:
+                      - generic [ref=e446]: "reason:"
+                      - text: 工程建造与灾难求生的差异化强，主角有罪名、妹妹、禁忌能力、追捕令等强钩子，适合形成男频长篇的阶段性目标。但相比常规升级打怪，账册、税权、制度赔付等卖点更偏硬核，可能降低部分爽文读者的即时进入门槛。
+                    - generic [ref=e447]:
+                      - generic [ref=e448]: "suggestion:"
+                      - text: 开篇和章节标题应强化可视化爽点与生死压力，例如塌桥、潮落、断梁、救人、追捕，而把账册制度作为胜利后的反转爽点逐步推出。
+                - generic [ref=e449]:
+                  - generic [ref=e450]:
+                    - generic [ref=e451]:
+                      - strong [ref=e452]: 类型期待匹配
+                      - generic [ref=e453]: genre_expectation_fit · weight 8 · high
+                    - generic [ref=e454]:
+                      - button "Rewrite dimension" [ref=e455] [cursor=pointer]
+                      - strong [ref=e456]: "86.0"
+                  - generic [ref=e459]:
+                    - generic [ref=e460]:
+                      - generic [ref=e461]: "evidence:"
+                      - text: 前两卷均有60章规划，包含灾难高潮、技术竞斗、反派压迫、队伍建设、资源获取、卷末升级；主角能力成长与组织扩张同步推进。
+                    - generic [ref=e462]:
+                      - generic [ref=e463]: "reason:"
+                      - text: 符合男频长篇奇幻对强设定、持续目标、升级扩张、反派压迫和阶段胜利的需求，同时有工程建造的类型新鲜感。代价型胜利和厚重制度博弈增强质感，但热血爽感需要在实际章节中保持足够频率。
+                    - generic [ref=e464]:
+                      - generic [ref=e465]: "suggestion:"
+                      - text: 每个中段单元都应有明确的小爽点或小胜利，如救下一批人、拆穿一页伪账、完成一次试载、迫使商旅押货，避免连续多章只讨论规则和困境。
+                - generic [ref=e466]:
+                  - generic [ref=e467]:
+                    - generic [ref=e468]:
+                      - strong [ref=e469]: 平台综合适配
+                      - generic [ref=e470]: platform_fit · weight 8 · high
+                    - generic [ref=e471]:
+                      - button "Rewrite dimension" [ref=e472] [cursor=pointer]
+                      - strong [ref=e473]: "88.0"
+                  - generic [ref=e476]:
+                    - generic [ref=e477]:
+                      - generic [ref=e478]: "evidence:"
+                      - text: 平台画像强调长线主线、人物弧光、连续性和可写性；项目提供总纲、故事圣经、卷纲、单元、章节分配、支线、伏笔和连续性锚点。
+                    - generic [ref=e479]:
+                      - generic [ref=e480]: "reason:"
+                      - text: 在通用长篇维度上非常适配：主线长、人物弧光清楚、连续性锚点密集、前两卷可写性强。故事圣经中已积累大量规则与物件，说明项目具备持续维护连载一致性的基础。主要不足是后半部规划粒度断层。
+                    - generic [ref=e481]:
+                      - generic [ref=e482]: "suggestion:"
+                      - text: 继续生成前，应先确定全书卷数、每卷预计字数和第3卷详细结构，防止前两卷高度细化而后续扩张失衡。
+                - generic [ref=e483]:
+                  - generic [ref=e484]:
+                    - generic [ref=e485]:
+                      - strong [ref=e486]: 长篇可持续性
+                      - generic [ref=e487]: longform_sustainability · weight 8 · high
+                    - generic [ref=e488]:
+                      - button "Rewrite dimension" [ref=e489] [cursor=pointer]
+                      - strong [ref=e490]: "89.0"
+                  - generic [ref=e493]:
+                    - generic [ref=e494]:
+                      - generic [ref=e495]: "evidence:"
+                      - text: 全书从黑脊流放营、盐风峡、沧斗低城、七陆会盟、天闸遗址到最终归潮，冲突层级不断扩大；主角从个人洗罪到文明共承制度。
+                    - generic [ref=e496]:
+                      - generic [ref=e497]: "reason:"
+                      - text: 项目拥有充足的空间扩展、势力升级、工程升级和主题升级。每个阶段都能提供新地形、新制度、新工程、新对手和新代价，长篇续航良好。扣分主要来自后四卷尚未细化到与前两卷相同的可执行程度，且设定复杂度需要严控。
+                    - generic [ref=e498]:
+                      - generic [ref=e499]: "suggestion:"
+                      - text: 第3卷应尽快做成与前两卷同等细度，因为“迁城”是从修路到文明工程的关键跃迁；如果这一卷承接扎实，后续七陆会盟和终局制度重构才会可信。
+            - generic [ref=e500]:
+              - generic [ref=e501]:
+                - generic [ref=e502]:
+                  - heading "Issues" [level=3] [ref=e503]
+                  - generic [ref=e505]: "3"
+                - generic [ref=e506]:
+                  - generic [ref=e507]:
+                    - generic [ref=e508]:
+                      - generic [ref=e509] [cursor=pointer]:
+                        - checkbox "warning mainline_clarity targetSnapshot.content.project.volumes[2-5]" [ref=e510]
+                        - generic [ref=e511]: warning
+                        - strong [ref=e512]: mainline_clarity
+                        - generic [ref=e513]: targetSnapshot.content.project.volumes[2-5]
+                      - 'button "Rewrite issue #1" [ref=e514] [cursor=pointer]'
+                    - generic [ref=e515]:
+                      - generic [ref=e516]: "evidence:"
+                      - text: 第3卷至第6卷仅有标题、objective和很少章节数，synopsis为空或narrativePlan为空；相比第1、2卷缺少主线段、单元、支线、伏笔和章节分配。
+                    - generic [ref=e517]:
+                      - generic [ref=e518]: "reason:"
+                      - text: 后半部是全书主题升级和终局反转所在，目前可写性明显低于前两卷，可能导致长篇中后期扩张失控。
+                    - generic [ref=e519]:
+                      - generic [ref=e520]: "suggestion:"
+                      - text: 优先补齐第3卷《沧斗迁城》的完整卷纲，再为第4至第6卷建立至少主线段、关键反转、人物状态变化和伏笔回收表。
+                  - generic [ref=e521]:
+                    - generic [ref=e522]:
+                      - generic [ref=e523] [cursor=pointer]:
+                        - checkbox "warning market_hook targetSnapshot.content.project.theme / synopsis / volumes" [ref=e524]
+                        - generic [ref=e525]: warning
+                        - strong [ref=e526]: market_hook
+                        - generic [ref=e527]: targetSnapshot.content.project.theme / synopsis / volumes
+                      - 'button "Rewrite issue #2" [ref=e528] [cursor=pointer]'
+                    - generic [ref=e529]:
+                      - generic [ref=e530]: "evidence:"
+                      - text: 项目大量使用桥税、货契、补册、分险账、验责、路权账、共同账户等制度设定，并且前两卷规划中制度博弈占比很高。
+                    - generic [ref=e531]:
+                      - generic [ref=e532]: "reason:"
+                      - text: 制度复杂性是项目特色，但如果信息释放过密，会削弱男频读者期待的即时爽点和情绪推进。
+                    - generic [ref=e533]:
+                      - generic [ref=e534]: "suggestion:"
+                      - text: 章节执行时用灾难现场、工程动作和人物选择承载制度信息，避免集中解释；每次引入新账册或规则，都配套一个明确的生死后果或爽点回收。
+                  - generic [ref=e535]:
+                    - generic [ref=e536]:
+                      - generic [ref=e537] [cursor=pointer]:
+                        - checkbox "info character_arc targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan" [ref=e538]
+                        - generic [ref=e539]: info
+                        - strong [ref=e540]: character_arc
+                        - generic [ref=e541]: targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan
+                      - 'button "Rewrite issue #3" [ref=e542] [cursor=pointer]'
+                    - generic [ref=e543]:
+                      - generic [ref=e544]: "evidence:"
+                      - text: 孟鹤年在前两卷主要通过税栈、账册、桥位、人质、封存令和冻结令施压，个人动机与情感代价呈现较少。
+                    - generic [ref=e545]:
+                      - generic [ref=e546]: "reason:"
+                      - text: 制度型反派有效，但长篇后期需要更强的人格化对抗，否则主角与反派的情绪张力可能不如工程和制度冲突。
+                    - generic [ref=e547]:
+                      - generic [ref=e548]: "suggestion:"
+                      - text: 后续规划中补充孟鹤年或更高层反派的具体价值观、恐惧、利益绑定和阶段性反击代价，但不要削弱其制度压迫属性。
+              - generic [ref=e549]:
+                - heading "Revision Priorities" [level=3] [ref=e550]
+                - list [ref=e551]:
+                  - listitem [ref=e552]:
+                    - text: 补齐第3卷《沧斗迁城》的详细卷纲，使其成为从“修路夺权”到“迁城救民”的可信跃迁。
+                    - button "Rewrite" [ref=e553] [cursor=pointer]
+                  - listitem [ref=e554]:
+                    - text: 为第4至第6卷建立主线段、关键反转、人物弧光、伏笔回收和卷末交接，降低后半部规划断层。
+                    - button "Rewrite" [ref=e555] [cursor=pointer]
+                  - listitem [ref=e556]:
+                    - text: 制定设定信息释放策略，控制账册、税权、工程术语的单章密度。
+                    - button "Rewrite" [ref=e557] [cursor=pointer]
+                  - listitem [ref=e558]:
+                    - text: 强化陆知微的主动性线索和中后期行动价值，避免长期只作为救援目标。
+                    - button "Rewrite" [ref=e559] [cursor=pointer]
+                  - listitem [ref=e560]:
+                    - text: 补强孟鹤年及后续制度反派的人格化动机和阶段变化。
+                    - button "Rewrite" [ref=e561] [cursor=pointer]
+                  - listitem [ref=e562]:
+                    - text: 保持每个工程单元都有可视化动作爽点、明确生死代价和制度回收，避免主题表达压过剧情推进。
+                    - button "Rewrite" [ref=e563] [cursor=pointer]
+    - button "Agent 工作台" [ref=e564]:
+      - generic: 🧠
+    - generic [ref=e566]:
+      - generic [ref=e567]:
+        - generic [ref=e568]:
+          - text: Agent 工作台
+          - generic [ref=e569]: planning
+        - generic [ref=e571]:
+          - button "新会话" [ref=e572] [cursor=pointer]:
+            - generic [ref=e573]: ＋
+            - text: 新会话
+          - radiogroup "Agent 执行模式" [ref=e574]:
+            - radio "Plan" [checked] [ref=e575] [cursor=pointer]
+            - radio "Act" [ref=e576] [cursor=pointer]
+          - button "关闭" [ref=e577] [cursor=pointer]: ✕
+      - generic [ref=e578]:
+        - button "任务" [ref=e579] [cursor=pointer]
+        - button "执行窗口" [ref=e580] [cursor=pointer]
+        - button "历史" [ref=e581] [cursor=pointer]
+      - generic [ref=e632]: 已开始规划，正在轮询执行进度。
+      - region "Agent 任务执行窗口" [ref=e633]:
+        - generic [ref=e634]:
+          - generic [ref=e635]:
+            - generic [ref=e636]: Agent Work Window
+            - heading "任务执行窗口" [level=2] [ref=e637]
+            - paragraph [ref=e638]: 帮我生成本书的道具体系，要能支撑全书，不要只给几个道具
+          - generic [ref=e639]:
+            - generic [ref=e640]: planning
+            - generic [ref=e642]: 规划中
+        - generic [ref=e643]:
+          - generic [ref=e644]:
+            - generic [ref=e645]: "1"
+            - generic [ref=e646]:
+              - strong [ref=e647]: 规划
+              - generic [ref=e648]: 理解目标
+          - generic [ref=e649]:
+            - generic [ref=e650]: "2"
+            - generic [ref=e651]:
+              - strong [ref=e652]: 待办
+              - generic [ref=e653]: 确认步骤
+          - generic [ref=e654]:
+            - generic [ref=e655]: "3"
+            - generic [ref=e656]:
+              - strong [ref=e657]: 执行
+              - generic [ref=e658]: 调用工具
+          - generic [ref=e659]:
+            - generic [ref=e660]: "4"
+            - generic [ref=e661]:
+              - strong [ref=e662]: 总结
+              - generic [ref=e663]: 交付结果
+        - generic "执行进度 18%" [ref=e664]
+        - group [ref=e666]:
+          - generic "Agent's todo List 0/0 ⌄" [ref=e667] [cursor=pointer]:
+            - generic [ref=e668]: Agent's todo List
+            - generic [ref=e669]: 0/0
+            - generic [ref=e670]: ⌄
+        - generic [ref=e671]:
+          - article [ref=e672]:
+            - generic [ref=e673]:
+              - generic [ref=e674]: 规划
+              - strong [ref=e675]: —
+            - generic [ref=e676]: 提交任务后显示 Agent 的理解和计划。
+          - article [ref=e677]:
+            - generic [ref=e678]:
+              - generic [ref=e679]: 执行进度
+              - strong [ref=e680]: 0/0
+            - generic [ref=e681]: 确认执行后显示工具调用进度。
+          - article [ref=e682]:
+            - generic [ref=e683]:
+              - generic [ref=e684]: 最后总结
+              - strong [ref=e685]: —
+            - generic [ref=e686]:
+              - strong [ref=e687]: 规划中
+              - generic [ref=e688]: 0 个产物，0 条工具记录
+        - region "Tool Calls" [ref=e689]:
+          - generic [ref=e690]:
+            - generic [ref=e691]:
+              - generic [ref=e692]: Tool Calls
+              - strong [ref=e693]: 工具调用明细
+              - generic [ref=e694]: 每一行说明工具用途、生成内容、调用方式，以及会落到哪个前端模块。
+            - emphasis [ref=e695]: 0 calls
+          - generic [ref=e696]: 确认执行后，每一次工具调用都会显示在这里。
+        - group [ref=e697]:
+          - generic "产物、审计与原始输出 2" [ref=e698] [cursor=pointer]:
+            - generic [ref=e699]: 产物、审计与原始输出
+            - strong [ref=e700]: "2"
+  - alert [ref=e37]

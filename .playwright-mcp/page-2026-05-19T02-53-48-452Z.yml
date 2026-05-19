@@ -1,0 +1,31 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - complementary [ref=e3]:
+      - button "项目 选择或创建项目 0 个项目" [ref=e4] [cursor=pointer]:
+        - generic [ref=e5]: 项目
+        - generic [ref=e6]: 选择或创建项目
+        - generic [ref=e7]: 0 个项目
+      - generic [ref=e9]:
+        - button "操作说明 写作指南" [ref=e10] [cursor=pointer]:
+          - generic [ref=e11]: 操作说明
+          - generic [ref=e12]: 写作指南
+        - button "LLM 配置 全局" [ref=e13] [cursor=pointer]:
+          - generic [ref=e14]: LLM 配置
+          - generic [ref=e15]: 全局
+        - generic [ref=e16]:
+          - generic [ref=e17]: AI
+          - generic [ref=e18]: 小说辅写台
+    - article [ref=e21]:
+      - generic [ref=e22]:
+        - generic [ref=e23]:
+          - heading "项目管理" [level=1] [ref=e24]
+          - generic [ref=e25]: 0 个项目
+        - button "+ 新建项目" [ref=e27] [cursor=pointer]:
+          - generic [ref=e28]: +
+          - text: 新建项目
+      - generic [ref=e30]:
+        - img [ref=e32] [cursor=pointer]
+        - paragraph [ref=e34]: 还没有任何项目
+        - paragraph [ref=e35]: 创建你的第一个小说项目，再从 Agent 工作台规划创作任务。
+        - button "创建第一个项目" [ref=e36] [cursor=pointer]
+  - alert [ref=e37]

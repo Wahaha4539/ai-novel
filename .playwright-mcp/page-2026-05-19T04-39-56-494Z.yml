@@ -1,0 +1,1245 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - complementary [ref=e3]:
+      - button "项目 逆潮脊梁 0 卷 / 0 章" [ref=e60] [cursor=pointer]:
+        - generic [ref=e5]: 项目
+        - generic [ref=e6]: 逆潮脊梁
+        - generic [ref=e7]: 0 卷 / 0 章
+      - navigation "创作流程导航" [ref=e61]:
+        - generic [ref=e62]:
+          - generic [ref=e63]: 开始创作
+          - list [ref=e64]:
+            - listitem [ref=e65]:
+              - button "01 Agent 工作台 任务 / 计划 / 审批" [ref=e66] [cursor=pointer]:
+                - generic [ref=e67]: "01"
+                - generic [ref=e68]:
+                  - generic [ref=e69]: Agent 工作台
+                  - generic [ref=e70]: 任务 / 计划 / 审批
+            - listitem [ref=e71]:
+              - button "02 卷与章节 卷纲 / 章目 / 顺序" [ref=e72] [cursor=pointer]:
+                - generic [ref=e73]: "02"
+                - generic [ref=e74]:
+                  - generic [ref=e75]: 卷与章节
+                  - generic [ref=e76]: 卷纲 / 章目 / 顺序
+            - listitem [ref=e77]:
+              - button "03 正文编辑 当前章节正文" [ref=e78] [cursor=pointer]:
+                - generic [ref=e79]: "03"
+                - generic [ref=e80]:
+                  - generic [ref=e81]: 正文编辑
+                  - generic [ref=e82]: 当前章节正文
+            - listitem [ref=e83]:
+              - button "04 批量生成 章节正文生产" [ref=e84] [cursor=pointer]:
+                - generic [ref=e85]: "04"
+                - generic [ref=e86]:
+                  - generic [ref=e87]: 批量生成
+                  - generic [ref=e88]: 章节正文生产
+        - generic [ref=e89]:
+          - generic [ref=e90]: 故事规划
+          - list [ref=e91]:
+            - listitem [ref=e92]:
+              - button "剧情大纲 主线 / 卷纲" [ref=e93] [cursor=pointer]:
+                - generic [ref=e95]:
+                  - generic [ref=e96]: 剧情大纲
+                  - generic [ref=e97]: 主线 / 卷纲
+            - listitem [ref=e98]:
+              - button "世界设定 规则 / 地点 / 势力" [ref=e99] [cursor=pointer]:
+                - generic [ref=e101]:
+                  - generic [ref=e102]: 世界设定
+                  - generic [ref=e103]: 规则 / 地点 / 势力
+            - listitem [ref=e104]:
+              - button "角色与设定 人物 / 设定条目" [ref=e105] [cursor=pointer]:
+                - generic [ref=e107]:
+                  - generic [ref=e108]: 角色与设定
+                  - generic [ref=e109]: 人物 / 设定条目
+            - listitem [ref=e110]:
+              - button "人物关系 关系网 / 变化" [ref=e111] [cursor=pointer]:
+                - generic [ref=e113]:
+                  - generic [ref=e114]: 人物关系
+                  - generic [ref=e115]: 关系网 / 变化
+            - listitem [ref=e116]:
+              - button "时间线 事件 / 因果" [ref=e117] [cursor=pointer]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]: 时间线
+                  - generic [ref=e121]: 事件 / 因果
+        - generic [ref=e122]:
+          - generic [ref=e123]: 写作素材
+          - list [ref=e124]:
+            - listitem [ref=e125]:
+              - button "场景库 场景卡 / 冲突" [ref=e126] [cursor=pointer]:
+                - generic [ref=e128]:
+                  - generic [ref=e129]: 场景库
+                  - generic [ref=e130]: 场景卡 / 冲突
+            - listitem [ref=e131]:
+              - button "节奏控制 节拍 / 密度" [ref=e132] [cursor=pointer]:
+                - generic [ref=e134]:
+                  - generic [ref=e135]: 节奏控制
+                  - generic [ref=e136]: 节拍 / 密度
+            - listitem [ref=e137]:
+              - button "剧情机制库 桥段 / 风险" [ref=e138] [cursor=pointer]:
+                - generic [ref=e140]:
+                  - generic [ref=e141]: 剧情机制库
+                  - generic [ref=e142]: 桥段 / 风险
+            - listitem [ref=e143]:
+              - button "伏笔看板 埋设 / 回收" [ref=e144] [cursor=pointer]:
+                - generic [ref=e146]:
+                  - generic [ref=e147]: 伏笔看板
+                  - generic [ref=e148]: 埋设 / 回收
+            - listitem [ref=e149]:
+              - button "写作规则 风格 / 禁写" [ref=e150] [cursor=pointer]:
+                - generic [ref=e152]:
+                  - generic [ref=e153]: 写作规则
+                  - generic [ref=e154]: 风格 / 禁写
+        - generic [ref=e155]:
+          - generic [ref=e156]: 质量与运营
+          - list [ref=e157]:
+            - listitem [ref=e158]:
+              - button "评分中心 多维评分" [ref=e159] [cursor=pointer]:
+                - generic [ref=e161]:
+                  - generic [ref=e162]: 评分中心
+                  - generic [ref=e163]: 多维评分
+            - listitem [ref=e164]:
+              - button "质量报告 审稿 / 问题" [ref=e165] [cursor=pointer]:
+                - generic [ref=e167]:
+                  - generic [ref=e168]: 质量报告
+                  - generic [ref=e169]: 审稿 / 问题
+            - listitem [ref=e170]:
+              - button "角色状态 阶段状态" [ref=e171] [cursor=pointer]:
+                - generic [ref=e173]:
+                  - generic [ref=e174]: 角色状态
+                  - generic [ref=e175]: 阶段状态
+        - generic [ref=e176]:
+          - generic [ref=e177]: 系统配置
+          - list [ref=e178]:
+            - listitem [ref=e179]:
+              - button "创作档案 平台 / 读者 / 节奏" [ref=e180] [cursor=pointer]:
+                - generic [ref=e182]:
+                  - generic [ref=e183]: 创作档案
+                  - generic [ref=e184]: 平台 / 读者 / 节奏
+            - listitem [ref=e185]:
+              - button "生成配置 模型参数" [ref=e186] [cursor=pointer]:
+                - generic [ref=e188]:
+                  - generic [ref=e189]: 生成配置
+                  - generic [ref=e190]: 模型参数
+            - listitem [ref=e191]:
+              - button "提示词管理 模板 / 版本" [ref=e192] [cursor=pointer]:
+                - generic [ref=e194]:
+                  - generic [ref=e195]: 提示词管理
+                  - generic [ref=e196]: 模板 / 版本
+        - generic [ref=e197]:
+          - generic [ref=e198]: 卷章节树
+          - generic [ref=e199]:
+            - generic [ref=e200]:
+              - generic [ref=e201]: 作品目录
+              - generic [ref=e202]: 0章
+            - list [ref=e203]:
+              - listitem [ref=e204]:
+                - button "全书范围" [ref=e205] [cursor=pointer]:
+                  - img [ref=e206]
+                  - text: 全书范围
+      - generic [ref=e9]:
+        - button "操作说明 写作指南" [ref=e10] [cursor=pointer]:
+          - generic [ref=e11]: 操作说明
+          - generic [ref=e12]: 写作指南
+        - button "LLM 配置 全局" [ref=e13] [cursor=pointer]:
+          - generic [ref=e14]: LLM 配置
+          - generic [ref=e15]: 全局
+        - generic [ref=e16]:
+          - generic [ref=e17]: AI
+          - generic [ref=e18]: 小说辅写台
+          - button "切换主题" [ref=e38] [cursor=pointer]
+    - article [ref=e208]:
+      - generic [ref=e209]:
+        - generic [ref=e210]:
+          - heading "AI 小说多维评分中心" [level=1] [ref=e212]
+          - generic [ref=e213]: Scoring Center
+        - generic [ref=e214]:
+          - generic [ref=e215]: 逆潮脊梁
+          - button "刷新" [ref=e216] [cursor=pointer]
+      - generic [ref=e218]:
+        - complementary [ref=e219]:
+          - generic [ref=e221]:
+            - generic [ref=e222]:
+              - text: 资产类型
+              - combobox "资产类型" [ref=e223]:
+                - option "全部可评分资产" [selected]
+                - option "总大纲"
+                - option "卷大纲"
+                - option "章节细纲"
+                - option "章节执行卡"
+                - option "章节正文"
+            - generic [ref=e224]:
+              - text: 平台评分画像
+              - combobox "平台评分画像" [ref=e225]:
+                - option "通用长篇 · generic_longform" [selected]
+                - option "起点向 · qidian_like"
+                - option "番茄向 · fanqie_like"
+                - option "晋江向 · jinjiang_like"
+                - option "出版文学向 · published_literary"
+            - generic [ref=e226]:
+              - generic [ref=e227]: 项目内评分画像：均衡关注长篇结构、人物、连续性和可写性。
+              - generic [ref=e228]: 这是项目内评分画像，不代表任何平台官方标准。
+          - generic [ref=e230]:
+            - generic [ref=e231]:
+              - generic [ref=e232]: 资产结构
+              - generic [ref=e233]: 376 项
+            - generic [ref=e234]:
+              - generic [ref=e235]:
+                - generic [ref=e236]: 项目级
+                - generic [ref=e237]: "1"
+              - button "总大纲 逆潮脊梁 Project.outline 最新评分 89.0 · pass" [ref=e239] [cursor=pointer]:
+                - generic [ref=e240]: 总大纲
+                - generic [ref=e241]:
+                  - generic [ref=e242]: 逆潮脊梁
+                  - generic [ref=e244]: Project.outline
+                  - generic [ref=e245]: 最新评分 89.0 · pass
+            - button "+ 第 1 卷 181" [ref=e247] [cursor=pointer]:
+              - generic [ref=e248]:
+                - generic [ref=e249]: +
+                - text: 第 1 卷
+              - generic [ref=e250]: "181"
+            - button "+ 第 2 卷 181" [ref=e252] [cursor=pointer]:
+              - generic [ref=e253]:
+                - generic [ref=e254]: +
+                - text: 第 2 卷
+              - generic [ref=e255]: "181"
+            - button "+ 第 3 卷 10" [ref=e257] [cursor=pointer]:
+              - generic [ref=e258]:
+                - generic [ref=e259]: +
+                - text: 第 3 卷
+              - generic [ref=e260]: "10"
+            - button "+ 第 4 卷 1" [ref=e262] [cursor=pointer]:
+              - generic [ref=e263]:
+                - generic [ref=e264]: +
+                - text: 第 4 卷
+              - generic [ref=e265]: "1"
+            - button "+ 第 5 卷 1" [ref=e267] [cursor=pointer]:
+              - generic [ref=e268]:
+                - generic [ref=e269]: +
+                - text: 第 5 卷
+              - generic [ref=e270]: "1"
+            - button "+ 第 6 卷 1" [ref=e272] [cursor=pointer]:
+              - generic [ref=e273]:
+                - generic [ref=e274]: +
+                - text: 第 6 卷
+              - generic [ref=e275]: "1"
+        - generic [ref=e276]:
+          - generic [ref=e278]:
+            - generic [ref=e279]:
+              - generic [ref=e280]:
+                - generic [ref=e281]: 总大纲
+                - heading "逆潮脊梁" [level=2] [ref=e282]
+              - generic [ref=e283]:
+                - generic [ref=e284]:
+                  - generic [ref=e285]: "来源:"
+                  - text: Project.outline
+                - generic [ref=e286]:
+                  - generic [ref=e287]: "更新:"
+                  - text: 05/06 14:38
+            - generic [ref=e288]:
+              - combobox [ref=e289]:
+                - option "05/16 11:16 · generic_longform · 89.0" [selected]
+              - button "发起评分" [ref=e290] [cursor=pointer]
+              - button "Score all profiles" [ref=e291] [cursor=pointer]
+          - generic [ref=e293]:
+            - generic [ref=e295]:
+              - generic [ref=e296]:
+                - generic [ref=e297]: Overall
+                - generic [ref=e298]: "89.0"
+                - generic [ref=e299]: pass
+              - generic [ref=e300]:
+                - generic [ref=e301]:
+                  - generic [ref=e302]: 通用长篇
+                  - generic [ref=e303]: multidimensional_scoring.rubric.v1
+                  - generic [ref=e304]: 05/16 11:16
+                - paragraph [ref=e305]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+                - button "Rewrite from report" [ref=e307] [cursor=pointer]
+            - generic [ref=e308]:
+              - generic [ref=e309]:
+                - heading "Platform comparison" [level=3] [ref=e310]
+                - generic [ref=e311]: Project-internal scoring profiles, not official standards.
+              - generic [ref=e313]:
+                - generic [ref=e314]:
+                  - strong [ref=e315]: generic_longform
+                  - generic [ref=e316]: "89.0"
+                - paragraph [ref=e319]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+            - generic [ref=e320]:
+              - generic [ref=e321]:
+                - heading "Chapter trend" [level=3] [ref=e322]
+                - generic [ref=e323]: Latest saved scores by chapter
+              - generic [ref=e324]: No chapter trend points yet.
+            - generic [ref=e325]:
+              - generic [ref=e326]:
+                - heading "维度评分" [level=3] [ref=e327]
+                - generic [ref=e328]: 10 dimensions
+              - generic [ref=e329]:
+                - generic [ref=e330]:
+                  - generic [ref=e331]:
+                    - generic [ref=e332]:
+                      - strong [ref=e333]: 核心设定强度
+                      - generic [ref=e334]: premise_strength · weight 14 · high
+                    - generic [ref=e335]:
+                      - button "Rewrite dimension" [ref=e336] [cursor=pointer]
+                      - strong [ref=e337]: "92.0"
+                  - generic [ref=e340]:
+                    - generic [ref=e341]:
+                      - generic [ref=e342]: "evidence:"
+                      - text: logline明确为“背负塌桥害死三百人罪名的流放桥匠陆沉舟”，凭“承重眼”在十二年归潮前共建横贯七陆的生路，并把个人救世神话改造成万城共担制度。
+                    - generic [ref=e343]:
+                      - generic [ref=e344]: "reason:"
+                      - text: 核心钩子兼具罪名压迫、禁忌能力、工程建造、灾难倒计时、文明制度重构，辨识度高且不是单一外挂爽点。承重眼既能解决工程问题，又以盐化、失忆和喂养负海形成反噬，长期张力充足。
+                    - generic [ref=e345]:
+                      - generic [ref=e346]: "suggestion:"
+                      - text: 保持“工程奇观+责任分配”的独特性，后续宣传和开篇应优先突出塌桥罪名、承重眼代价、小归潮救亡桥三个最易理解的强钩子，避免一开始同时抛出七陆、垂海、负海、税权等过多概念。
+                - generic [ref=e347]:
+                  - generic [ref=e348]:
+                    - generic [ref=e349]:
+                      - strong [ref=e350]: 主线清晰度
+                      - generic [ref=e351]: mainline_clarity · weight 12 · high
+                    - generic [ref=e352]:
+                      - button "Rewrite dimension" [ref=e353] [cursor=pointer]
+                      - strong [ref=e354]: "90.0"
+                  - generic [ref=e357]:
+                    - generic [ref=e358]:
+                      - generic [ref=e359]: "evidence:"
+                      - text: 总纲按黑脊救亡、盐风峡通路权、沧斗迁城、七陆会盟、天闸真相、最终归潮六阶段推进；第1卷和第2卷均拆出主线段、单元、章节分配和卷末交接。
+                    - generic [ref=e360]:
+                      - generic [ref=e361]: "reason:"
+                      - text: 主角目标从洗罪救妹到立工队、夺路权、迁城、会盟、揭真相、改造文明制度，路径清楚。前两卷尤其明确，单元目标、冲突、状态变化和卷末钩子都能支撑实际写作。后四卷目前只有目标级概述，主线清晰度在全书后半存在未细化风险。
+                    - generic [ref=e362]:
+                      - generic [ref=e363]: "suggestion:"
+                      - text: 优先补齐第3至第6卷的卷内主线段、关键反转、人物阶段变化和卷末交接，尤其是沧斗迁城如何承接盐风峡路权、七陆会盟如何从工程问题升级为政治制度问题。
+                - generic [ref=e364]:
+                  - generic [ref=e365]:
+                    - generic [ref=e366]:
+                      - strong [ref=e367]: 冲突引擎
+                      - generic [ref=e368]: conflict_engine · weight 12 · high
+                    - generic [ref=e369]:
+                      - button "Rewrite dimension" [ref=e370] [cursor=pointer]
+                      - strong [ref=e371]: "91.0"
+                  - generic [ref=e374]:
+                    - generic [ref=e375]:
+                      - generic [ref=e376]: "evidence:"
+                      - text: 核心冲突被反复表述为“孤立能避免剥削但会逐个灭亡，连接能带来生存也会带来征服、债务和灾厄”；具体阻力包括归潮、浮税盟、活盐骨、账册封锁、城邦路权、静城教拒绝和负海真相。
+                    - generic [ref=e377]:
+                      - generic [ref=e378]: "reason:"
+                      - text: 冲突不是靠偶发反派袭击，而是由灾害周期、交通垄断、材料阴谋、制度合法性、群体信任和主角能力代价共同驱动，具有长篇持续发动能力。每一卷都能自然制造新的工程难题和制度难题。
+                    - generic [ref=e379]:
+                      - generic [ref=e380]: "suggestion:"
+                      - text: 实际写作中应持续让冲突落到具体选择上，例如救谁先过桥、哪段必须断、谁来赔付、谁有签押权，避免后期制度博弈抽象化。
+                - generic [ref=e381]:
+                  - generic [ref=e382]:
+                    - generic [ref=e383]:
+                      - strong [ref=e384]: 人物弧光
+                      - generic [ref=e385]: character_arc · weight 10 · high
+                    - generic [ref=e386]:
+                      - button "Rewrite dimension" [ref=e387] [cursor=pointer]
+                      - strong [ref=e388]: "87.0"
+                  - generic [ref=e391]:
+                    - generic [ref=e392]:
+                      - generic [ref=e393]: "evidence:"
+                      - text: 陆沉舟从“只想洗清罪名、救出妹妹的技术匠人”变为工队首领、跨城工程战略家、七陆盟约制定者；曹钧、闻青栀、阿砾、辛白榫、孟鹤年等均有卷内目标、压力、选择和状态变化。
+                    - generic [ref=e394]:
+                      - generic [ref=e395]: "reason:"
+                      - text: 人物弧光设计扎实，尤其陆沉舟的“独自承重”到“制度共承”、闻青栀从逐利账师到新路权共创者、曹钧从匠班自保到共同授艺，都与主题高度一致。弱项是反派孟鹤年目前更偏制度压力源，个人情感维度和阶段性失败后的变化还可更丰富。
+                    - generic [ref=e396]:
+                      - generic [ref=e397]: "suggestion:"
+                      - text: 补强孟鹤年、高陆贵族、静城教等中后期对手的自洽价值观与个人代价，避免后期反派只承担制度阻力；同时给陆知微更多主动行动线，避免长期停留在被救目标。
+                - generic [ref=e398]:
+                  - generic [ref=e399]:
+                    - generic [ref=e400]:
+                      - strong [ref=e401]: 世界观参与度
+                      - generic [ref=e402]: worldbuilding_integration · weight 10 · high
+                    - generic [ref=e403]:
+                      - button "Rewrite dimension" [ref=e404] [cursor=pointer]
+                      - strong [ref=e405]: "92.0"
+                  - generic [ref=e408]:
+                    - generic [ref=e409]:
+                      - generic [ref=e410]: "evidence:"
+                      - text: 归潮会冲刷记忆与契约，浮税盟控制桥税和灾价，活盐骨会吞誓扰力，盐风峡有周期性改向，垂海和负海构成终局真相。
+                    - generic [ref=e411]:
+                      - generic [ref=e412]: "reason:"
+                      - text: 世界观深度参与剧情选择，不是背景装饰。灾害规则决定工程方案，税权规则决定通行合法性，记忆与契约冲刷决定证据稀缺，活盐骨决定旧案和技术路线，最终负海真相反转整个逆潮脊梁工程。
+                    - generic [ref=e413]:
+                      - generic [ref=e414]: "suggestion:"
+                      - text: 设定密度很高，连载时需要采用“场景先行、规则后置”的释放方式：先让读者看到桥断、人死、账被冻结，再解释规则，避免说明性堆叠。
+                - generic [ref=e415]:
+                  - generic [ref=e416]:
+                    - generic [ref=e417]:
+                      - strong [ref=e418]: 伏笔与回收设计
+                      - generic [ref=e419]: payoff_design · weight 9 · high
+                    - generic [ref=e420]:
+                      - button "Rewrite dimension" [ref=e421] [cursor=pointer]
+                      - strong [ref=e422]: "88.0"
+                  - generic [ref=e425]:
+                    - generic [ref=e426]:
+                      - generic [ref=e427]: "evidence:"
+                      - text: 第1卷有承重眼盐化、活盐骨替材、账册缺页、陆知微压印、可控断裂、三册合一、罗嵩供词被潮水冲坏等伏笔；第2卷有盐风三响、补册伪页、旧锚孔、活盐骨吞誓、空白赔付栏等回收计划。
+                    - generic [ref=e428]:
+                      - generic [ref=e429]: "reason:"
+                      - text: 伏笔对象、出现范围和回收方式都较清楚，且多数伏笔同时服务工程、人物和制度三层效果。可控断裂从被嘲笑到救人，补册伪页从细节异常到公开反压，设计成熟。风险在于后四卷伏笔回收网尚未充分展开，终局大反转需要更早、更隐蔽但公平的铺垫。
+                    - generic [ref=e430]:
+                      - generic [ref=e431]: "suggestion:"
+                      - text: 为第3至第6卷建立同等粒度的伏笔表，特别是负海、天闸维护者、承重眼责任器官、单一脊梁变食道这些终局信息，需要在前中期以工程异常和契约异常逐步铺垫。
+                - generic [ref=e432]:
+                  - generic [ref=e433]:
+                    - generic [ref=e434]:
+                      - strong [ref=e435]: 市场钩子
+                      - generic [ref=e436]: market_hook · weight 9 · medium
+                    - generic [ref=e437]:
+                      - button "Rewrite dimension" [ref=e438] [cursor=pointer]
+                      - strong [ref=e439]: "84.0"
+                  - generic [ref=e442]:
+                    - generic [ref=e443]:
+                      - generic [ref=e444]: "evidence:"
+                      - text: 类型标注为“异世工程建造 / 迁徙求生 / 城邦外交博弈 / 男频长篇奇幻”；爽点包括修逃生桥、夺通路权、迁移低城、七陆会盟、最终活承网。
+                    - generic [ref=e445]:
+                      - generic [ref=e446]: "reason:"
+                      - text: 工程建造与灾难求生的差异化强，主角有罪名、妹妹、禁忌能力、追捕令等强钩子，适合形成男频长篇的阶段性目标。但相比常规升级打怪，账册、税权、制度赔付等卖点更偏硬核，可能降低部分爽文读者的即时进入门槛。
+                    - generic [ref=e447]:
+                      - generic [ref=e448]: "suggestion:"
+                      - text: 开篇和章节标题应强化可视化爽点与生死压力，例如塌桥、潮落、断梁、救人、追捕，而把账册制度作为胜利后的反转爽点逐步推出。
+                - generic [ref=e449]:
+                  - generic [ref=e450]:
+                    - generic [ref=e451]:
+                      - strong [ref=e452]: 类型期待匹配
+                      - generic [ref=e453]: genre_expectation_fit · weight 8 · high
+                    - generic [ref=e454]:
+                      - button "Rewrite dimension" [ref=e455] [cursor=pointer]
+                      - strong [ref=e456]: "86.0"
+                  - generic [ref=e459]:
+                    - generic [ref=e460]:
+                      - generic [ref=e461]: "evidence:"
+                      - text: 前两卷均有60章规划，包含灾难高潮、技术竞斗、反派压迫、队伍建设、资源获取、卷末升级；主角能力成长与组织扩张同步推进。
+                    - generic [ref=e462]:
+                      - generic [ref=e463]: "reason:"
+                      - text: 符合男频长篇奇幻对强设定、持续目标、升级扩张、反派压迫和阶段胜利的需求，同时有工程建造的类型新鲜感。代价型胜利和厚重制度博弈增强质感，但热血爽感需要在实际章节中保持足够频率。
+                    - generic [ref=e464]:
+                      - generic [ref=e465]: "suggestion:"
+                      - text: 每个中段单元都应有明确的小爽点或小胜利，如救下一批人、拆穿一页伪账、完成一次试载、迫使商旅押货，避免连续多章只讨论规则和困境。
+                - generic [ref=e466]:
+                  - generic [ref=e467]:
+                    - generic [ref=e468]:
+                      - strong [ref=e469]: 平台综合适配
+                      - generic [ref=e470]: platform_fit · weight 8 · high
+                    - generic [ref=e471]:
+                      - button "Rewrite dimension" [ref=e472] [cursor=pointer]
+                      - strong [ref=e473]: "88.0"
+                  - generic [ref=e476]:
+                    - generic [ref=e477]:
+                      - generic [ref=e478]: "evidence:"
+                      - text: 平台画像强调长线主线、人物弧光、连续性和可写性；项目提供总纲、故事圣经、卷纲、单元、章节分配、支线、伏笔和连续性锚点。
+                    - generic [ref=e479]:
+                      - generic [ref=e480]: "reason:"
+                      - text: 在通用长篇维度上非常适配：主线长、人物弧光清楚、连续性锚点密集、前两卷可写性强。故事圣经中已积累大量规则与物件，说明项目具备持续维护连载一致性的基础。主要不足是后半部规划粒度断层。
+                    - generic [ref=e481]:
+                      - generic [ref=e482]: "suggestion:"
+                      - text: 继续生成前，应先确定全书卷数、每卷预计字数和第3卷详细结构，防止前两卷高度细化而后续扩张失衡。
+                - generic [ref=e483]:
+                  - generic [ref=e484]:
+                    - generic [ref=e485]:
+                      - strong [ref=e486]: 长篇可持续性
+                      - generic [ref=e487]: longform_sustainability · weight 8 · high
+                    - generic [ref=e488]:
+                      - button "Rewrite dimension" [ref=e489] [cursor=pointer]
+                      - strong [ref=e490]: "89.0"
+                  - generic [ref=e493]:
+                    - generic [ref=e494]:
+                      - generic [ref=e495]: "evidence:"
+                      - text: 全书从黑脊流放营、盐风峡、沧斗低城、七陆会盟、天闸遗址到最终归潮，冲突层级不断扩大；主角从个人洗罪到文明共承制度。
+                    - generic [ref=e496]:
+                      - generic [ref=e497]: "reason:"
+                      - text: 项目拥有充足的空间扩展、势力升级、工程升级和主题升级。每个阶段都能提供新地形、新制度、新工程、新对手和新代价，长篇续航良好。扣分主要来自后四卷尚未细化到与前两卷相同的可执行程度，且设定复杂度需要严控。
+                    - generic [ref=e498]:
+                      - generic [ref=e499]: "suggestion:"
+                      - text: 第3卷应尽快做成与前两卷同等细度，因为“迁城”是从修路到文明工程的关键跃迁；如果这一卷承接扎实，后续七陆会盟和终局制度重构才会可信。
+            - generic [ref=e500]:
+              - generic [ref=e501]:
+                - generic [ref=e502]:
+                  - heading "Issues" [level=3] [ref=e503]
+                  - generic [ref=e505]: "3"
+                - generic [ref=e506]:
+                  - generic [ref=e507]:
+                    - generic [ref=e508]:
+                      - generic [ref=e509] [cursor=pointer]:
+                        - checkbox "warning mainline_clarity targetSnapshot.content.project.volumes[2-5]" [ref=e510]
+                        - generic [ref=e511]: warning
+                        - strong [ref=e512]: mainline_clarity
+                        - generic [ref=e513]: targetSnapshot.content.project.volumes[2-5]
+                      - 'button "Rewrite issue #1" [ref=e514] [cursor=pointer]'
+                    - generic [ref=e515]:
+                      - generic [ref=e516]: "evidence:"
+                      - text: 第3卷至第6卷仅有标题、objective和很少章节数，synopsis为空或narrativePlan为空；相比第1、2卷缺少主线段、单元、支线、伏笔和章节分配。
+                    - generic [ref=e517]:
+                      - generic [ref=e518]: "reason:"
+                      - text: 后半部是全书主题升级和终局反转所在，目前可写性明显低于前两卷，可能导致长篇中后期扩张失控。
+                    - generic [ref=e519]:
+                      - generic [ref=e520]: "suggestion:"
+                      - text: 优先补齐第3卷《沧斗迁城》的完整卷纲，再为第4至第6卷建立至少主线段、关键反转、人物状态变化和伏笔回收表。
+                  - generic [ref=e521]:
+                    - generic [ref=e522]:
+                      - generic [ref=e523] [cursor=pointer]:
+                        - checkbox "warning market_hook targetSnapshot.content.project.theme / synopsis / volumes" [ref=e524]
+                        - generic [ref=e525]: warning
+                        - strong [ref=e526]: market_hook
+                        - generic [ref=e527]: targetSnapshot.content.project.theme / synopsis / volumes
+                      - 'button "Rewrite issue #2" [ref=e528] [cursor=pointer]'
+                    - generic [ref=e529]:
+                      - generic [ref=e530]: "evidence:"
+                      - text: 项目大量使用桥税、货契、补册、分险账、验责、路权账、共同账户等制度设定，并且前两卷规划中制度博弈占比很高。
+                    - generic [ref=e531]:
+                      - generic [ref=e532]: "reason:"
+                      - text: 制度复杂性是项目特色，但如果信息释放过密，会削弱男频读者期待的即时爽点和情绪推进。
+                    - generic [ref=e533]:
+                      - generic [ref=e534]: "suggestion:"
+                      - text: 章节执行时用灾难现场、工程动作和人物选择承载制度信息，避免集中解释；每次引入新账册或规则，都配套一个明确的生死后果或爽点回收。
+                  - generic [ref=e535]:
+                    - generic [ref=e536]:
+                      - generic [ref=e537] [cursor=pointer]:
+                        - checkbox "info character_arc targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan" [ref=e538]
+                        - generic [ref=e539]: info
+                        - strong [ref=e540]: character_arc
+                        - generic [ref=e541]: targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan
+                      - 'button "Rewrite issue #3" [ref=e542] [cursor=pointer]'
+                    - generic [ref=e543]:
+                      - generic [ref=e544]: "evidence:"
+                      - text: 孟鹤年在前两卷主要通过税栈、账册、桥位、人质、封存令和冻结令施压，个人动机与情感代价呈现较少。
+                    - generic [ref=e545]:
+                      - generic [ref=e546]: "reason:"
+                      - text: 制度型反派有效，但长篇后期需要更强的人格化对抗，否则主角与反派的情绪张力可能不如工程和制度冲突。
+                    - generic [ref=e547]:
+                      - generic [ref=e548]: "suggestion:"
+                      - text: 后续规划中补充孟鹤年或更高层反派的具体价值观、恐惧、利益绑定和阶段性反击代价，但不要削弱其制度压迫属性。
+              - generic [ref=e549]:
+                - heading "Revision Priorities" [level=3] [ref=e550]
+                - list [ref=e551]:
+                  - listitem [ref=e552]:
+                    - text: 补齐第3卷《沧斗迁城》的详细卷纲，使其成为从“修路夺权”到“迁城救民”的可信跃迁。
+                    - button "Rewrite" [ref=e553] [cursor=pointer]
+                  - listitem [ref=e554]:
+                    - text: 为第4至第6卷建立主线段、关键反转、人物弧光、伏笔回收和卷末交接，降低后半部规划断层。
+                    - button "Rewrite" [ref=e555] [cursor=pointer]
+                  - listitem [ref=e556]:
+                    - text: 制定设定信息释放策略，控制账册、税权、工程术语的单章密度。
+                    - button "Rewrite" [ref=e557] [cursor=pointer]
+                  - listitem [ref=e558]:
+                    - text: 强化陆知微的主动性线索和中后期行动价值，避免长期只作为救援目标。
+                    - button "Rewrite" [ref=e559] [cursor=pointer]
+                  - listitem [ref=e560]:
+                    - text: 补强孟鹤年及后续制度反派的人格化动机和阶段变化。
+                    - button "Rewrite" [ref=e561] [cursor=pointer]
+                  - listitem [ref=e562]:
+                    - text: 保持每个工程单元都有可视化动作爽点、明确生死代价和制度回收，避免主题表达压过剧情推进。
+                    - button "Rewrite" [ref=e563] [cursor=pointer]
+    - button "Agent 工作台" [ref=e564]:
+      - generic: 🧠
+    - generic [ref=e566]:
+      - generic [ref=e567]:
+        - generic [ref=e568]:
+          - text: Agent 工作台
+          - generic [ref=e569]: waiting_approval
+        - generic [ref=e571]:
+          - button "新会话" [ref=e572] [cursor=pointer]:
+            - generic [ref=e573]: ＋
+            - text: 新会话
+          - radiogroup "Agent 执行模式" [ref=e574]:
+            - radio "Plan" [checked] [ref=e575] [cursor=pointer]
+            - radio "Act" [ref=e576] [cursor=pointer]
+          - button "关闭" [ref=e577] [cursor=pointer]: ✕
+      - generic [ref=e578]:
+        - button "任务" [ref=e579] [cursor=pointer]
+        - button "执行窗口" [ref=e580] [cursor=pointer]
+        - button "历史" [ref=e581] [cursor=pointer]
+      - generic [ref=e632]: 已开始规划，正在轮询执行进度。
+      - region "Agent 任务执行窗口" [ref=e633]:
+        - generic [ref=e634]:
+          - generic [ref=e635]:
+            - generic [ref=e636]: Agent Work Window
+            - heading "任务执行窗口" [level=2] [ref=e637]
+            - paragraph [ref=e638]: 帮我生成本书的道具体系，要能支撑全书，不要只给几个道具
+          - generic [ref=e639]:
+            - generic [ref=e640]: waiting_approval
+            - generic [ref=e642]: 待确认
+        - generic [ref=e643]:
+          - generic [ref=e644]:
+            - generic [ref=e645]: ✓
+            - generic [ref=e646]:
+              - strong [ref=e647]: 规划
+              - generic [ref=e648]: 理解目标
+          - generic [ref=e649]:
+            - generic [ref=e650]: "2"
+            - generic [ref=e651]:
+              - strong [ref=e652]: 待办
+              - generic [ref=e653]: 确认步骤
+          - generic [ref=e654]:
+            - generic [ref=e655]: "3"
+            - generic [ref=e656]:
+              - strong [ref=e657]: 执行
+              - generic [ref=e658]: 调用工具
+          - generic [ref=e659]:
+            - generic [ref=e660]: "4"
+            - generic [ref=e661]:
+              - strong [ref=e662]: 总结
+              - generic [ref=e663]: 交付结果
+        - generic "执行进度 78%" [ref=e702]
+        - group [ref=e666]:
+          - generic "Agent's todo List 0/6 ⌄" [ref=e703] [cursor=pointer]:
+            - generic [ref=e668]: Agent's todo List
+            - generic [ref=e669]: 0/6
+            - generic [ref=e670]: ⌄
+          - list [ref=e704]:
+            - listitem [ref=e705]:
+              - generic [ref=e706]: "1"
+              - generic [ref=e707]:
+                - strong [ref=e708]: "步骤 1: 巡检项目上下文"
+                - generic [ref=e709]: inspect_project_context
+                - generic [ref=e710]: 产出：项目上下文快照；前端：作为后续步骤的上下文，不直接写入页面模块
+              - generic [ref=e711]: 待执行
+            - listitem [ref=e712]:
+              - generic [ref=e713]: "2"
+              - generic [ref=e714]:
+                - strong [ref=e715]: "步骤 2: 收集道具体系任务上下文"
+                - generic [ref=e716]: collect_task_context
+                - generic [ref=e717]: 产出：任务上下文包；前端：执行详情 / 后续步骤输入
+              - generic [ref=e718]: 待执行
+            - listitem [ref=e719]:
+              - generic [ref=e720]: "3"
+              - generic [ref=e721]:
+                - strong [ref=e722]: "步骤 3: 生成本书道具体系预览"
+                - generic [ref=e723]: generate_prop_system_preview
+              - generic [ref=e724]: 待执行
+            - listitem [ref=e725]:
+              - generic [ref=e726]: "4"
+              - generic [ref=e727]:
+                - strong [ref=e728]: "步骤 4: 校验道具体系预览"
+                - generic [ref=e729]: validate_prop_system_preview
+              - generic [ref=e730]: 待执行
+            - listitem [ref=e731]:
+              - generic [ref=e732]: "5"
+              - generic [ref=e733]:
+                - strong [ref=e734]: "步骤 5: 校验 Story Bible 道具候选"
+                - generic [ref=e735]: validate_story_bible
+              - generic [ref=e736]: 待执行
+            - listitem [ref=e737]:
+              - button "取消勾选审批步骤 6" [pressed] [ref=e738] [cursor=pointer]: ✓
+              - generic [ref=e739]:
+                - strong [ref=e740]: "步骤 6: 审批后写入 Story Bible 道具条目"
+                - generic [ref=e741]: persist_story_bible
+              - generic [ref=e742]: 已勾选
+        - generic [ref=e671]:
+          - article [ref=e672]:
+            - generic [ref=e673]:
+              - generic [ref=e674]: 规划
+              - strong [ref=e675]: v1
+            - paragraph [ref=e743]: 将先读取项目全局上下文与现有设定，再生成本书范围的道具体系预览，随后进行道具体系校验与 Story Bible 写入校验；最终写入 Story Bible 的步骤必须等待用户审批，并且在当前 Plan 模式下不会实际写入正式业务表。
+            - generic [ref=e744]:
+              - generic [ref=e745]:
+                - generic [ref=e746]: 步骤
+                - strong [ref=e747]: "6"
+              - generic [ref=e748]:
+                - generic [ref=e749]: 置信度
+                - strong [ref=e750]: —
+              - generic [ref=e751]:
+                - generic [ref=e752]: 风险
+                - strong [ref=e753]: —
+            - generic [ref=e754]:
+              - generic [ref=e755]: 道具体系若过于零散，可能无法支撑全书长期伏笔与回收，需要通过 validate_prop_system_preview 检查覆盖度。
+              - generic [ref=e756]: 部分道具候选可能与现有 Story Bible 条目重名或冲突，需要 validate_story_bible 拦截。
+              - generic [ref=e757]: persist_story_bible 会写入或更新 Story Bible，属于正式业务表写入，必须在用户审批并切换到 Act 后执行。
+          - article [ref=e677]:
+            - generic [ref=e678]:
+              - generic [ref=e679]: 执行进度
+              - strong [ref=e680]: 5/6
+            - generic [ref=e758]:
+              - group [ref=e759]:
+                - generic "巡检项目上下文 已完成 · inspect_project_context 项目上下文快照 · 作为后续步骤的上下文，不直接写入页面模块 展开详情 2026/5/19 12:27:36 ›" [ref=e760] [cursor=pointer]:
+                  - generic [ref=e762]:
+                    - strong [ref=e763]: 巡检项目上下文
+                    - generic [ref=e764]: 已完成 · inspect_project_context
+                    - generic [ref=e765]: 项目上下文快照 · 作为后续步骤的上下文，不直接写入页面模块
+                  - generic [ref=e766]: 展开详情
+                  - time [ref=e767]: 2026/5/19 12:27:36
+                  - generic [ref=e768]: ›
+                - text: ›
+              - group [ref=e769]:
+                - generic "收集道具体系任务上下文 已完成 · collect_task_context 任务上下文包 · 执行详情 / 后续步骤输入 展开详情 2026/5/19 12:27:36 ›" [ref=e770] [cursor=pointer]:
+                  - generic [ref=e772]:
+                    - strong [ref=e773]: 收集道具体系任务上下文
+                    - generic [ref=e774]: 已完成 · collect_task_context
+                    - generic [ref=e775]: 任务上下文包 · 执行详情 / 后续步骤输入
+                  - generic [ref=e776]: 展开详情
+                  - time [ref=e777]: 2026/5/19 12:27:36
+                  - generic [ref=e778]: ›
+                - text: ›
+              - group [ref=e779]:
+                - generic "生成本书道具体系预览 已完成 · generate_prop_system_preview · validating Validating prop system preview structure 展开详情 2026/5/19 12:36:50 ›" [ref=e780] [cursor=pointer]:
+                  - generic [ref=e782]:
+                    - strong [ref=e783]: 生成本书道具体系预览
+                    - generic [ref=e784]: 已完成 · generate_prop_system_preview · validating
+                    - generic [ref=e785]: Validating prop system preview structure
+                  - generic [ref=e786]: 展开详情
+                  - time [ref=e787]: 2026/5/19 12:36:50
+                  - generic [ref=e788]: ›
+                - text: ›
+              - group [ref=e789]:
+                - generic "校验道具体系预览 已完成 · validate_prop_system_preview · calling_llm Reviewing prop system rubric 展开详情 2026/5/19 12:37:33 ›" [ref=e790] [cursor=pointer]:
+                  - generic [ref=e792]:
+                    - strong [ref=e793]: 校验道具体系预览
+                    - generic [ref=e794]: 已完成 · validate_prop_system_preview · calling_llm
+                    - generic [ref=e795]: Reviewing prop system rubric
+                  - generic [ref=e796]: 展开详情
+                  - time [ref=e797]: 2026/5/19 12:37:33
+                  - generic [ref=e798]: ›
+                - text: ›
+              - group [ref=e799]:
+                - generic "校验 Story Bible 道具候选 已完成 · validate_story_bible 展开详情 2026/5/19 12:37:33 ›" [ref=e800] [cursor=pointer]:
+                  - generic [ref=e802]:
+                    - strong [ref=e803]: 校验 Story Bible 道具候选
+                    - generic [ref=e804]: 已完成 · validate_story_bible
+                  - generic [ref=e805]: 展开详情
+                  - time [ref=e806]: 2026/5/19 12:37:33
+                  - generic [ref=e807]: ›
+                - text: ›
+          - article [ref=e682]:
+            - generic [ref=e683]:
+              - generic [ref=e684]: 最后总结
+              - strong [ref=e685]: 道具 Story Bible 校验与写入前 Diff
+            - generic [ref=e809]:
+              - term [ref=e810]: planId
+              - definition [ref=e811]: badf4dab-f931-4d77-b8cf-8d47bb09caba
+        - region "Tool Calls" [ref=e689]:
+          - generic [ref=e690]:
+            - generic [ref=e691]:
+              - generic [ref=e692]: Tool Calls
+              - strong [ref=e693]: 工具调用明细
+              - generic [ref=e694]: 每一行说明工具用途、生成内容、调用方式，以及会落到哪个前端模块。
+            - emphasis [ref=e695]: 5 calls
+          - generic [ref=e812]:
+            - group [ref=e813]:
+              - generic "1 inspect_project_context 读取当前项目、章节和已有资料，避免生成内容脱离现有设定。 作为后续步骤的上下文，不直接写入页面模块 已完成 63ms 项目上下文快照 ›" [ref=e814] [cursor=pointer]:
+                - generic [ref=e815]: "1"
+                - generic [ref=e816]:
+                  - generic "inspect_project_context" [ref=e817]
+                  - generic "读取当前项目、章节和已有资料，避免生成内容脱离现有设定。" [ref=e818]
+                - generic "作为后续步骤的上下文，不直接写入页面模块" [ref=e819]
+                - generic [ref=e820]: 已完成
+                - generic [ref=e821]: 63ms
+                - generic "项目上下文快照" [ref=e822]
+                - generic [ref=e823]: ›
+            - group [ref=e824]:
+              - generic "2 collect_task_context 为检查、修复或生成任务收集相关项目资料。 执行详情 / 后续步骤输入 已完成 27ms 任务上下文包 ›" [ref=e825] [cursor=pointer]:
+                - generic [ref=e826]: "2"
+                - generic [ref=e827]:
+                  - generic "collect_task_context" [ref=e828]
+                  - generic "为检查、修复或生成任务收集相关项目资料。" [ref=e829]
+                - generic "执行详情 / 后续步骤输入" [ref=e830]
+                - generic [ref=e831]: 已完成
+                - generic [ref=e832]: 27ms
+                - generic "任务上下文包" [ref=e833]
+                - generic [ref=e834]: ›
+            - group [ref=e835]:
+              - generic "3 generate_prop_system_preview 生成本书道具体系预览 — 已完成 9m 14s — ›" [ref=e836] [cursor=pointer]:
+                - generic [ref=e837]: "3"
+                - generic [ref=e838]:
+                  - generic "generate_prop_system_preview" [ref=e839]
+                  - generic [ref=e840]: 生成本书道具体系预览
+                - generic "—" [ref=e841]
+                - generic [ref=e842]: 已完成
+                - generic [ref=e843]: 9m 14s
+                - generic "—" [ref=e844]
+                - generic [ref=e845]: ›
+            - group [ref=e846]:
+              - generic "4 validate_prop_system_preview 校验道具体系预览 — 已完成 43s — ›" [ref=e847] [cursor=pointer]:
+                - generic [ref=e848]: "4"
+                - generic [ref=e849]:
+                  - generic "validate_prop_system_preview" [ref=e850]
+                  - generic [ref=e851]: 校验道具体系预览
+                - generic "—" [ref=e852]
+                - generic [ref=e853]: 已完成
+                - generic [ref=e854]: 43s
+                - generic "—" [ref=e855]
+                - generic [ref=e856]: ›
+            - group [ref=e857]:
+              - generic "5 validate_story_bible 校验 Story Bible 道具候选 — 已完成 184ms — ›" [ref=e858] [cursor=pointer]:
+                - generic [ref=e859]: "5"
+                - generic [ref=e860]:
+                  - generic "validate_story_bible" [ref=e861]
+                  - generic [ref=e862]: 校验 Story Bible 道具候选
+                - generic "—" [ref=e863]
+                - generic [ref=e864]: 已完成
+                - generic [ref=e865]: 184ms
+                - generic "—" [ref=e866]
+                - generic [ref=e867]: ›
+        - generic [ref=e868]:
+          - generic [ref=e869]:
+            - heading "写入确认" [level=2] [ref=e870]
+            - generic "等待审批" [ref=e871]
+          - paragraph [ref=e873]: 这是写入确认。确认后会执行当前计划中的写入步骤：故事圣经。
+          - generic [ref=e874]:
+            - checkbox "我确认执行上述写入步骤。" [ref=e875]
+            - generic [ref=e876]: 我确认执行上述写入步骤。
+          - generic [ref=e878]: 写入步骤：故事圣经
+          - list [ref=e879]:
+            - listitem [ref=e880]:
+              - generic [ref=e881]: ⚠
+              - text: 计划要求审批 1 个写入/高风险步骤，当前已勾选 1 个。
+          - generic [ref=e882]:
+            - button "取消" [ref=e883] [cursor=pointer]
+            - button "从失败步骤继续执行" [disabled] [ref=e884]
+            - button "✓ 确认写入" [disabled] [ref=e885]
+        - group [ref=e697]:
+          - generic "产物、审计与原始输出 19" [ref=e886] [cursor=pointer]:
+            - generic [ref=e699]: 产物、审计与原始输出
+            - strong [ref=e700]: "19"
+          - generic [ref=e887]:
+            - generic [ref=e888]:
+              - generic [ref=e889]:
+                - heading "产物预览" [level=2] [ref=e890]
+                - textbox "搜索产物/JSON…" [ref=e891]
+              - generic [ref=e892]:
+                - group [ref=e893]:
+                  - generic "Agent 执行计划预览 agent_plan_preview" [ref=e894] [cursor=pointer]:
+                    - generic [ref=e895]: 📦
+                    - generic [ref=e896]: Agent 执行计划预览
+                    - generic [ref=e897]: agent_plan_preview
+                    - generic [ref=e898]: ▸
+                - group [ref=e899]:
+                  - generic "本书道具体系预览 prop_system_preview" [active] [ref=e900] [cursor=pointer]:
+                    - generic [ref=e901]: 📦
+                    - generic [ref=e902]: 本书道具体系预览
+                    - generic [ref=e903]: prop_system_preview
+                    - generic [ref=e904]: ▸
+                  - generic [ref=e1041]:
+                    - generic [ref=e1042]:
+                      - generic [ref=e1043]:
+                        - generic [ref=e1044]:
+                          - generic [ref=e1045]: 范围
+                          - generic [ref=e1046]: 全书
+                        - generic [ref=e1047]:
+                          - generic [ref=e1048]: 规划槽位
+                          - generic [ref=e1049]: "37"
+                        - generic [ref=e1050]:
+                          - generic [ref=e1051]: Story Bible 候选
+                          - generic [ref=e1052]: "15"
+                        - generic [ref=e1053]:
+                          - generic [ref=e1054]: Scene-only
+                          - generic [ref=e1055]: "6"
+                        - generic [ref=e1056]:
+                          - generic [ref=e1057]: 风险
+                          - generic [ref=e1058]: "4"
+                      - generic [ref=e1059]: 全书道具体系按工程推进、证据追凶、制度博弈、灾难求生、情感锚点与世界真相六类分配；书级道具承载终局活承网与负海真相，卷级道具推动各阶段工程胜负，角色绑定道具锁定人物动机与反转，章节道具指南用于临场冲突但不抢占主线。
+                      - generic [ref=e1060]:
+                        - generic [ref=e1061]:
+                          - generic [ref=e1062]:
+                            - generic [ref=e1063]: 全书核心道具
+                            - generic [ref=e1064]: 6 项
+                          - generic [ref=e1065]:
+                            - generic [ref=e1066]:
+                              - generic [ref=e1067]: 逆潮脊梁总图 · engineering_props · 全书
+                              - generic [ref=e1068]: 横贯七大断陆的主承线路总图，早期被视为救世工程，后期证明若完整闭合会成为负海吞噬誓约的食道。
+                              - generic [ref=e1069]: 归属：陆沉舟与沉舟工队，后转为七陆共管
+                              - generic [ref=e1070]: 回收：终局陆沉舟拆除核心桥段，将总图改写为可局部断裂、万城分压的活承网。
+                              - generic [ref=e1071]: 限制：不能过早展示全貌；每次补全都需来自工程胜利、遗址线索或政治交换。
+                            - generic [ref=e1072]:
+                              - generic [ref=e1073]: 承重眼盐化记录 · evidence · 全书
+                              - generic [ref=e1074]: 记录陆沉舟每次使用承重眼后骨骼盐化、记忆缺失与受力幻视变化的医工档案。
+                              - generic [ref=e1075]: 归属：曹钧、陆知微、后期七陆医工共同保存
+                              - generic [ref=e1076]: 回收：第5卷证明承重眼并非天赐外挂，而是天闸维护者责任器官；终局作为反对单人承压的证据。
+                              - generic [ref=e1077]: 限制：记录必须有误差与缺页，不能直接解释全部设定。
+                            - generic [ref=e1078]:
+                              - generic [ref=e1079]: 活承网分压契约 · political_bargaining_objects · 全书
+                              - generic [ref=e1080]: 终局共承纪元的基础契约，规定每座城享受通路即承担材料、人力、税粮、记忆保护与灾后修复义务。
+                              - generic [ref=e1081]: 归属：七陆盟约机构
+                              - generic [ref=e1082]: 回收：第6卷取代单一逆潮脊梁，成为世界新制度的正式凭证。
+                              - generic [ref=e1083]: 限制：必须经历争吵、拒签、删改和背叛后才成立。
+                            - generic [ref=e1084]:
+                              - generic [ref=e1085]: 天闸遗址钥刻 · locked_world_facts · 全书
+                              - generic [ref=e1086]: 开启天闸遗址核心层的古代刻钥，刻有承压层、负海与维护者家族的残缺说明。
+                              - generic [ref=e1087]: 归属：天闸维护者旧族遗留，后由陆沉舟取得
+                              - generic [ref=e1088]: 回收：揭开垂海并非单纯天灾，而是古文明封印负海的承压层。
+                              - generic [ref=e1089]: 限制：只能解释世界机制的关键节点，不能替代角色推理。
+                            - generic [ref=e1090]:
+                              - generic [ref=e1091]: 负海誓约回声石 · locked_world_facts · 全书
+                              - generic [ref=e1092]: 能回放被负海吞噬过的誓约残响，显示人类契约如何成为负海通道。
+                              - generic [ref=e1093]: 归属：静城教与天闸遗址均有残片
+                              - generic [ref=e1094]: 回收：证明完整脊梁会聚合七陆誓约，迫使陆沉舟改造工程路线。
+                              - generic [ref=e1095]: 限制：回声必须模糊、代价高，不能随意当录像使用。
+                            - generic [ref=e1096]:
+                              - generic [ref=e1097]: 万城分压节点碑 · engineering_props · 全书
+                              - generic [ref=e1098]: 活承网每个节点立下的石碑，铭刻当地承重份额、牺牲名单与可断裂修复规程。
+                              - generic [ref=e1099]: 归属：各城共同维护
+                              - generic [ref=e1100]: 回收：象征世界开始反向承载陆沉舟，也证明共承纪元落地。
+                              - generic [ref=e1101]: 限制：不应提前成为成熟制度，只能在终局后成形。
+                        - generic [ref=e1102]:
+                          - generic [ref=e1103]:
+                            - generic [ref=e1104]: 卷级关键道具
+                            - generic [ref=e1105]: 15 项
+                          - generic [ref=e1106]:
+                            - generic [ref=e1107]:
+                              - generic [ref=e1108]: 残缺父图 · clue_props · 卷级
+                              - generic [ref=e1109]: 陆衡遗留的残破桥图，藏有黑河旧案、逆潮总图边角与陆知微线索。
+                              - generic [ref=e1110]: 归属：陆沉舟
+                              - generic [ref=e1111]: 回收：第1卷保命与辨桥，第5卷与天闸图式拼合，证明父亲并非单纯工失。
+                              - generic [ref=e1112]: 限制：残片信息有限，需与现场结构和账证互证。
+                            - generic [ref=e1113]:
+                              - generic [ref=e1114]: 最低桥工预备牌 · political_bargaining_objects · 卷级
+                              - generic [ref=e1115]: 黑脊营给陆沉舟的最低工牌，既是压榨凭证也是他进入工程系统的生存入口。
+                              - generic [ref=e1116]: 归属：黑脊流放营，陆沉舟持有
+                              - generic [ref=e1117]: 回收：第1卷末转化为沉舟工队拒绝耗材制度的反证。
+                              - generic [ref=e1118]: 限制：权限极低，不能让陆沉舟凭牌通行高阶场所。
+                            - generic [ref=e1119]:
+                              - generic [ref=e1120]: 四规血印 · political_bargaining_objects · 卷级
+                              - generic [ref=e1121]: 沉舟工队早期立下的工分、验材、伤养、遗属四条血印规矩。
+                              - generic [ref=e1122]: 归属：沉舟工队
+                              - generic [ref=e1123]: 回收：第2卷作为争取商旅信任的制度抵押，第4卷扩展为共承契约雏形。
+                              - generic [ref=e1124]: 限制：只能约束愿意加入或承认工队的人，不能天然具备全域法律效力。
+                            - generic [ref=e1125]:
+                              - generic [ref=e1126]: 活盐骨样本 · evidence · 卷级
+                              - generic [ref=e1127]: 被伪装成高强度桥材的危险活盐骨，短期承重强、归潮中会吸誓约并诱发崩塌。
+                              - generic [ref=e1128]: 归属：浮税盟、辛白榫相关工师线，后由沉舟工队截获样本
+                              - generic [ref=e1129]: 回收：牵出黑河旧案与天闸失衡，第5卷证明其与负海有关。
+                              - generic [ref=e1130]: 限制：不能所有桥灾都归咎于它，需与贪腐、计算错误、制度压力并存。
+                            - generic [ref=e1131]:
+                              - generic [ref=e1132]: 黑河塌桥旧案卷宗 · evidence · 卷级
+                              - generic [ref=e1133]: 记载陆家黑河逃生桥惨案的官方卷宗，关键页被涂改，责任被集中压给陆衡与陆沉舟。
+                              - generic [ref=e1134]: 归属：浮税盟与地方官署保存残本
+                              - generic [ref=e1135]: 回收：第5卷与材料账、父图、天闸记录互证，推翻单一罪名。
+                              - generic [ref=e1136]: 限制：不能一次拿到完整卷宗，应分散在税栈、工署和旧城档案。
+                            - generic [ref=e1137]:
+                              - generic [ref=e1138]: 盐风峡测风铜盘 · engineering_props · 卷级
+                              - generic [ref=e1139]: 用于测定盐风峡乱流、风剪和潮雾回压的工程仪具。
+                              - generic [ref=e1140]: 归属：沉舟工队，可能由曹钧改造
+                              - generic [ref=e1141]: 回收：帮助工队完成可控断裂峡路试证，打破浮税盟安全通行垄断。
+                              - generic [ref=e1142]: 限制：只能提供数据，无法替代承重眼和施工判断。
+                            - generic [ref=e1143]: 还有 9 项，完整内容见原始 JSON。
+                        - generic [ref=e1144]:
+                          - generic [ref=e1145]:
+                            - generic [ref=e1146]: 人物绑定道具
+                            - generic [ref=e1147]: 6 项
+                          - generic [ref=e1148]:
+                            - generic [ref=e1149]:
+                              - generic [ref=e1150]: 陆知微旧绳结 · emotional_anchors · 人物
+                              - generic [ref=e1151]: 陆知微惯用的绳结痕迹，曾在没收物泥印上留下盐风峡税栈半枚压痕线索。
+                              - generic [ref=e1152]: 归属：陆知微，陆沉舟追索
+                              - generic [ref=e1153]: 回收：推动陆沉舟追向盐风峡，并在记忆流失后作为辨认妹妹的非语言锚点。
+                              - generic [ref=e1154]: 限制：不能频繁巧合出现，需符合陆知微账师与自救能力。
+                            - generic [ref=e1155]:
+                              - generic [ref=e1156]: 闻青栀路权账册 · political_bargaining_objects · 人物
+                              - generic [ref=e1157]: 闻青栀将私人商账改造出的路权账，记录材料、押货、风险分担和商旅站队。
+                              - generic [ref=e1158]: 归属：闻青栀
+                              - generic [ref=e1159]: 回收：从商业押注变成共承账雏形，帮助会盟建立可执行财政基础。
+                              - generic [ref=e1160]: 限制：账册不能天然让所有人信服，需有抵押货物和公开验路支撑。
+                            - generic [ref=e1161]:
+                              - generic [ref=e1162]: 曹钧旧墨斗 · engineering_props · 人物
+                              - generic [ref=e1163]: 曹钧随身旧墨斗，用于校线、验材，也象征老匠规矩与工匠尊严。
+                              - generic [ref=e1164]: 归属：曹钧
+                              - generic [ref=e1165]: 回收：见证沉舟工队从罪民耗材到有规矩的工队；关键时可验出伪材偏差。
+                              - generic [ref=e1166]: 限制：功能朴素，不能神化。
+                            - generic [ref=e1167]:
+                              - generic [ref=e1168]: 阿砾盗材铜钩 · clue_props · 人物
+                              - generic [ref=e1169]: 阿砾用来偷粮票、撬料箱和留下痕迹的小铜钩，是其背叛与求生本能的象征。
+                              - generic [ref=e1170]: 归属：阿砾
+                              - generic [ref=e1171]: 回收：后期成为识别阿砾暗中相助或牺牲回归的细节证据。
+                              - generic [ref=e1172]: 限制：不能让盗术无所不能。
+                            - generic [ref=e1173]:
+                              - generic [ref=e1174]: 顾斩潮军纪铁牌 · political_bargaining_objects · 人物
+                              - generic [ref=e1175]: 顾斩潮约束部属的铁牌，刻有不屠民、不抢料、不越工程令的军纪。
+                              - generic [ref=e1176]: 归属：顾斩潮与其防卫军
+                              - generic [ref=e1177]: 回收：证明工程武装必须受约束，防止逆潮脊梁变成征服工具。
+                              - generic [ref=e1178]: 限制：军纪执行会面临战场压力，不能永远有效。
+                            - generic [ref=e1179]:
+                              - generic [ref=e1180]: 白砚失忆名铃 · emotional_anchors · 人物
+                              - generic [ref=e1181]: 无声城为失忆者保留姓名与同意状态的小铃，铃上刻有不可替本人承诺的戒律。
+                              - generic [ref=e1182]: 归属：白砚与静城教
+                              - generic [ref=e1183]: 回收：成为活承网中记忆保护与同意机制的道德来源。
+                              - generic [ref=e1184]: 限制：不能简单治愈记忆，只能保存身份与边界。
+                        - generic [ref=e1185]:
+                          - generic [ref=e1186]:
+                            - generic [ref=e1187]: 章节 / 场景道具策略
+                            - generic [ref=e1188]: 4 项
+                          - generic [ref=e1189]:
+                            - generic [ref=e1190]:
+                              - generic [ref=e1191]: 营门名册
+                              - generic [ref=e1192]: 用于在章节现场呈现身份秩序、口粮资格、劳役分配与罪籍压迫。
+                              - generic [ref=e1193]: 限制：章节使用时应只揭示局部权力关系。
+                            - generic [ref=e1194]:
+                              - generic [ref=e1195]: 盐泥水囊
+                              - generic [ref=e1196]: 用于制造荒地行军与流放营的生存压力，引发争抢、惩罚和救援抉择。
+                              - generic [ref=e1197]: 限制：主要作为场景压力物，不承担主线秘密。
+                            - generic [ref=e1198]:
+                              - generic [ref=e1199]: 临时潮位骨尺
+                              - generic [ref=e1200]: 用于灾前测量潮位、淹没线和逃生桥高度，制造倒计时与工程尺度感。
+                              - generic [ref=e1201]: 限制：每次可因风浪、盐雾、地陷产生误差。
+                            - generic [ref=e1202]:
+                              - generic [ref=e1203]: 断梁标红布
+                              - generic [ref=e1204]: 用于施工现场标记危险梁、禁行区和可牺牲断裂段，辅助救援路线选择。
+                              - generic [ref=e1205]: 限制：只作为现场标识，不能替代正式工程图。
+                      - generic [ref=e1206]:
+                        - generic [ref=e1207]:
+                          - generic [ref=e1208]:
+                            - generic [ref=e1209]: 可写入 Story Bible 的长期道具
+                            - generic [ref=e1210]: 只会把勾选且通过校验的 entryType=item 候选传给 persist_story_bible；scene-only 道具不在这里出现。
+                          - generic [ref=e1211]:
+                            - button "清空选择" [ref=e1212] [cursor=pointer]
+                            - button "按候选写入" [disabled] [ref=e1213]
+                        - generic [ref=e1214]:
+                          - generic [ref=e1215] [cursor=pointer]:
+                            - checkbox "逆潮脊梁总图 · item · engineering_props · 全书 横贯七大断陆的主承线路总图，是逆潮工程从逃生桥扩展为文明级活承网的核心蓝本；它既是希望的象征，也是终局危机的伏笔。 回收：终局陆沉舟拆除核心桥段，将总图从单一脊梁改写为可局部断裂、万城分压的活承网。 限制：不能过早展示全貌；每次补全必须来自工程胜利、遗址线索或政治交换" [checked] [ref=e1216]
+                            - generic [ref=e1217]:
+                              - text: 逆潮脊梁总图 · item · engineering_props · 全书
+                              - generic [ref=e1218]: 横贯七大断陆的主承线路总图，是逆潮工程从逃生桥扩展为文明级活承网的核心蓝本；它既是希望的象征，也是终局危机的伏笔。
+                              - generic [ref=e1219]: 回收：终局陆沉舟拆除核心桥段，将总图从单一脊梁改写为可局部断裂、万城分压的活承网。
+                              - generic [ref=e1220]: 限制：不能过早展示全貌；每次补全必须来自工程胜利、遗址线索或政治交换
+                          - generic [ref=e1221] [cursor=pointer]:
+                            - checkbox "承重眼盐化记录 · item · evidence · 全书 记录陆沉舟使用承重眼后的身体盐化、记忆缺失与受力幻视变化的医工档案，是证明单人承压不可持续的重要证据。 回收：第5卷证明承重眼并非天赐外挂，而是天闸维护者责任器官；终局作为反对单人承压的证据。 限制：记录必须有误差与缺页；不能直接解释全部设定" [checked] [ref=e1222]
+                            - generic [ref=e1223]:
+                              - text: 承重眼盐化记录 · item · evidence · 全书
+                              - generic [ref=e1224]: 记录陆沉舟使用承重眼后的身体盐化、记忆缺失与受力幻视变化的医工档案，是证明单人承压不可持续的重要证据。
+                              - generic [ref=e1225]: 回收：第5卷证明承重眼并非天赐外挂，而是天闸维护者责任器官；终局作为反对单人承压的证据。
+                              - generic [ref=e1226]: 限制：记录必须有误差与缺页；不能直接解释全部设定
+                          - generic [ref=e1227] [cursor=pointer]:
+                            - checkbox "活承网分压契约 · item · political_bargaining_objects · 全书 共承纪元的基础契约，规定城邦享受通路利益时必须共同承担材料、人力、税粮、记忆保护与灾后修复义务。 回收：第6卷取代单一逆潮脊梁，成为活承网与共承纪元的正式凭证。 限制：必须经历争吵、拒签、删改和背叛后才成立；不能写成无漏洞的理想法条" [checked] [ref=e1228]
+                            - generic [ref=e1229]:
+                              - text: 活承网分压契约 · item · political_bargaining_objects · 全书
+                              - generic [ref=e1230]: 共承纪元的基础契约，规定城邦享受通路利益时必须共同承担材料、人力、税粮、记忆保护与灾后修复义务。
+                              - generic [ref=e1231]: 回收：第6卷取代单一逆潮脊梁，成为活承网与共承纪元的正式凭证。
+                              - generic [ref=e1232]: 限制：必须经历争吵、拒签、删改和背叛后才成立；不能写成无漏洞的理想法条
+                          - generic [ref=e1233] [cursor=pointer]:
+                            - checkbox "天闸遗址钥刻 · item · locked_world_facts · 全书 开启天闸遗址核心层的古代刻钥，残留承压层、负海与维护者家族的说明，是揭开世界真相的关键物证。 回收：揭开垂海并非单纯天灾，而是古文明封印负海的承压层。 限制：只能解释世界机制的关键节点；不能替代角色推理" [checked] [ref=e1234]
+                            - generic [ref=e1235]:
+                              - text: 天闸遗址钥刻 · item · locked_world_facts · 全书
+                              - generic [ref=e1236]: 开启天闸遗址核心层的古代刻钥，残留承压层、负海与维护者家族的说明，是揭开世界真相的关键物证。
+                              - generic [ref=e1237]: 回收：揭开垂海并非单纯天灾，而是古文明封印负海的承压层。
+                              - generic [ref=e1238]: 限制：只能解释世界机制的关键节点；不能替代角色推理
+                          - generic [ref=e1239] [cursor=pointer]:
+                            - checkbox "负海誓约回声石 · item · locked_world_facts · 全书 能回放被负海吞噬过的誓约残响，证明人类契约与集体承诺可能成为负海通道。 回收：证明完整脊梁会聚合七陆誓约，迫使陆沉舟改造工程路线。 限制：回声必须模糊且代价高；不能随意当录像使用" [checked] [ref=e1240]
+                            - generic [ref=e1241]:
+                              - text: 负海誓约回声石 · item · locked_world_facts · 全书
+                              - generic [ref=e1242]: 能回放被负海吞噬过的誓约残响，证明人类契约与集体承诺可能成为负海通道。
+                              - generic [ref=e1243]: 回收：证明完整脊梁会聚合七陆誓约，迫使陆沉舟改造工程路线。
+                              - generic [ref=e1244]: 限制：回声必须模糊且代价高；不能随意当录像使用
+                          - generic [ref=e1245] [cursor=pointer]:
+                            - checkbox "万城分压节点碑 · item · engineering_props · 全书 共承纪元初立于活承网各节点的承压石碑，记录本城分担的重量、可断裂规程、修复义务与牺牲者姓名。 回收：象征世界开始反向承载陆沉舟，也证明共承纪元落地。 限制：不应提前成为成熟制度，只能在终局后成形。" [checked] [ref=e1246]
+                            - generic [ref=e1247]:
+                              - text: 万城分压节点碑 · item · engineering_props · 全书
+                              - generic [ref=e1248]: 共承纪元初立于活承网各节点的承压石碑，记录本城分担的重量、可断裂规程、修复义务与牺牲者姓名。
+                              - generic [ref=e1249]: 回收：象征世界开始反向承载陆沉舟，也证明共承纪元落地。
+                              - generic [ref=e1250]: 限制：不应提前成为成熟制度，只能在终局后成形。
+                          - generic [ref=e1251] [cursor=pointer]:
+                            - checkbox "残缺父图 · item · clue_props · 卷级 陆衡遗留给陆沉舟的残破桥图，表面是旧桥草图，实则藏有黑河旧案疑点、逆潮总图边角与陆知微去向线索。 回收：第1卷保命与辨桥，第5卷与天闸图式拼合，证明父亲并非单纯工失。 限制：残片信息有限，需与现场结构和账证互证。" [checked] [ref=e1252]
+                            - generic [ref=e1253]:
+                              - text: 残缺父图 · item · clue_props · 卷级
+                              - generic [ref=e1254]: 陆衡遗留给陆沉舟的残破桥图，表面是旧桥草图，实则藏有黑河旧案疑点、逆潮总图边角与陆知微去向线索。
+                              - generic [ref=e1255]: 回收：第1卷保命与辨桥，第5卷与天闸图式拼合，证明父亲并非单纯工失。
+                              - generic [ref=e1256]: 限制：残片信息有限，需与现场结构和账证互证。
+                          - generic [ref=e1257] [cursor=pointer]:
+                            - checkbox "最低桥工预备牌 · item · political_bargaining_objects · 卷级 黑脊流放营发给陆沉舟的低阶工牌，既标记他可被随时消耗的身份，也给了他进入桥工体系的第一道缝隙。 回收：第1卷末转化为沉舟工队拒绝耗材制度的反证。 限制：权限极低，不能让陆沉舟凭牌通行高阶场所。" [checked] [ref=e1258]
+                            - generic [ref=e1259]:
+                              - text: 最低桥工预备牌 · item · political_bargaining_objects · 卷级
+                              - generic [ref=e1260]: 黑脊流放营发给陆沉舟的低阶工牌，既标记他可被随时消耗的身份，也给了他进入桥工体系的第一道缝隙。
+                              - generic [ref=e1261]: 回收：第1卷末转化为沉舟工队拒绝耗材制度的反证。
+                              - generic [ref=e1262]: 限制：权限极低，不能让陆沉舟凭牌通行高阶场所。
+                          - generic [ref=e1263] [cursor=pointer]:
+                            - checkbox "四规血印 · item · political_bargaining_objects · 卷级 沉舟工队草创时以血印确认的四条规矩：工分可查、验材公开、伤者供养、死者遗属不弃。 回收：第2卷作为争取商旅信任的制度抵押，第4卷扩展为共承契约雏形。 限制：只能约束愿意加入或承认工队的人，不能天然具备全域法律效力。" [checked] [ref=e1264]
+                            - generic [ref=e1265]:
+                              - text: 四规血印 · item · political_bargaining_objects · 卷级
+                              - generic [ref=e1266]: 沉舟工队草创时以血印确认的四条规矩：工分可查、验材公开、伤者供养、死者遗属不弃。
+                              - generic [ref=e1267]: 回收：第2卷作为争取商旅信任的制度抵押，第4卷扩展为共承契约雏形。
+                              - generic [ref=e1268]: 限制：只能约束愿意加入或承认工队的人，不能天然具备全域法律效力。
+                          - generic [ref=e1269] [cursor=pointer]:
+                            - checkbox "活盐骨样本 · item · evidence · 卷级 伪装成高强度桥材的活性盐骨样本，短期承重优异，却会在归潮中吸食誓约、诱发结构与契约双重崩塌。 回收：牵出黑河旧案与天闸失衡，第5卷证明其与负海有关。 限制：不能所有桥灾都归咎于它，需与贪腐、计算错误、制度压力并存。" [checked] [ref=e1270]
+                            - generic [ref=e1271]:
+                              - text: 活盐骨样本 · item · evidence · 卷级
+                              - generic [ref=e1272]: 伪装成高强度桥材的活性盐骨样本，短期承重优异，却会在归潮中吸食誓约、诱发结构与契约双重崩塌。
+                              - generic [ref=e1273]: 回收：牵出黑河旧案与天闸失衡，第5卷证明其与负海有关。
+                              - generic [ref=e1274]: 限制：不能所有桥灾都归咎于它，需与贪腐、计算错误、制度压力并存。
+                          - generic [ref=e1275]: 还有 5 个候选，完整内容见原始 JSON。
+                      - generic [ref=e1276]:
+                        - generic [ref=e1277]:
+                          - generic [ref=e1278]: Scene-only 道具池
+                          - generic [ref=e1279]: 6 项
+                        - generic [ref=e1280]: Scene-only 道具默认不进入 Lorebook，只作为后续章节场景动作、线索质感和生活细节参考。
+                        - generic [ref=e1281]:
+                          - generic [ref=e1282]:
+                            - generic [ref=e1283]: 押送兵生锈镣铐 · scene_temp · 场景
+                            - generic [ref=e1284]: 用于第1章表现陆沉舟伤势与罪籍压迫的束缚物。
+                            - generic [ref=e1285]: 归属：押送兵
+                            - generic [ref=e1286]: 回收：入营后可被换成工牌秩序，不承担长期秘密。
+                            - generic [ref=e1287]: 限制：不得成为后期特殊钥匙。
+                          - generic [ref=e1288]:
+                            - generic [ref=e1289]: 验籍棚鞭梢 · scene_temp · 场景
+                            - generic [ref=e1290]: 罗嵩震慑罪民、抽裂水囊的临时权力道具。
+                            - generic [ref=e1291]: 归属：罗嵩
+                            - generic [ref=e1292]: 回收：用于确立黑脊营残酷规则，之后可由更正式的名册和工牌承接。
+                            - generic [ref=e1293]: 限制：不绑定核心谜团。
+                          - generic [ref=e1294]:
+                            - generic [ref=e1295]: 碎粮票 · scene_temp · 场景
+                            - generic [ref=e1296]: 阿砾在验籍时用小聪明换取生存余地的消耗性物件。
+                            - generic [ref=e1297]: 归属：罪民与黑脊营
+                            - generic [ref=e1298]: 回收：展示流放营资源稀缺和阿砾性格，不作为长期账证。
+                            - generic [ref=e1299]: 限制：不能替代闻青栀账册或工分体系。
+                          - generic [ref=e1300]:
+                            - generic [ref=e1301]: 盐泥坡旧木桩 · scene_temp · 场景
+                            - generic [ref=e1302]: 黑脊营门外旧桥残架周围的破损木桩，用于让陆沉舟观察异常受力。
+                            - generic [ref=e1303]: 归属：黑脊流放营废弃桥段
+                            - generic [ref=e1304]: 回收：服务承重眼初显和旧桥残架氛围，不长期保留。
+                            - generic [ref=e1305]: 限制：不得承载父亲旧案关键证据，避免与残缺父图冲突。
+                          - generic [ref=e1306]:
+                            - generic [ref=e1307]: 临时火漆封条 · scene_temp · 章节
+                            - generic [ref=e1308]: 税栈或工署临时封箱、封桥、封账用的封条，可制造章节阻碍。
+                            - generic [ref=e1309]: 归属：税栈、官署、浮税盟
+                            - generic [ref=e1310]: 回收：被撕毁、伪造或公开验真后完成章节功能。
+                            - generic [ref=e1311]: 限制：只处理局部通行或查证，不上升为总契约。
+                          - generic [ref=e1312]:
+                            - generic [ref=e1313]: 抢修麻绳束 · scene_temp · 章节
+                            - generic [ref=e1314]: 抢修桥面、牵引流民、固定断梁时使用的消耗性绳束。
+                            - generic [ref=e1315]: 归属：沉舟工队、流民队伍
+                            - generic [ref=e1316]: 回收：制造紧张动作和局部牺牲，使用后损毁或遗弃。
+                            - generic [ref=e1317]: 限制：不得替代重要工程构件。
+                      - generic [ref=e1318]:
+                        - generic [ref=e1319]: 假设：目标总道具槽按propSystem内30项加sceneOnlyCandidates独立临时项理解；propSystem已提供30个道具/指南项，其中26项标记为Story Bible候选。
+                        - generic [ref=e1320]: 假设：未指定具体卷章时，首现建议以现有卷纲与第1章信息为准，不宣称尚未发生的道具已正式出现。
+                        - generic [ref=e1321]: 假设：世界观中的七大断陆、负海、天闸、静城教等细节仍可在后续Story Bible批次中细化命名与规则。
+                      - generic [ref=e1322]:
+                        - generic [ref=e1323]: 风险：道具体系信息量较大，后续写作需控制每卷只激活少数核心道具，避免读者负担过重。
+                        - generic [ref=e1324]: 风险：工程道具若缺少失败成本，会削弱‘共同承重’主题，应始终绑定材料、人力、政治同意与灾后修复代价。
+                        - generic [ref=e1325]: 风险：证据链若过度集中在单一反派或单一材料，会削弱旧秩序共谋感，需要让卷宗、账册、材料、遗址记录互相制衡。
+                        - generic [ref=e1326]: 风险：政治契约类道具容易变成口号，必须在情节中体现拒签、抵押、违约、追责和执行难题。
+                    - group [ref=e1327]:
+                      - generic "📄 原始 JSON" [ref=e1328] [cursor=pointer]
+                - group [ref=e905]:
+                  - generic "道具体系专用校验报告 prop_system_validation_report" [ref=e906] [cursor=pointer]:
+                    - generic [ref=e907]: 🔍
+                    - generic [ref=e908]: 道具体系专用校验报告
+                    - generic [ref=e909]: prop_system_validation_report
+                    - generic [ref=e910]: ▸
+                - group [ref=e911]:
+                  - generic "道具 Story Bible 候选预览 story_bible_preview" [ref=e912] [cursor=pointer]:
+                    - generic [ref=e913]: 📦
+                    - generic [ref=e914]: 道具 Story Bible 候选预览
+                    - generic [ref=e915]: story_bible_preview
+                    - generic [ref=e916]: ▸
+                - group [ref=e917]:
+                  - generic "道具 Story Bible 校验与写入前 Diff story_bible_validation_report" [ref=e918] [cursor=pointer]:
+                    - generic [ref=e919]: 🔍
+                    - generic [ref=e920]: 道具 Story Bible 校验与写入前 Diff
+                    - generic [ref=e921]: story_bible_validation_report
+                    - generic [ref=e922]: ▸
+            - generic [ref=e923]:
+              - generic [ref=e924]:
+                - heading "审计轨迹" [level=2] [ref=e925]
+                - generic [ref=e926]: 14 条事件
+              - generic [ref=e927]:
+                - generic [ref=e928]:
+                  - generic [ref=e929]:
+                    - generic [ref=e930]: 当前状态：waiting_approval
+                    - generic [ref=e931]: 2026/5/19 12:37:33
+                  - generic [ref=e932]:
+                    - generic [ref=e933]: current_status
+                    - generic [ref=e934]: waiting_approval
+                - generic [ref=e935]:
+                  - generic [ref=e936]:
+                    - generic [ref=e937]: 生成产物：道具体系专用校验报告
+                    - generic [ref=e938]: 2026/5/19 12:37:33
+                  - generic [ref=e939]:
+                    - generic [ref=e940]: artifact_created
+                    - generic [ref=e941]: step
+                    - generic [ref=e942]: preview
+                - generic [ref=e943]:
+                  - generic [ref=e944]:
+                    - generic [ref=e945]: 生成产物：道具 Story Bible 候选预览
+                    - generic [ref=e946]: 2026/5/19 12:37:33
+                  - generic [ref=e947]:
+                    - generic [ref=e948]: artifact_created
+                    - generic [ref=e949]: step
+                    - generic [ref=e950]: preview
+                - generic [ref=e951]:
+                  - generic [ref=e952]:
+                    - generic [ref=e953]: 生成产物：本书道具体系预览
+                    - generic [ref=e954]: 2026/5/19 12:37:33
+                  - generic [ref=e955]:
+                    - generic [ref=e956]: artifact_created
+                    - generic [ref=e957]: step
+                    - generic [ref=e958]: preview
+                - generic [ref=e959]:
+                  - generic [ref=e960]:
+                    - generic [ref=e961]: 生成产物：道具 Story Bible 校验与写入前 Diff
+                    - generic [ref=e962]: 2026/5/19 12:37:33
+                  - generic [ref=e963]:
+                    - generic [ref=e964]: artifact_created
+                    - generic [ref=e965]: step
+                    - generic [ref=e966]: preview
+                - generic [ref=e967]:
+                  - generic [ref=e968]:
+                    - generic [ref=e969]: 步骤完成：校验 Story Bible 道具候选
+                    - generic [ref=e970]: 2026/5/19 12:37:33
+                  - generic [ref=e971]:
+                    - generic [ref=e972]: step_succeeded
+                    - generic [ref=e973]: v1
+                    - generic [ref=e974]: plan
+                    - generic [ref=e975]: step 5
+                    - generic [ref=e976]: validate_story_bible
+                    - generic [ref=e977]: succeeded
+                - generic [ref=e978]:
+                  - generic [ref=e979]:
+                    - generic [ref=e980]: 步骤完成：校验道具体系预览
+                    - generic [ref=e981]: 2026/5/19 12:37:33
+                  - generic [ref=e982]:
+                    - generic [ref=e983]: step_succeeded
+                    - generic [ref=e984]: v1
+                    - generic [ref=e985]: plan
+                    - generic [ref=e986]: step 4
+                    - generic [ref=e987]: validate_prop_system_preview
+                    - generic [ref=e988]: succeeded
+                - generic [ref=e989]:
+                  - generic [ref=e990]:
+                    - generic [ref=e991]: 步骤完成：生成本书道具体系预览
+                    - generic [ref=e992]: 2026/5/19 12:36:50
+                  - generic [ref=e993]:
+                    - generic [ref=e994]: step_succeeded
+                    - generic [ref=e995]: v1
+                    - generic [ref=e996]: plan
+                    - generic [ref=e997]: step 3
+                    - generic [ref=e998]: generate_prop_system_preview
+                    - generic [ref=e999]: succeeded
+                - generic [ref=e1000]:
+                  - generic [ref=e1001]:
+                    - generic [ref=e1002]: 步骤完成：收集道具体系任务上下文
+                    - generic [ref=e1003]: 2026/5/19 12:27:36
+                  - generic [ref=e1004]:
+                    - generic [ref=e1005]: step_succeeded
+                    - generic [ref=e1006]: v1
+                    - generic [ref=e1007]: plan
+                    - generic [ref=e1008]: step 2
+                    - generic [ref=e1009]: collect_task_context
+                    - generic [ref=e1010]: succeeded
+                - generic [ref=e1011]:
+                  - generic [ref=e1012]:
+                    - generic [ref=e1013]: 步骤完成：巡检项目上下文
+                    - generic [ref=e1014]: 2026/5/19 12:27:36
+                  - generic [ref=e1015]:
+                    - generic [ref=e1016]: step_succeeded
+                    - generic [ref=e1017]: v1
+                    - generic [ref=e1018]: plan
+                    - generic [ref=e1019]: step 1
+                    - generic [ref=e1020]: inspect_project_context
+                    - generic [ref=e1021]: succeeded
+                - generic [ref=e1022]:
+                  - generic [ref=e1023]:
+                    - generic [ref=e1024]: 生成产物：Agent 执行计划预览
+                    - generic [ref=e1025]: 2026/5/19 12:27:36
+                  - generic [ref=e1026]:
+                    - generic [ref=e1027]: artifact_created
+                    - generic [ref=e1028]: step
+                    - generic [ref=e1029]: preview
+                - generic [ref=e1030]:
+                  - generic [ref=e1031]:
+                    - generic [ref=e1032]: 生成计划 v1
+                    - generic [ref=e1033]: 2026/5/19 12:27:36
+                  - generic [ref=e1034]:
+                    - generic [ref=e1035]: plan_created
+                    - generic [ref=e1036]: v1
+                    - generic [ref=e1037]: waiting_approval
+            - generic [ref=e1038]:
+              - heading "最终报告" [level=2] [ref=e1039]
+              - generic [ref=e1040]: "{ \"planId\": \"badf4dab-f931-4d77-b8cf-8d47bb09caba\" }"
+  - alert [ref=e37]

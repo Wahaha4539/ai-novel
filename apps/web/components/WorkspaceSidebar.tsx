@@ -25,7 +25,8 @@ type ActiveView =
   | 'foreshadow'
   | 'generate'
   | 'agent'
-  | 'llm-config';
+  | 'llm-config'
+  | 'guide';
 
 interface Props {
   projects: ProjectSummary[];
@@ -59,6 +60,7 @@ interface Props {
   onNavigateToGenerate: () => void;
   onNavigateToAgent: () => void;
   onNavigateToLlmConfig: () => void;
+  onNavigateToGuide: () => void;
   onSelectVolume: (id: string) => void;
   onDeleteChapters: (chapterIds: string[]) => Promise<boolean>;
 }
@@ -109,6 +111,7 @@ export function WorkspaceSidebar({
   onNavigateToGenerate,
   onNavigateToAgent,
   onNavigateToLlmConfig,
+  onNavigateToGuide,
   onSelectVolume,
   onDeleteChapters,
 }: Props) {
@@ -248,6 +251,15 @@ export function WorkspaceSidebar({
       )}
 
       <footer className="workspace-sidebar-footer">
+        <button
+          type="button"
+          onClick={onNavigateToGuide}
+          className={`workspace-guide-button ${activeView === 'guide' ? 'workspace-guide-button--active' : ''}`}
+        >
+          <span>操作说明</span>
+          <span className="workspace-guide-button__status">写作指南</span>
+        </button>
+
         <button
           type="button"
           onClick={onNavigateToLlmConfig}

@@ -1,0 +1,1877 @@
+- generic [ref=e1]:
+  - main [ref=e2]:
+    - complementary [ref=e3]:
+      - button "项目 逆潮脊梁 6 卷 / 123 章" [ref=e38] [cursor=pointer]:
+        - generic [ref=e5]: 项目
+        - generic [ref=e6]: 逆潮脊梁
+        - generic [ref=e7]: 6 卷 / 123 章
+      - navigation "创作流程导航" [ref=e39]:
+        - generic [ref=e40]:
+          - generic [ref=e41]: 开始创作
+          - list [ref=e42]:
+            - listitem [ref=e43]:
+              - button "01 Agent 工作台 任务 / 计划 / 审批" [ref=e44] [cursor=pointer]:
+                - generic [ref=e45]: "01"
+                - generic [ref=e46]:
+                  - generic [ref=e47]: Agent 工作台
+                  - generic [ref=e48]: 任务 / 计划 / 审批
+            - listitem [ref=e49]:
+              - button "02 卷与章节 卷纲 / 章目 / 顺序" [ref=e50] [cursor=pointer]:
+                - generic [ref=e51]: "02"
+                - generic [ref=e52]:
+                  - generic [ref=e53]: 卷与章节
+                  - generic [ref=e54]: 卷纲 / 章目 / 顺序
+            - listitem [ref=e55]:
+              - button "03 正文编辑 当前章节正文" [ref=e56] [cursor=pointer]:
+                - generic [ref=e57]: "03"
+                - generic [ref=e58]:
+                  - generic [ref=e59]: 正文编辑
+                  - generic [ref=e60]: 当前章节正文
+            - listitem [ref=e61]:
+              - button "04 批量生成 章节正文生产" [ref=e62] [cursor=pointer]:
+                - generic [ref=e63]: "04"
+                - generic [ref=e64]:
+                  - generic [ref=e65]: 批量生成
+                  - generic [ref=e66]: 章节正文生产
+        - generic [ref=e67]:
+          - generic [ref=e68]: 故事规划
+          - list [ref=e69]:
+            - listitem [ref=e70]:
+              - button "剧情大纲 主线 / 卷纲" [ref=e71] [cursor=pointer]:
+                - generic [ref=e73]:
+                  - generic [ref=e74]: 剧情大纲
+                  - generic [ref=e75]: 主线 / 卷纲
+            - listitem [ref=e76]:
+              - button "世界设定 规则 / 地点 / 势力" [ref=e77] [cursor=pointer]:
+                - generic [ref=e79]:
+                  - generic [ref=e80]: 世界设定
+                  - generic [ref=e81]: 规则 / 地点 / 势力
+            - listitem [ref=e82]:
+              - button "角色与设定 人物 / 设定条目" [ref=e83] [cursor=pointer]:
+                - generic [ref=e85]:
+                  - generic [ref=e86]: 角色与设定
+                  - generic [ref=e87]: 人物 / 设定条目
+            - listitem [ref=e88]:
+              - button "人物关系 关系网 / 变化" [ref=e89] [cursor=pointer]:
+                - generic [ref=e91]:
+                  - generic [ref=e92]: 人物关系
+                  - generic [ref=e93]: 关系网 / 变化
+            - listitem [ref=e94]:
+              - button "时间线 事件 / 因果" [ref=e95] [cursor=pointer]:
+                - generic [ref=e97]:
+                  - generic [ref=e98]: 时间线
+                  - generic [ref=e99]: 事件 / 因果
+        - generic [ref=e100]:
+          - generic [ref=e101]: 写作素材
+          - list [ref=e102]:
+            - listitem [ref=e103]:
+              - button "场景库 场景卡 / 冲突" [ref=e104] [cursor=pointer]:
+                - generic [ref=e106]:
+                  - generic [ref=e107]: 场景库
+                  - generic [ref=e108]: 场景卡 / 冲突
+            - listitem [ref=e109]:
+              - button "节奏控制 节拍 / 密度" [ref=e110] [cursor=pointer]:
+                - generic [ref=e112]:
+                  - generic [ref=e113]: 节奏控制
+                  - generic [ref=e114]: 节拍 / 密度
+            - listitem [ref=e115]:
+              - button "剧情机制库 桥段 / 风险" [ref=e116] [cursor=pointer]:
+                - generic [ref=e118]:
+                  - generic [ref=e119]: 剧情机制库
+                  - generic [ref=e120]: 桥段 / 风险
+            - listitem [ref=e121]:
+              - button "伏笔看板 埋设 / 回收" [ref=e122] [cursor=pointer]:
+                - generic [ref=e124]:
+                  - generic [ref=e125]: 伏笔看板
+                  - generic [ref=e126]: 埋设 / 回收
+            - listitem [ref=e127]:
+              - button "写作规则 风格 / 禁写" [ref=e128] [cursor=pointer]:
+                - generic [ref=e130]:
+                  - generic [ref=e131]: 写作规则
+                  - generic [ref=e132]: 风格 / 禁写
+        - generic [ref=e133]:
+          - generic [ref=e134]: 质量与运营
+          - list [ref=e135]:
+            - listitem [ref=e136]:
+              - button "评分中心 多维评分" [ref=e137] [cursor=pointer]:
+                - generic [ref=e139]:
+                  - generic [ref=e140]: 评分中心
+                  - generic [ref=e141]: 多维评分
+            - listitem [ref=e142]:
+              - button "质量报告 审稿 / 问题" [ref=e143] [cursor=pointer]:
+                - generic [ref=e145]:
+                  - generic [ref=e146]: 质量报告
+                  - generic [ref=e147]: 审稿 / 问题
+            - listitem [ref=e148]:
+              - button "角色状态 阶段状态" [ref=e149] [cursor=pointer]:
+                - generic [ref=e151]:
+                  - generic [ref=e152]: 角色状态
+                  - generic [ref=e153]: 阶段状态
+        - generic [ref=e154]:
+          - generic [ref=e155]: 系统配置
+          - list [ref=e156]:
+            - listitem [ref=e157]:
+              - button "创作档案 平台 / 读者 / 节奏" [ref=e158] [cursor=pointer]:
+                - generic [ref=e160]:
+                  - generic [ref=e161]: 创作档案
+                  - generic [ref=e162]: 平台 / 读者 / 节奏
+            - listitem [ref=e163]:
+              - button "生成配置 模型参数" [ref=e164] [cursor=pointer]:
+                - generic [ref=e166]:
+                  - generic [ref=e167]: 生成配置
+                  - generic [ref=e168]: 模型参数
+            - listitem [ref=e169]:
+              - button "提示词管理 模板 / 版本" [ref=e170] [cursor=pointer]:
+                - generic [ref=e172]:
+                  - generic [ref=e173]: 提示词管理
+                  - generic [ref=e174]: 模板 / 版本
+        - generic [ref=e175]:
+          - generic [ref=e176]: 卷章节树
+          - generic [ref=e177]:
+            - generic [ref=e178]:
+              - generic [ref=e179]: 作品目录
+              - generic [ref=e180]: 123章
+            - generic [ref=e181]:
+              - button "全选" [ref=e182] [cursor=pointer]: 全选
+              - button "删除选中" [disabled] [ref=e184]
+            - list [ref=e185]:
+              - listitem [ref=e186]:
+                - button "全书范围" [ref=e187] [cursor=pointer]:
+                  - img [ref=e188]
+                  - text: 全书范围
+              - listitem [ref=e190]:
+                - generic [ref=e191]:
+                  - button "折叠" [ref=e192] [cursor=pointer]:
+                    - img [ref=e193]
+                  - button "黑脊罪桥 60" [ref=e195] [cursor=pointer]:
+                    - generic [ref=e197]: 黑脊罪桥
+                    - generic [ref=e199]: "60"
+                - list [ref=e203]:
+                  - listitem [ref=e204]:
+                    - generic [ref=e208]:
+                      - generic "勾选第1章「黑脊营门」" [ref=e209] [cursor=pointer]:
+                        - checkbox "勾选第1章「黑脊营门」" [ref=e210]
+                      - button "已生成 1 黑脊营门" [ref=e211] [cursor=pointer]:
+                        - generic "已生成" [ref=e212]
+                        - generic [ref=e213]: "1"
+                        - generic [ref=e214]: 黑脊营门
+                      - button "删除第1章「黑脊营门」" [ref=e215] [cursor=pointer]:
+                        - img [ref=e216]
+                  - listitem [ref=e218]:
+                    - generic [ref=e222]:
+                      - generic "勾选第2章「最低工牌」" [ref=e223] [cursor=pointer]:
+                        - checkbox "勾选第2章「最低工牌」" [ref=e224]
+                      - button "已生成 2 最低工牌" [ref=e225] [cursor=pointer]:
+                        - generic "已生成" [ref=e226]
+                        - generic [ref=e227]: "2"
+                        - generic [ref=e228]: 最低工牌
+                      - button "删除第2章「最低工牌」" [ref=e229] [cursor=pointer]:
+                        - img [ref=e230]
+                  - listitem [ref=e232]:
+                    - generic [ref=e236]:
+                      - generic "勾选第3章「潮沟量桩」" [ref=e237] [cursor=pointer]:
+                        - checkbox "勾选第3章「潮沟量桩」" [ref=e238]
+                      - button "已生成 3 潮沟量桩" [ref=e239] [cursor=pointer]:
+                        - generic "已生成" [ref=e240]
+                        - generic [ref=e241]: "3"
+                        - generic [ref=e242]: 潮沟量桩
+                      - button "删除第3章「潮沟量桩」" [ref=e243] [cursor=pointer]:
+                        - img [ref=e244]
+                  - listitem [ref=e246]:
+                    - generic [ref=e250]:
+                      - generic "勾选第4章「没收物印」" [ref=e251] [cursor=pointer]:
+                        - checkbox "勾选第4章「没收物印」" [ref=e252]
+                      - button "已生成 4 没收物印" [ref=e253] [cursor=pointer]:
+                        - generic "已生成" [ref=e254]
+                        - generic [ref=e255]: "4"
+                        - generic [ref=e256]: 没收物印
+                      - button "删除第4章「没收物印」" [ref=e257] [cursor=pointer]:
+                        - img [ref=e258]
+                  - listitem [ref=e260]:
+                    - generic [ref=e264]:
+                      - generic "勾选第5章「桥位如命」" [ref=e265] [cursor=pointer]:
+                        - checkbox "勾选第5章「桥位如命」" [ref=e266]
+                      - button "已生成 5 桥位如命" [ref=e267] [cursor=pointer]:
+                        - generic "已生成" [ref=e268]
+                        - generic [ref=e269]: "5"
+                        - generic [ref=e270]: 桥位如命
+                      - button "删除第5章「桥位如命」" [ref=e271] [cursor=pointer]:
+                        - img [ref=e272]
+                  - listitem [ref=e274]:
+                    - generic [ref=e278]:
+                      - generic "勾选第6章「无印主梁」" [ref=e279] [cursor=pointer]:
+                        - checkbox "勾选第6章「无印主梁」" [ref=e280]
+                      - button "已生成 6 无印主梁" [ref=e281] [cursor=pointer]:
+                        - generic "已生成" [ref=e282]
+                        - generic [ref=e283]: "6"
+                        - generic [ref=e284]: 无印主梁
+                      - button "删除第6章「无印主梁」" [ref=e285] [cursor=pointer]:
+                        - img [ref=e286]
+                  - listitem [ref=e288]:
+                    - generic [ref=e292]:
+                      - generic "勾选第7章「首桩断声」" [ref=e293] [cursor=pointer]:
+                        - checkbox "勾选第7章「首桩断声」" [ref=e294]
+                      - button "已生成 7 首桩断声" [ref=e295] [cursor=pointer]:
+                        - generic "已生成" [ref=e296]
+                        - generic [ref=e297]: "7"
+                        - generic [ref=e298]: 首桩断声
+                      - button "删除第7章「首桩断声」" [ref=e299] [cursor=pointer]:
+                        - img [ref=e300]
+                  - listitem [ref=e302]:
+                    - generic [ref=e306]:
+                      - generic "勾选第8章「潮沟暗账」" [ref=e307] [cursor=pointer]:
+                        - checkbox "勾选第8章「潮沟暗账」" [ref=e308]
+                      - button "已生成 8 潮沟暗账" [ref=e309] [cursor=pointer]:
+                        - generic "已生成" [ref=e310]
+                        - generic [ref=e311]: "8"
+                        - generic [ref=e312]: 潮沟暗账
+                      - button "删除第8章「潮沟暗账」" [ref=e313] [cursor=pointer]:
+                        - img [ref=e314]
+                  - listitem [ref=e316]:
+                    - generic [ref=e320]:
+                      - generic "勾选第9章「白榫总图」" [ref=e321] [cursor=pointer]:
+                        - checkbox "勾选第9章「白榫总图」" [ref=e322]
+                      - button "已生成 9 白榫总图" [ref=e323] [cursor=pointer]:
+                        - generic "已生成" [ref=e324]
+                        - generic [ref=e325]: "9"
+                        - generic [ref=e326]: 白榫总图
+                      - button "删除第9章「白榫总图」" [ref=e327] [cursor=pointer]:
+                        - img [ref=e328]
+                  - listitem [ref=e330]:
+                    - generic [ref=e334]:
+                      - generic "勾选第10章「梁腹白纹」" [ref=e335] [cursor=pointer]:
+                        - checkbox "勾选第10章「梁腹白纹」" [ref=e336]
+                      - button "已生成 10 梁腹白纹" [ref=e337] [cursor=pointer]:
+                        - generic "已生成" [ref=e338]
+                        - generic [ref=e339]: "10"
+                        - generic [ref=e340]: 梁腹白纹
+                      - button "删除第10章「梁腹白纹」" [ref=e341] [cursor=pointer]:
+                        - img [ref=e342]
+                  - listitem [ref=e344]:
+                    - generic [ref=e348]:
+                      - generic "勾选第11章「老匠复线」" [ref=e349] [cursor=pointer]:
+                        - checkbox "勾选第11章「老匠复线」" [ref=e350]
+                      - button "已生成 11 老匠复线" [ref=e351] [cursor=pointer]:
+                        - generic "已生成" [ref=e352]
+                        - generic [ref=e353]: "11"
+                        - generic [ref=e354]: 老匠复线
+                      - button "删除第11章「老匠复线」" [ref=e355] [cursor=pointer]:
+                        - img [ref=e356]
+                  - listitem [ref=e358]:
+                    - generic [ref=e362]:
+                      - generic "勾选第12章「中腹先鸣」" [ref=e363] [cursor=pointer]:
+                        - checkbox "勾选第12章「中腹先鸣」" [ref=e364]
+                      - button "已生成 12 中腹先鸣" [ref=e365] [cursor=pointer]:
+                        - generic "已生成" [ref=e366]
+                        - generic [ref=e367]: "12"
+                        - generic [ref=e368]: 中腹先鸣
+                      - button "删除第12章「中腹先鸣」" [ref=e369] [cursor=pointer]:
+                        - img [ref=e370]
+                  - listitem [ref=e372]:
+                    - generic [ref=e376]:
+                      - generic "勾选第13章「青栀入营」" [ref=e377] [cursor=pointer]:
+                        - checkbox "勾选第13章「青栀入营」" [ref=e378]
+                      - button "已生成 13 青栀入营" [ref=e379] [cursor=pointer]:
+                        - generic "已生成" [ref=e380]
+                        - generic [ref=e381]: "13"
+                        - generic [ref=e382]: 青栀入营
+                      - button "删除第13章「青栀入营」" [ref=e383] [cursor=pointer]:
+                        - img [ref=e384]
+                  - listitem [ref=e386]:
+                    - generic [ref=e390]:
+                      - generic "勾选第14章「公账抢粮」" [ref=e391] [cursor=pointer]:
+                        - checkbox "勾选第14章「公账抢粮」" [ref=e392]
+                      - button "已生成 14 公账抢粮" [ref=e393] [cursor=pointer]:
+                        - generic "已生成" [ref=e394]
+                        - generic [ref=e395]: "14"
+                        - generic [ref=e396]: 公账抢粮
+                      - button "删除第14章「公账抢粮」" [ref=e397] [cursor=pointer]:
+                        - img [ref=e398]
+                  - listitem [ref=e400]:
+                    - generic [ref=e404]:
+                      - generic "勾选第15章「双钥封账」" [ref=e405] [cursor=pointer]:
+                        - checkbox "勾选第15章「双钥封账」" [ref=e406]
+                      - button "已生成 15 双钥封账" [ref=e407] [cursor=pointer]:
+                        - generic "已生成" [ref=e408]
+                        - generic [ref=e409]: "15"
+                        - generic [ref=e410]: 双钥封账
+                      - button "删除第15章「双钥封账」" [ref=e411] [cursor=pointer]:
+                        - img [ref=e412]
+                  - listitem [ref=e414]:
+                    - generic [ref=e418]:
+                      - generic "勾选第16章「冷印缺页」" [ref=e419] [cursor=pointer]:
+                        - checkbox "勾选第16章「冷印缺页」" [ref=e420]
+                      - button "已生成 16 冷印缺页" [ref=e421] [cursor=pointer]:
+                        - generic "已生成" [ref=e422]
+                        - generic [ref=e423]: "16"
+                        - generic [ref=e424]: 冷印缺页
+                      - button "删除第16章「冷印缺页」" [ref=e425] [cursor=pointer]:
+                        - img [ref=e426]
+                  - listitem [ref=e428]:
+                    - generic [ref=e432]:
+                      - generic "勾选第17章「盐骨空鸣」" [ref=e433] [cursor=pointer]:
+                        - checkbox "勾选第17章「盐骨空鸣」" [ref=e434]
+                      - button "已生成 17 盐骨空鸣" [ref=e435] [cursor=pointer]:
+                        - generic "已生成" [ref=e436]
+                        - generic [ref=e437]: "17"
+                        - generic [ref=e438]: 盐骨空鸣
+                      - button "删除第17章「盐骨空鸣」" [ref=e439] [cursor=pointer]:
+                        - img [ref=e440]
+                  - listitem [ref=e442]:
+                    - generic [ref=e446]:
+                      - generic "勾选第18章「断指验材」" [ref=e447] [cursor=pointer]:
+                        - checkbox "勾选第18章「断指验材」" [ref=e448]
+                      - button "已生成 18 断指验材" [ref=e449] [cursor=pointer]:
+                        - generic "已生成" [ref=e450]
+                        - generic [ref=e451]: "18"
+                        - generic [ref=e452]: 断指验材
+                      - button "删除第18章「断指验材」" [ref=e453] [cursor=pointer]:
+                        - img [ref=e454]
+                  - listitem [ref=e456]:
+                    - generic [ref=e460]:
+                      - generic "勾选第19章「封匣转梁」" [ref=e461] [cursor=pointer]:
+                        - checkbox "勾选第19章「封匣转梁」" [ref=e462]
+                      - button "已生成 19 封匣转梁" [ref=e463] [cursor=pointer]:
+                        - generic "已生成" [ref=e464]
+                        - generic [ref=e465]: "19"
+                        - generic [ref=e466]: 封匣转梁
+                      - button "删除第19章「封匣转梁」" [ref=e467] [cursor=pointer]:
+                        - img [ref=e468]
+                  - listitem [ref=e470]:
+                    - generic [ref=e474]:
+                      - generic "勾选第20章「主跨吞誓」" [ref=e475] [cursor=pointer]:
+                        - checkbox "勾选第20章「主跨吞誓」" [ref=e476]
+                      - button "已生成 20 主跨吞誓" [ref=e477] [cursor=pointer]:
+                        - generic "已生成" [ref=e478]
+                        - generic [ref=e479]: "20"
+                        - generic [ref=e480]: 主跨吞誓
+                      - button "删除第20章「主跨吞誓」" [ref=e481] [cursor=pointer]:
+                        - img [ref=e482]
+                  - listitem [ref=e484]:
+                    - generic [ref=e488]:
+                      - generic "勾选第21章「残图合纹」" [ref=e489] [cursor=pointer]:
+                        - checkbox "勾选第21章「残图合纹」" [ref=e490]
+                      - button "已生成 21 残图合纹" [ref=e491] [cursor=pointer]:
+                        - generic "已生成" [ref=e492]
+                        - generic [ref=e493]: "21"
+                        - generic [ref=e494]: 残图合纹
+                      - button "删除第21章「残图合纹」" [ref=e495] [cursor=pointer]:
+                        - img [ref=e496]
+                  - listitem [ref=e498]:
+                    - generic [ref=e502]:
+                      - generic "勾选第22章「强令试桥」" [ref=e503] [cursor=pointer]:
+                        - checkbox "勾选第22章「强令试桥」" [ref=e504]
+                      - button "已生成 22 强令试桥" [ref=e505] [cursor=pointer]:
+                        - generic "已生成" [ref=e506]
+                        - generic [ref=e507]: "22"
+                        - generic [ref=e508]: 强令试桥
+                      - button "删除第22章「强令试桥」" [ref=e509] [cursor=pointer]:
+                        - img [ref=e510]
+                  - listitem [ref=e512]:
+                    - generic [ref=e516]:
+                      - generic "勾选第23章「血棚验楔」" [ref=e517] [cursor=pointer]:
+                        - checkbox "勾选第23章「血棚验楔」" [ref=e518]
+                      - button "已生成 23 血棚验楔" [ref=e519] [cursor=pointer]:
+                        - generic "已生成" [ref=e520]
+                        - generic [ref=e521]: "23"
+                        - generic [ref=e522]: 血棚验楔
+                      - button "删除第23章「血棚验楔」" [ref=e523] [cursor=pointer]:
+                        - img [ref=e524]
+                  - listitem [ref=e526]:
+                    - generic [ref=e530]:
+                      - generic "勾选第24章「粮票铜屑」" [ref=e531] [cursor=pointer]:
+                        - checkbox "勾选第24章「粮票铜屑」" [ref=e532]
+                      - button "已生成 24 粮票铜屑" [ref=e533] [cursor=pointer]:
+                        - generic "已生成" [ref=e534]
+                        - generic [ref=e535]: "24"
+                        - generic [ref=e536]: 粮票铜屑
+                      - button "删除第24章「粮票铜屑」" [ref=e537] [cursor=pointer]:
+                        - img [ref=e538]
+                  - listitem [ref=e540]:
+                    - generic [ref=e544]:
+                      - generic "勾选第25章「抵押木牌」" [ref=e545] [cursor=pointer]:
+                        - checkbox "勾选第25章「抵押木牌」" [ref=e546]
+                      - button "已生成 25 抵押木牌" [ref=e547] [cursor=pointer]:
+                        - generic "已生成" [ref=e548]
+                        - generic [ref=e549]: "25"
+                        - generic [ref=e550]: 抵押木牌
+                      - button "删除第25章「抵押木牌」" [ref=e551] [cursor=pointer]:
+                        - img [ref=e552]
+                  - listitem [ref=e554]:
+                    - generic [ref=e558]:
+                      - generic "勾选第26章「替死木桩」" [ref=e559] [cursor=pointer]:
+                        - checkbox "勾选第26章「替死木桩」" [ref=e560]
+                      - button "已生成 26 替死木桩" [ref=e561] [cursor=pointer]:
+                        - generic "已生成" [ref=e562]
+                        - generic [ref=e563]: "26"
+                        - generic [ref=e564]: 替死木桩
+                      - button "删除第26章「替死木桩」" [ref=e565] [cursor=pointer]:
+                        - img [ref=e566]
+                  - listitem [ref=e568]:
+                    - generic [ref=e572]:
+                      - generic "勾选第27章「四牌立规」" [ref=e573] [cursor=pointer]:
+                        - checkbox "勾选第27章「四牌立规」" [ref=e574]
+                      - button "已生成 27 四牌立规" [ref=e575] [cursor=pointer]:
+                        - generic "已生成" [ref=e576]
+                        - generic [ref=e577]: "27"
+                        - generic [ref=e578]: 四牌立规
+                      - button "删除第27章「四牌立规」" [ref=e579] [cursor=pointer]:
+                        - img [ref=e580]
+                  - listitem [ref=e582]:
+                    - generic [ref=e586]:
+                      - generic "勾选第28章「账挂工棚」" [ref=e587] [cursor=pointer]:
+                        - checkbox "勾选第28章「账挂工棚」" [ref=e588]
+                      - button "已生成 28 账挂工棚" [ref=e589] [cursor=pointer]:
+                        - generic "已生成" [ref=e590]
+                        - generic [ref=e591]: "28"
+                        - generic [ref=e592]: 账挂工棚
+                      - button "删除第28章「账挂工棚」" [ref=e593] [cursor=pointer]:
+                        - img [ref=e594]
+                  - listitem [ref=e596]:
+                    - generic [ref=e600]:
+                      - generic "勾选第29章「公审教榫」" [ref=e601] [cursor=pointer]:
+                        - checkbox "勾选第29章「公审教榫」" [ref=e602]
+                      - button "已生成 29 公审教榫" [ref=e603] [cursor=pointer]:
+                        - generic "已生成" [ref=e604]
+                        - generic [ref=e605]: "29"
+                        - generic [ref=e606]: 公审教榫
+                      - button "删除第29章「公审教榫」" [ref=e607] [cursor=pointer]:
+                        - img [ref=e608]
+                  - listitem [ref=e610]:
+                    - generic [ref=e614]:
+                      - generic "勾选第30章「副账换盐」" [ref=e615] [cursor=pointer]:
+                        - checkbox "勾选第30章「副账换盐」" [ref=e616]
+                      - button "已生成 30 副账换盐" [ref=e617] [cursor=pointer]:
+                        - generic "已生成" [ref=e618]
+                        - generic [ref=e619]: "30"
+                        - generic [ref=e620]: 副账换盐
+                      - button "删除第30章「副账换盐」" [ref=e621] [cursor=pointer]:
+                        - img [ref=e622]
+                  - listitem [ref=e624]:
+                    - generic [ref=e628]:
+                      - generic "勾选第31章「遗属第一笔」" [ref=e629] [cursor=pointer]:
+                        - checkbox "勾选第31章「遗属第一笔」" [ref=e630]
+                      - button "已生成 31 遗属第一笔" [ref=e631] [cursor=pointer]:
+                        - generic "已生成" [ref=e632]
+                        - generic [ref=e633]: "31"
+                        - generic [ref=e634]: 遗属第一笔
+                      - button "删除第31章「遗属第一笔」" [ref=e635] [cursor=pointer]:
+                        - img [ref=e636]
+                  - listitem [ref=e638]:
+                    - generic [ref=e642]:
+                      - generic "勾选第32章「缺页公审」" [ref=e643] [cursor=pointer]:
+                        - checkbox "勾选第32章「缺页公审」" [ref=e644]
+                      - button "已生成 32 缺页公审" [ref=e645] [cursor=pointer]:
+                        - generic "已生成" [ref=e646]
+                        - generic [ref=e647]: "32"
+                        - generic [ref=e648]: 缺页公审
+                      - button "删除第32章「缺页公审」" [ref=e649] [cursor=pointer]:
+                        - img [ref=e650]
+                  - listitem [ref=e652]:
+                    - generic [ref=e656]:
+                      - generic "勾选第33章「活人先过」" [ref=e657] [cursor=pointer]:
+                        - checkbox "勾选第33章「活人先过」" [ref=e658]
+                      - button "已生成 33 活人先过" [ref=e659] [cursor=pointer]:
+                        - generic "已生成" [ref=e660]
+                        - generic [ref=e661]: "33"
+                        - generic [ref=e662]: 活人先过
+                      - button "删除第33章「活人先过」" [ref=e663] [cursor=pointer]:
+                        - img [ref=e664]
+                  - listitem [ref=e666]:
+                    - generic [ref=e670]:
+                      - generic "勾选第34章「缺页压堂」" [ref=e671] [cursor=pointer]:
+                        - checkbox "勾选第34章「缺页压堂」" [ref=e672]
+                      - button "已生成 34 缺页压堂" [ref=e673] [cursor=pointer]:
+                        - generic "已生成" [ref=e674]
+                        - generic [ref=e675]: "34"
+                        - generic [ref=e676]: 缺页压堂
+                      - button "删除第34章「缺页压堂」" [ref=e677] [cursor=pointer]:
+                        - img [ref=e678]
+                  - listitem [ref=e680]:
+                    - generic [ref=e684]:
+                      - generic "勾选第35章「封坡验绳」" [ref=e685] [cursor=pointer]:
+                        - checkbox "勾选第35章「封坡验绳」" [ref=e686]
+                      - button "已生成 35 封坡验绳" [ref=e687] [cursor=pointer]:
+                        - generic "已生成" [ref=e688]
+                        - generic [ref=e689]: "35"
+                        - generic [ref=e690]: 封坡验绳
+                      - button "删除第35章「封坡验绳」" [ref=e691] [cursor=pointer]:
+                        - img [ref=e692]
+                  - listitem [ref=e694]:
+                    - generic [ref=e698]:
+                      - generic "勾选第36章「商旗断账」" [ref=e699] [cursor=pointer]:
+                        - checkbox "勾选第36章「商旗断账」" [ref=e700]
+                      - button "已生成 36 商旗断账" [ref=e701] [cursor=pointer]:
+                        - generic "已生成" [ref=e702]
+                        - generic [ref=e703]: "36"
+                        - generic [ref=e704]: 商旗断账
+                      - button "删除第36章「商旗断账」" [ref=e705] [cursor=pointer]:
+                        - img [ref=e706]
+                  - listitem [ref=e708]:
+                    - generic [ref=e712]:
+                      - generic "勾选第37章「真材白心」" [ref=e713] [cursor=pointer]:
+                        - checkbox "勾选第37章「真材白心」" [ref=e714]
+                      - button "已生成 37 真材白心" [ref=e715] [cursor=pointer]:
+                        - generic "已生成" [ref=e716]
+                        - generic [ref=e717]: "37"
+                        - generic [ref=e718]: 真材白心
+                      - button "删除第37章「真材白心」" [ref=e719] [cursor=pointer]:
+                        - img [ref=e720]
+                  - listitem [ref=e722]:
+                    - generic [ref=e726]:
+                      - generic "勾选第38章「潮线越堤」" [ref=e727] [cursor=pointer]:
+                        - checkbox "勾选第38章「潮线越堤」" [ref=e728]
+                      - button "已生成 38 潮线越堤" [ref=e729] [cursor=pointer]:
+                        - generic "已生成" [ref=e730]
+                        - generic [ref=e731]: "38"
+                        - generic [ref=e732]: 潮线越堤
+                      - button "删除第38章「潮线越堤」" [ref=e733] [cursor=pointer]:
+                        - img [ref=e734]
+                  - listitem [ref=e736]:
+                    - generic [ref=e740]:
+                      - generic "勾选第39章「拆主跨」" [ref=e741] [cursor=pointer]:
+                        - checkbox "勾选第39章「拆主跨」" [ref=e742]
+                      - button "已生成 39 拆主跨" [ref=e743] [cursor=pointer]:
+                        - generic "已生成" [ref=e744]
+                        - generic [ref=e745]: "39"
+                        - generic [ref=e746]: 拆主跨
+                      - button "删除第39章「拆主跨」" [ref=e747] [cursor=pointer]:
+                        - img [ref=e748]
+                  - listitem [ref=e750]:
+                    - generic [ref=e754]:
+                      - generic "勾选第40章「夺绞盘」" [ref=e755] [cursor=pointer]:
+                        - checkbox "勾选第40章「夺绞盘」" [ref=e756]
+                      - button "已生成 40 夺绞盘" [ref=e757] [cursor=pointer]:
+                        - generic "已生成" [ref=e758]
+                        - generic [ref=e759]: "40"
+                        - generic [ref=e760]: 夺绞盘
+                      - button "删除第40章「夺绞盘」" [ref=e761] [cursor=pointer]:
+                        - img [ref=e762]
+                  - listitem [ref=e764]:
+                    - generic [ref=e768]:
+                      - generic "勾选第41章「三道总图」" [ref=e769] [cursor=pointer]:
+                        - checkbox "勾选第41章「三道总图」" [ref=e770]
+                      - button "已生成 41 三道总图" [ref=e771] [cursor=pointer]:
+                        - generic "已生成" [ref=e772]
+                        - generic [ref=e773]: "41"
+                        - generic [ref=e774]: 三道总图
+                      - button "删除第41章「三道总图」" [ref=e775] [cursor=pointer]:
+                        - img [ref=e776]
+                  - listitem [ref=e778]:
+                    - generic [ref=e782]:
+                      - generic "勾选第42章「青栀开仓」" [ref=e783] [cursor=pointer]:
+                        - checkbox "勾选第42章「青栀开仓」" [ref=e784]
+                      - button "已生成 42 青栀开仓" [ref=e785] [cursor=pointer]:
+                        - generic "已生成" [ref=e786]
+                        - generic [ref=e787]: "42"
+                        - generic [ref=e788]: 青栀开仓
+                      - button "删除第42章「青栀开仓」" [ref=e789] [cursor=pointer]:
+                        - img [ref=e790]
+                  - listitem [ref=e792]:
+                    - generic [ref=e796]:
+                      - generic "勾选第43章「盐臂校线」" [ref=e797] [cursor=pointer]:
+                        - checkbox "勾选第43章「盐臂校线」" [ref=e798]
+                      - button "已生成 43 盐臂校线" [ref=e799] [cursor=pointer]:
+                        - generic "已生成" [ref=e800]
+                        - generic [ref=e801]: "43"
+                        - generic [ref=e802]: 盐臂校线
+                      - button "删除第43章「盐臂校线」" [ref=e803] [cursor=pointer]:
+                        - img [ref=e804]
+                  - listitem [ref=e806]:
+                    - generic [ref=e810]:
+                      - generic "勾选第44章「罪民有路」" [ref=e811] [cursor=pointer]:
+                        - checkbox "勾选第44章「罪民有路」" [ref=e812]
+                      - button "已生成 44 罪民有路" [ref=e813] [cursor=pointer]:
+                        - generic "已生成" [ref=e814]
+                        - generic [ref=e815]: "44"
+                        - generic [ref=e816]: 罪民有路
+                      - button "删除第44章「罪民有路」" [ref=e817] [cursor=pointer]:
+                        - img [ref=e818]
+                  - listitem [ref=e820]:
+                    - generic [ref=e824]:
+                      - generic "勾选第45章「旧堤反涌」" [ref=e825] [cursor=pointer]:
+                        - checkbox "勾选第45章「旧堤反涌」" [ref=e826]
+                      - button "已生成 45 旧堤反涌" [ref=e827] [cursor=pointer]:
+                        - generic "已生成" [ref=e828]
+                        - generic [ref=e829]: "45"
+                        - generic [ref=e830]: 旧堤反涌
+                      - button "删除第45章「旧堤反涌」" [ref=e831] [cursor=pointer]:
+                        - img [ref=e832]
+                  - listitem [ref=e834]:
+                    - generic [ref=e838]:
+                      - generic "勾选第46章「暗印入账」" [ref=e839] [cursor=pointer]:
+                        - checkbox "勾选第46章「暗印入账」" [ref=e840]
+                      - button "已生成 46 暗印入账" [ref=e841] [cursor=pointer]:
+                        - generic "已生成" [ref=e842]
+                        - generic [ref=e843]: "46"
+                        - generic [ref=e844]: 暗印入账
+                      - button "删除第46章「暗印入账」" [ref=e845] [cursor=pointer]:
+                        - img [ref=e846]
+                  - listitem [ref=e848]:
+                    - generic [ref=e852]:
+                      - generic "勾选第47章「绞盘血线」" [ref=e853] [cursor=pointer]:
+                        - checkbox "勾选第47章「绞盘血线」" [ref=e854]
+                      - button "已生成 47 绞盘血线" [ref=e855] [cursor=pointer]:
+                        - generic "已生成" [ref=e856]
+                        - generic [ref=e857]: "47"
+                        - generic [ref=e858]: 绞盘血线
+                      - button "删除第47章「绞盘血线」" [ref=e859] [cursor=pointer]:
+                        - img [ref=e860]
+                  - listitem [ref=e862]:
+                    - generic [ref=e866]:
+                      - generic "勾选第48章「真材夜回」" [ref=e867] [cursor=pointer]:
+                        - checkbox "勾选第48章「真材夜回」" [ref=e868]
+                      - button "已生成 48 真材夜回" [ref=e869] [cursor=pointer]:
+                        - generic "已生成" [ref=e870]
+                        - generic [ref=e871]: "48"
+                        - generic [ref=e872]: 真材夜回
+                      - button "删除第48章「真材夜回」" [ref=e873] [cursor=pointer]:
+                        - img [ref=e874]
+                  - listitem [ref=e876]:
+                    - generic [ref=e880]:
+                      - generic "勾选第49章「潮墙压骨」" [ref=e881] [cursor=pointer]:
+                        - checkbox "勾选第49章「潮墙压骨」" [ref=e882]
+                      - button "已生成 49 潮墙压骨" [ref=e883] [cursor=pointer]:
+                        - generic "已生成" [ref=e884]
+                        - generic [ref=e885]: "49"
+                        - generic [ref=e886]: 潮墙压骨
+                      - button "删除第49章「潮墙压骨」" [ref=e887] [cursor=pointer]:
+                        - img [ref=e888]
+                  - listitem [ref=e890]:
+                    - generic [ref=e894]:
+                      - generic "勾选第50章「空桥断潮」" [ref=e895] [cursor=pointer]:
+                        - checkbox "勾选第50章「空桥断潮」" [ref=e896]
+                      - button "已生成 50 空桥断潮" [ref=e897] [cursor=pointer]:
+                        - generic "已生成" [ref=e898]
+                        - generic [ref=e899]: "50"
+                        - generic [ref=e900]: 空桥断潮
+                      - button "删除第50章「空桥断潮」" [ref=e901] [cursor=pointer]:
+                        - img [ref=e902]
+                  - listitem [ref=e904]:
+                    - generic [ref=e908]:
+                      - generic "勾选第51章「白榫残桥裂」" [ref=e909] [cursor=pointer]:
+                        - checkbox "勾选第51章「白榫残桥裂」" [ref=e910]
+                      - button "已生成 51 白榫残桥裂" [ref=e911] [cursor=pointer]:
+                        - generic "已生成" [ref=e912]
+                        - generic [ref=e913]: "51"
+                        - generic [ref=e914]: 白榫残桥裂
+                      - button "删除第51章「白榫残桥裂」" [ref=e915] [cursor=pointer]:
+                        - img [ref=e916]
+                  - listitem [ref=e918]:
+                    - generic [ref=e922]:
+                      - generic "勾选第52章「诱潮入沟」" [ref=e923] [cursor=pointer]:
+                        - checkbox "勾选第52章「诱潮入沟」" [ref=e924]
+                      - button "已生成 52 诱潮入沟" [ref=e925] [cursor=pointer]:
+                        - generic "已生成" [ref=e926]
+                        - generic [ref=e927]: "52"
+                        - generic [ref=e928]: 诱潮入沟
+                      - button "删除第52章「诱潮入沟」" [ref=e929] [cursor=pointer]:
+                        - img [ref=e930]
+                  - listitem [ref=e932]:
+                    - generic [ref=e936]:
+                      - generic "勾选第53章「私桥沉证」" [ref=e937] [cursor=pointer]:
+                        - checkbox "勾选第53章「私桥沉证」" [ref=e938]
+                      - button "已生成 53 私桥沉证" [ref=e939] [cursor=pointer]:
+                        - generic "已生成" [ref=e940]
+                        - generic [ref=e941]: "53"
+                        - generic [ref=e942]: 私桥沉证
+                      - button "删除第53章「私桥沉证」" [ref=e943] [cursor=pointer]:
+                        - img [ref=e944]
+                  - listitem [ref=e946]:
+                    - generic [ref=e950]:
+                      - generic "勾选第54章「断指托规」" [ref=e951] [cursor=pointer]:
+                        - checkbox "勾选第54章「断指托规」" [ref=e952]
+                      - button "已生成 54 断指托规" [ref=e953] [cursor=pointer]:
+                        - generic "已生成" [ref=e954]
+                        - generic [ref=e955]: "54"
+                        - generic [ref=e956]: 断指托规
+                      - button "删除第54章「断指托规」" [ref=e957] [cursor=pointer]:
+                        - img [ref=e958]
+                  - listitem [ref=e960]:
+                    - generic [ref=e964]:
+                      - generic "勾选第55章「醒忘知微」" [ref=e965] [cursor=pointer]:
+                        - checkbox "勾选第55章「醒忘知微」" [ref=e966]
+                      - button "已生成 55 醒忘知微" [ref=e967] [cursor=pointer]:
+                        - generic "已生成" [ref=e968]
+                        - generic [ref=e969]: "55"
+                        - generic [ref=e970]: 醒忘知微
+                      - button "删除第55章「醒忘知微」" [ref=e971] [cursor=pointer]:
+                        - img [ref=e972]
+                  - listitem [ref=e974]:
+                    - generic [ref=e978]:
+                      - generic "勾选第56章「四册压旗」" [ref=e979] [cursor=pointer]:
+                        - checkbox "勾选第56章「四册压旗」" [ref=e980]
+                      - button "已生成 56 四册压旗" [ref=e981] [cursor=pointer]:
+                        - generic "已生成" [ref=e982]
+                        - generic [ref=e983]: "56"
+                        - generic [ref=e984]: 四册压旗
+                      - button "删除第56章「四册压旗」" [ref=e985] [cursor=pointer]:
+                        - img [ref=e986]
+                  - listitem [ref=e988]:
+                    - generic [ref=e992]:
+                      - generic "勾选第57章「旧道木牌」" [ref=e993] [cursor=pointer]:
+                        - checkbox "勾选第57章「旧道木牌」" [ref=e994]
+                      - button "已生成 57 旧道木牌" [ref=e995] [cursor=pointer]:
+                        - generic "已生成" [ref=e996]
+                        - generic [ref=e997]: "57"
+                        - generic [ref=e998]: 旧道木牌
+                      - button "删除第57章「旧道木牌」" [ref=e999] [cursor=pointer]:
+                        - img [ref=e1000]
+                  - listitem [ref=e1002]:
+                    - generic [ref=e1006]:
+                      - generic "勾选第58章「残账压印」" [ref=e1007] [cursor=pointer]:
+                        - checkbox "勾选第58章「残账压印」" [ref=e1008]
+                      - button "已生成 58 残账压印" [ref=e1009] [cursor=pointer]:
+                        - generic "已生成" [ref=e1010]
+                        - generic [ref=e1011]: "58"
+                        - generic [ref=e1012]: 残账压印
+                      - button "删除第58章「残账压印」" [ref=e1013] [cursor=pointer]:
+                        - img [ref=e1014]
+                  - listitem [ref=e1016]:
+                    - generic [ref=e1020]:
+                      - generic "勾选第59章「追捕令至」" [ref=e1021] [cursor=pointer]:
+                        - checkbox "勾选第59章「追捕令至」" [ref=e1022]
+                      - button "已生成 59 追捕令至" [ref=e1023] [cursor=pointer]:
+                        - generic "已生成" [ref=e1024]
+                        - generic [ref=e1025]: "59"
+                        - generic [ref=e1026]: 追捕令至
+                      - button "删除第59章「追捕令至」" [ref=e1027] [cursor=pointer]:
+                        - img [ref=e1028]
+                  - listitem [ref=e1030]:
+                    - generic [ref=e1034]:
+                      - generic "勾选第60章「黑脊立旗」" [ref=e1035] [cursor=pointer]:
+                        - checkbox "勾选第60章「黑脊立旗」" [ref=e1036]
+                      - button "已生成 60 黑脊立旗" [ref=e1037] [cursor=pointer]:
+                        - generic "已生成" [ref=e1038]
+                        - generic [ref=e1039]: "60"
+                        - generic [ref=e1040]: 黑脊立旗
+                      - button "删除第60章「黑脊立旗」" [ref=e1041] [cursor=pointer]:
+                        - img [ref=e1042]
+              - listitem [ref=e1044]:
+                - generic [ref=e1045]:
+                  - button "折叠" [ref=e1046] [cursor=pointer]:
+                    - img [ref=e1047]
+                  - button "盐风峡路 60" [ref=e1049] [cursor=pointer]:
+                    - generic [ref=e1051]: 盐风峡路
+                    - generic [ref=e1053]: "60"
+                - list [ref=e1057]:
+                  - listitem [ref=e1058]:
+                    - generic [ref=e1062]:
+                      - generic "勾选第61章「血印清点」" [ref=e1063] [cursor=pointer]:
+                        - checkbox "勾选第61章「血印清点」" [ref=e1064]
+                      - button "已生成 61 血印清点" [ref=e1065] [cursor=pointer]:
+                        - generic "已生成" [ref=e1066]
+                        - generic [ref=e1067]: "61"
+                        - generic [ref=e1068]: 血印清点
+                      - button "删除第61章「血印清点」" [ref=e1069] [cursor=pointer]:
+                        - img [ref=e1070]
+                  - listitem [ref=e1072]:
+                    - generic [ref=e1076]:
+                      - generic "勾选第62章「废税桩夜路」" [ref=e1077] [cursor=pointer]:
+                        - checkbox "勾选第62章「废税桩夜路」" [ref=e1078]
+                      - button "已生成 62 废税桩夜路" [ref=e1079] [cursor=pointer]:
+                        - generic "已生成" [ref=e1080]
+                        - generic [ref=e1081]: "62"
+                        - generic [ref=e1082]: 废税桩夜路
+                      - button "删除第62章「废税桩夜路」" [ref=e1083] [cursor=pointer]:
+                        - img [ref=e1084]
+                  - listitem [ref=e1086]:
+                    - generic [ref=e1090]:
+                      - generic "勾选第63章「窄峡伤册」" [ref=e1091] [cursor=pointer]:
+                        - checkbox "勾选第63章「窄峡伤册」" [ref=e1092]
+                      - button "已生成 63 窄峡伤册" [ref=e1093] [cursor=pointer]:
+                        - generic "已生成" [ref=e1094]
+                        - generic [ref=e1095]: "63"
+                        - generic [ref=e1096]: 窄峡伤册
+                      - button "删除第63章「窄峡伤册」" [ref=e1097] [cursor=pointer]:
+                        - img [ref=e1098]
+                  - listitem [ref=e1100]:
+                    - generic [ref=e1104]:
+                      - generic "勾选第64章「栈灯诱名」" [ref=e1105] [cursor=pointer]:
+                        - checkbox "勾选第64章「栈灯诱名」" [ref=e1106]
+                      - button "已生成 64 栈灯诱名" [ref=e1107] [cursor=pointer]:
+                        - generic "已生成" [ref=e1108]
+                        - generic [ref=e1109]: "64"
+                        - generic [ref=e1110]: 栈灯诱名
+                      - button "删除第64章「栈灯诱名」" [ref=e1111] [cursor=pointer]:
+                        - img [ref=e1112]
+                  - listitem [ref=e1114]:
+                    - generic [ref=e1118]:
+                      - generic "勾选第65章「税册审名」" [ref=e1119] [cursor=pointer]:
+                        - checkbox "勾选第65章「税册审名」" [ref=e1120]
+                      - button "已生成 65 税册审名" [ref=e1121] [cursor=pointer]:
+                        - generic "已生成" [ref=e1122]
+                        - generic [ref=e1123]: "65"
+                        - generic [ref=e1124]: 税册审名
+                      - button "删除第65章「税册审名」" [ref=e1125] [cursor=pointer]:
+                        - img [ref=e1126]
+                  - listitem [ref=e1128]:
+                    - generic [ref=e1132]:
+                      - generic "勾选第66章「协查牌内线」" [ref=e1133] [cursor=pointer]:
+                        - checkbox "勾选第66章「协查牌内线」" [ref=e1134]
+                      - button "已生成 66 协查牌内线" [ref=e1135] [cursor=pointer]:
+                        - generic "已生成" [ref=e1136]
+                        - generic [ref=e1137]: "66"
+                        - generic [ref=e1138]: 协查牌内线
+                      - button "删除第66章「协查牌内线」" [ref=e1139] [cursor=pointer]:
+                        - img [ref=e1140]
+                  - listitem [ref=e1142]:
+                    - generic [ref=e1146]:
+                      - generic "勾选第67章「废印对页」" [ref=e1147] [cursor=pointer]:
+                        - checkbox "勾选第67章「废印对页」" [ref=e1148]
+                      - button "已生成 67 废印对页" [ref=e1149] [cursor=pointer]:
+                        - generic "已生成" [ref=e1150]
+                        - generic [ref=e1151]: "67"
+                        - generic [ref=e1152]: 废印对页
+                      - button "删除第67章「废印对页」" [ref=e1153] [cursor=pointer]:
+                        - img [ref=e1154]
+                  - listitem [ref=e1156]:
+                    - generic [ref=e1160]:
+                      - generic "勾选第68章「改押铃牌」" [ref=e1161] [cursor=pointer]:
+                        - checkbox "勾选第68章「改押铃牌」" [ref=e1162]
+                      - button "已生成 68 改押铃牌" [ref=e1163] [cursor=pointer]:
+                        - generic "已生成" [ref=e1164]
+                        - generic [ref=e1165]: "68"
+                        - generic [ref=e1166]: 改押铃牌
+                      - button "删除第68章「改押铃牌」" [ref=e1167] [cursor=pointer]:
+                        - img [ref=e1168]
+                  - listitem [ref=e1170]:
+                    - generic [ref=e1174]:
+                      - generic "勾选第69章「围栈锣后」" [ref=e1175] [cursor=pointer]:
+                        - checkbox "勾选第69章「围栈锣后」" [ref=e1176]
+                      - button "已生成 69 围栈锣后" [ref=e1177] [cursor=pointer]:
+                        - generic "已生成" [ref=e1178]
+                        - generic [ref=e1179]: "69"
+                        - generic [ref=e1180]: 围栈锣后
+                      - button "删除第69章「围栈锣后」" [ref=e1181] [cursor=pointer]:
+                        - img [ref=e1182]
+                  - listitem [ref=e1184]:
+                    - generic [ref=e1188]:
+                      - generic "勾选第70章「拒路坟账」" [ref=e1189] [cursor=pointer]:
+                        - checkbox "勾选第70章「拒路坟账」" [ref=e1190]
+                      - button "已生成 70 拒路坟账" [ref=e1191] [cursor=pointer]:
+                        - generic "已生成" [ref=e1192]
+                        - generic [ref=e1193]: "70"
+                        - generic [ref=e1194]: 拒路坟账
+                      - button "删除第70章「拒路坟账」" [ref=e1195] [cursor=pointer]:
+                        - img [ref=e1196]
+                  - listitem [ref=e1198]:
+                    - generic [ref=e1202]:
+                      - generic "勾选第71章「夜半回风」" [ref=e1203] [cursor=pointer]:
+                        - checkbox "勾选第71章「夜半回风」" [ref=e1204]
+                      - button "已生成 71 夜半回风" [ref=e1205] [cursor=pointer]:
+                        - generic "已生成" [ref=e1206]
+                        - generic [ref=e1207]: "71"
+                        - generic [ref=e1208]: 夜半回风
+                      - button "删除第71章「夜半回风」" [ref=e1209] [cursor=pointer]:
+                        - img [ref=e1210]
+                  - listitem [ref=e1212]:
+                    - generic [ref=e1216]:
+                      - generic "勾选第72章「雾锚半月」" [ref=e1217] [cursor=pointer]:
+                        - checkbox "勾选第72章「雾锚半月」" [ref=e1218]
+                      - button "已生成 72 雾锚半月" [ref=e1219] [cursor=pointer]:
+                        - generic "已生成" [ref=e1220]
+                        - generic [ref=e1221]: "72"
+                        - generic [ref=e1222]: 雾锚半月
+                      - button "删除第72章「雾锚半月」" [ref=e1223] [cursor=pointer]:
+                        - img [ref=e1224]
+                  - listitem [ref=e1226]:
+                    - generic [ref=e1230]:
+                      - generic "勾选第73章「废印求席」" [ref=e1231] [cursor=pointer]:
+                        - checkbox "勾选第73章「废印求席」" [ref=e1232]
+                      - button "已生成 73 废印求席" [ref=e1233] [cursor=pointer]:
+                        - generic "已生成" [ref=e1234]
+                        - generic [ref=e1235]: "73"
+                        - generic [ref=e1236]: 废印求席
+                      - button "删除第73章「废印求席」" [ref=e1237] [cursor=pointer]:
+                        - img [ref=e1238]
+                  - listitem [ref=e1240]:
+                    - generic [ref=e1244]:
+                      - generic "勾选第74章「空牌开账」" [ref=e1245] [cursor=pointer]:
+                        - checkbox "勾选第74章「空牌开账」" [ref=e1246]
+                      - button "已生成 74 空牌开账" [ref=e1247] [cursor=pointer]:
+                        - generic "已生成" [ref=e1248]
+                        - generic [ref=e1249]: "74"
+                        - generic [ref=e1250]: 空牌开账
+                      - button "删除第74章「空牌开账」" [ref=e1251] [cursor=pointer]:
+                        - img [ref=e1252]
+                  - listitem [ref=e1254]:
+                    - generic [ref=e1258]:
+                      - generic "勾选第75章「三锚问赔」" [ref=e1259] [cursor=pointer]:
+                        - checkbox "勾选第75章「三锚问赔」" [ref=e1260]
+                      - button "已生成 75 三锚问赔" [ref=e1261] [cursor=pointer]:
+                        - generic "已生成" [ref=e1262]
+                        - generic [ref=e1263]: "75"
+                        - generic [ref=e1264]: 三锚问赔
+                      - button "删除第75章「三锚问赔」" [ref=e1265] [cursor=pointer]:
+                        - img [ref=e1266]
+                  - listitem [ref=e1268]:
+                    - generic [ref=e1272]:
+                      - generic "勾选第76章「三印押车」" [ref=e1273] [cursor=pointer]:
+                        - checkbox "勾选第76章「三印押车」" [ref=e1274]
+                      - button "已生成 76 三印押车" [ref=e1275] [cursor=pointer]:
+                        - generic "已生成" [ref=e1276]
+                        - generic [ref=e1277]: "76"
+                        - generic [ref=e1278]: 三印押车
+                      - button "删除第76章「三印押车」" [ref=e1279] [cursor=pointer]:
+                        - img [ref=e1280]
+                  - listitem [ref=e1282]:
+                    - generic [ref=e1286]:
+                      - generic "勾选第77章「伪页撤押」" [ref=e1287] [cursor=pointer]:
+                        - checkbox "勾选第77章「伪页撤押」" [ref=e1288]
+                      - button "已生成 77 伪页撤押" [ref=e1289] [cursor=pointer]:
+                        - generic "已生成" [ref=e1290]
+                        - generic [ref=e1291]: "77"
+                        - generic [ref=e1292]: 伪页撤押
+                      - button "删除第77章「伪页撤押」" [ref=e1293] [cursor=pointer]:
+                        - img [ref=e1294]
+                  - listitem [ref=e1296]:
+                    - generic [ref=e1300]:
+                      - generic "勾选第78章「三锚押货」" [ref=e1301] [cursor=pointer]:
+                        - checkbox "勾选第78章「三锚押货」" [ref=e1302]
+                      - button "已生成 78 三锚押货" [ref=e1303] [cursor=pointer]:
+                        - generic "已生成" [ref=e1304]
+                        - generic [ref=e1305]: "78"
+                        - generic [ref=e1306]: 三锚押货
+                      - button "删除第78章「三锚押货」" [ref=e1307] [cursor=pointer]:
+                        - img [ref=e1308]
+                  - listitem [ref=e1310]:
+                    - generic [ref=e1314]:
+                      - generic "勾选第79章「腐绳不上主桥」" [ref=e1315] [cursor=pointer]:
+                        - checkbox "勾选第79章「腐绳不上主桥」" [ref=e1316]
+                      - button "已生成 79 腐绳不上主桥" [ref=e1317] [cursor=pointer]:
+                        - generic "已生成" [ref=e1318]
+                        - generic [ref=e1319]: "79"
+                        - generic [ref=e1320]: 腐绳不上主桥
+                      - button "删除第79章「腐绳不上主桥」" [ref=e1321] [cursor=pointer]:
+                        - img [ref=e1322]
+                  - listitem [ref=e1324]:
+                    - generic [ref=e1328]:
+                      - generic "勾选第80章「峡壁尸账」" [ref=e1329] [cursor=pointer]:
+                        - checkbox "勾选第80章「峡壁尸账」" [ref=e1330]
+                      - button "已生成 80 峡壁尸账" [ref=e1331] [cursor=pointer]:
+                        - generic "已生成" [ref=e1332]
+                        - generic [ref=e1333]: "80"
+                        - generic [ref=e1334]: 峡壁尸账
+                      - button "删除第80章「峡壁尸账」" [ref=e1335] [cursor=pointer]:
+                        - img [ref=e1336]
+                  - listitem [ref=e1338]:
+                    - generic [ref=e1342]:
+                      - generic "勾选第81章「测风绳下」" [ref=e1343] [cursor=pointer]:
+                        - checkbox "勾选第81章「测风绳下」" [ref=e1344]
+                      - button "已生成 81 测风绳下" [ref=e1345] [cursor=pointer]:
+                        - generic "已生成" [ref=e1346]
+                        - generic [ref=e1347]: "81"
+                        - generic [ref=e1348]: 测风绳下
+                      - button "删除第81章「测风绳下」" [ref=e1349] [cursor=pointer]:
+                        - img [ref=e1350]
+                  - listitem [ref=e1352]:
+                    - generic [ref=e1356]:
+                      - generic "勾选第82章「慢工入账」" [ref=e1357] [cursor=pointer]:
+                        - checkbox "勾选第82章「慢工入账」" [ref=e1358]
+                      - button "已生成 82 慢工入账" [ref=e1359] [cursor=pointer]:
+                        - generic "已生成" [ref=e1360]
+                        - generic [ref=e1361]: "82"
+                        - generic [ref=e1362]: 慢工入账
+                      - button "删除第82章「慢工入账」" [ref=e1363] [cursor=pointer]:
+                        - img [ref=e1364]
+                  - listitem [ref=e1366]:
+                    - generic [ref=e1370]:
+                      - generic "勾选第83章「白榫入峡」" [ref=e1371] [cursor=pointer]:
+                        - checkbox "勾选第83章「白榫入峡」" [ref=e1372]
+                      - button "已生成 83 白榫入峡" [ref=e1373] [cursor=pointer]:
+                        - generic "已生成" [ref=e1374]
+                        - generic [ref=e1375]: "83"
+                        - generic [ref=e1376]: 白榫入峡
+                      - button "删除第83章「白榫入峡」" [ref=e1377] [cursor=pointer]:
+                        - img [ref=e1378]
+                  - listitem [ref=e1380]:
+                    - generic [ref=e1384]:
+                      - generic "勾选第84章「午时试通」" [ref=e1385] [cursor=pointer]:
+                        - checkbox "勾选第84章「午时试通」" [ref=e1386]
+                      - button "已生成 84 午时试通" [ref=e1387] [cursor=pointer]:
+                        - generic "已生成" [ref=e1388]
+                        - generic [ref=e1389]: "84"
+                        - generic [ref=e1390]: 午时试通
+                      - button "删除第84章「午时试通」" [ref=e1391] [cursor=pointer]:
+                        - img [ref=e1392]
+                  - listitem [ref=e1394]:
+                    - generic [ref=e1398]:
+                      - generic "勾选第85章「夜查外锚」" [ref=e1399] [cursor=pointer]:
+                        - checkbox "勾选第85章「夜查外锚」" [ref=e1400]
+                      - button "已生成 85 夜查外锚" [ref=e1401] [cursor=pointer]:
+                        - generic "已生成" [ref=e1402]
+                        - generic [ref=e1403]: "85"
+                        - generic [ref=e1404]: 夜查外锚
+                      - button "删除第85章「夜查外锚」" [ref=e1405] [cursor=pointer]:
+                        - img [ref=e1406]
+                  - listitem [ref=e1408]:
+                    - generic [ref=e1412]:
+                      - generic "勾选第86章「三段首载」" [ref=e1413] [cursor=pointer]:
+                        - checkbox "勾选第86章「三段首载」" [ref=e1414]
+                      - button "已生成 86 三段首载" [ref=e1415] [cursor=pointer]:
+                        - generic "已生成" [ref=e1416]
+                        - generic [ref=e1417]: "86"
+                        - generic [ref=e1418]: 三段首载
+                      - button "删除第86章「三段首载」" [ref=e1419] [cursor=pointer]:
+                        - img [ref=e1420]
+                  - listitem [ref=e1422]:
+                    - generic [ref=e1426]:
+                      - generic "勾选第87章「加倍二载」" [ref=e1427] [cursor=pointer]:
+                        - checkbox "勾选第87章「加倍二载」" [ref=e1428]
+                      - button "已生成 87 加倍二载" [ref=e1429] [cursor=pointer]:
+                        - generic "已生成" [ref=e1430]
+                        - generic [ref=e1431]: "87"
+                        - generic [ref=e1432]: 加倍二载
+                      - button "删除第87章「加倍二载」" [ref=e1433] [cursor=pointer]:
+                        - img [ref=e1434]
+                  - listitem [ref=e1436]:
+                    - generic [ref=e1440]:
+                      - generic "勾选第88章「夜雾切段」" [ref=e1441] [cursor=pointer]:
+                        - checkbox "勾选第88章「夜雾切段」" [ref=e1442]
+                      - button "已生成 88 夜雾切段" [ref=e1443] [cursor=pointer]:
+                        - generic "已生成" [ref=e1444]
+                        - generic [ref=e1445]: "88"
+                        - generic [ref=e1446]: 夜雾切段
+                      - button "删除第88章「夜雾切段」" [ref=e1447] [cursor=pointer]:
+                        - img [ref=e1448]
+                  - listitem [ref=e1450]:
+                    - generic [ref=e1454]:
+                      - generic "勾选第89章「空壳总验」" [ref=e1455] [cursor=pointer]:
+                        - checkbox "勾选第89章「空壳总验」" [ref=e1456]
+                      - button "已生成 89 空壳总验" [ref=e1457] [cursor=pointer]:
+                        - generic "已生成" [ref=e1458]
+                        - generic [ref=e1459]: "89"
+                        - generic [ref=e1460]: 空壳总验
+                      - button "删除第89章「空壳总验」" [ref=e1461] [cursor=pointer]:
+                        - img [ref=e1462]
+                  - listitem [ref=e1464]:
+                    - generic [ref=e1468]:
+                      - generic "勾选第90章「补册反咬」" [ref=e1469] [cursor=pointer]:
+                        - checkbox "勾选第90章「补册反咬」" [ref=e1470]
+                      - button "已生成 90 补册反咬" [ref=e1471] [cursor=pointer]:
+                        - generic "已生成" [ref=e1472]
+                        - generic [ref=e1473]: "90"
+                        - generic [ref=e1474]: 补册反咬
+                      - button "删除第90章「补册反咬」" [ref=e1475] [cursor=pointer]:
+                        - img [ref=e1476]
+                  - listitem [ref=e1478]:
+                    - generic [ref=e1482]:
+                      - generic "勾选第91章「废印日期」" [ref=e1483] [cursor=pointer]:
+                        - checkbox "勾选第91章「废印日期」" [ref=e1484]
+                      - button "已生成 91 废印日期" [ref=e1485] [cursor=pointer]:
+                        - generic "已生成" [ref=e1486]
+                        - generic [ref=e1487]: "91"
+                        - generic [ref=e1488]: 废印日期
+                      - button "删除第91章「废印日期」" [ref=e1489] [cursor=pointer]:
+                        - img [ref=e1490]
+                  - listitem [ref=e1492]:
+                    - generic [ref=e1496]:
+                      - generic "勾选第92章「三孔连响」" [ref=e1497] [cursor=pointer]:
+                        - checkbox "勾选第92章「三孔连响」" [ref=e1498]
+                      - button "已生成 92 三孔连响" [ref=e1499] [cursor=pointer]:
+                        - generic "已生成" [ref=e1500]
+                        - generic [ref=e1501]: "92"
+                        - generic [ref=e1502]: 三孔连响
+                      - button "删除第92章「三孔连响」" [ref=e1503] [cursor=pointer]:
+                        - img [ref=e1504]
+                  - listitem [ref=e1506]:
+                    - generic [ref=e1510]:
+                      - generic "勾选第93章「夜风吃人」" [ref=e1511] [cursor=pointer]:
+                        - checkbox "勾选第93章「夜风吃人」" [ref=e1512]
+                      - button "已生成 93 夜风吃人" [ref=e1513] [cursor=pointer]:
+                        - generic "已生成" [ref=e1514]
+                        - generic [ref=e1515]: "93"
+                        - generic [ref=e1516]: 夜风吃人
+                      - button "删除第93章「夜风吃人」" [ref=e1517] [cursor=pointer]:
+                        - img [ref=e1518]
+                  - listitem [ref=e1520]:
+                    - generic [ref=e1524]:
+                      - generic "勾选第94章「税法围绳」" [ref=e1525] [cursor=pointer]:
+                        - checkbox "勾选第94章「税法围绳」" [ref=e1526]
+                      - button "已生成 94 税法围绳" [ref=e1527] [cursor=pointer]:
+                        - generic "已生成" [ref=e1528]
+                        - generic [ref=e1529]: "94"
+                        - generic [ref=e1530]: 税法围绳
+                      - button "删除第94章「税法围绳」" [ref=e1531] [cursor=pointer]:
+                        - img [ref=e1532]
+                  - listitem [ref=e1534]:
+                    - generic [ref=e1538]:
+                      - generic "勾选第95章「税绳前的副刀」" [ref=e1539] [cursor=pointer]:
+                        - checkbox "勾选第95章「税绳前的副刀」" [ref=e1540]
+                      - button "已生成 95 税绳前的副刀" [ref=e1541] [cursor=pointer]:
+                        - generic "已生成" [ref=e1542]
+                        - generic [ref=e1543]: "95"
+                        - generic [ref=e1544]: 税绳前的副刀
+                      - button "删除第95章「税绳前的副刀」" [ref=e1545] [cursor=pointer]:
+                        - img [ref=e1546]
+                  - listitem [ref=e1548]:
+                    - generic [ref=e1552]:
+                      - generic "勾选第96章「分险账下的盐药车」" [ref=e1553] [cursor=pointer]:
+                        - checkbox "勾选第96章「分险账下的盐药车」" [ref=e1554]
+                      - button "已生成 96 分险账下的盐药车" [ref=e1555] [cursor=pointer]:
+                        - generic "已生成" [ref=e1556]
+                        - generic [ref=e1557]: "96"
+                        - generic [ref=e1558]: 分险账下的盐药车
+                      - button "删除第96章「分险账下的盐药车」" [ref=e1559] [cursor=pointer]:
+                        - img [ref=e1560]
+                  - listitem [ref=e1562]:
+                    - generic [ref=e1566]:
+                      - generic "勾选第97章「署名令文」" [ref=e1567] [cursor=pointer]:
+                        - checkbox "勾选第97章「署名令文」" [ref=e1568]
+                      - button "已生成 97 署名令文" [ref=e1569] [cursor=pointer]:
+                        - generic "已生成" [ref=e1570]
+                        - generic [ref=e1571]: "97"
+                        - generic [ref=e1572]: 署名令文
+                      - button "删除第97章「署名令文」" [ref=e1573] [cursor=pointer]:
+                        - img [ref=e1574]
+                  - listitem [ref=e1576]:
+                    - generic [ref=e1580]:
+                      - generic "勾选第98章「盐药罪车」" [ref=e1581] [cursor=pointer]:
+                        - checkbox "勾选第98章「盐药罪车」" [ref=e1582]
+                      - button "已生成 98 盐药罪车" [ref=e1583] [cursor=pointer]:
+                        - generic "已生成" [ref=e1584]
+                        - generic [ref=e1585]: "98"
+                        - generic [ref=e1586]: 盐药罪车
+                      - button "删除第98章「盐药罪车」" [ref=e1587] [cursor=pointer]:
+                        - img [ref=e1588]
+                  - listitem [ref=e1590]:
+                    - generic [ref=e1594]:
+                      - generic "勾选第99章「旧历错风」" [ref=e1595] [cursor=pointer]:
+                        - checkbox "勾选第99章「旧历错风」" [ref=e1596]
+                      - button "已生成 99 旧历错风" [ref=e1597] [cursor=pointer]:
+                        - generic "已生成" [ref=e1598]
+                        - generic [ref=e1599]: "99"
+                        - generic [ref=e1600]: 旧历错风
+                      - button "删除第99章「旧历错风」" [ref=e1601] [cursor=pointer]:
+                        - img [ref=e1602]
+                  - listitem [ref=e1604]:
+                    - generic [ref=e1608]:
+                      - generic "勾选第100章「高热换腐台」" [ref=e1609] [cursor=pointer]:
+                        - checkbox "勾选第100章「高热换腐台」" [ref=e1610]
+                      - button "已生成 100 高热换腐台" [ref=e1611] [cursor=pointer]:
+                        - generic "已生成" [ref=e1612]
+                        - generic [ref=e1613]: "100"
+                        - generic [ref=e1614]: 高热换腐台
+                      - button "删除第100章「高热换腐台」" [ref=e1615] [cursor=pointer]:
+                        - img [ref=e1616]
+                  - listitem [ref=e1618]:
+                    - generic [ref=e1622]:
+                      - generic "勾选第101章「夜风卷台」" [ref=e1623] [cursor=pointer]:
+                        - checkbox "勾选第101章「夜风卷台」" [ref=e1624]
+                      - button "已生成 101 夜风卷台" [ref=e1625] [cursor=pointer]:
+                        - generic "已生成" [ref=e1626]
+                        - generic [ref=e1627]: "101"
+                        - generic [ref=e1628]: 夜风卷台
+                      - button "删除第101章「夜风卷台」" [ref=e1629] [cursor=pointer]:
+                        - img [ref=e1630]
+                  - listitem [ref=e1632]:
+                    - generic [ref=e1636]:
+                      - generic "勾选第102章「盐雾吞誓」" [ref=e1637] [cursor=pointer]:
+                        - checkbox "勾选第102章「盐雾吞誓」" [ref=e1638]
+                      - button "已生成 102 盐雾吞誓" [ref=e1639] [cursor=pointer]:
+                        - generic "已生成" [ref=e1640]
+                        - generic [ref=e1641]: "102"
+                        - generic [ref=e1642]: 盐雾吞誓
+                      - button "删除第102章「盐雾吞誓」" [ref=e1643] [cursor=pointer]:
+                        - img [ref=e1644]
+                  - listitem [ref=e1646]:
+                    - generic [ref=e1650]:
+                      - generic "勾选第103章「臂骨盐线」" [ref=e1651] [cursor=pointer]:
+                        - checkbox "勾选第103章「臂骨盐线」" [ref=e1652]
+                      - button "已生成 103 臂骨盐线" [ref=e1653] [cursor=pointer]:
+                        - generic "已生成" [ref=e1654]
+                        - generic [ref=e1655]: "103"
+                        - generic [ref=e1656]: 臂骨盐线
+                      - button "删除第103章「臂骨盐线」" [ref=e1657] [cursor=pointer]:
+                        - img [ref=e1658]
+                  - listitem [ref=e1660]:
+                    - generic [ref=e1664]:
+                      - generic "勾选第104章「老匠断令」" [ref=e1665] [cursor=pointer]:
+                        - checkbox "勾选第104章「老匠断令」" [ref=e1666]
+                      - button "已生成 104 老匠断令" [ref=e1667] [cursor=pointer]:
+                        - generic "已生成" [ref=e1668]
+                        - generic [ref=e1669]: "104"
+                        - generic [ref=e1670]: 老匠断令
+                      - button "删除第104章「老匠断令」" [ref=e1671] [cursor=pointer]:
+                        - img [ref=e1672]
+                  - listitem [ref=e1674]:
+                    - generic [ref=e1678]:
+                      - generic "勾选第105章「先背伤员」" [ref=e1679] [cursor=pointer]:
+                        - checkbox "勾选第105章「先背伤员」" [ref=e1680]
+                      - button "已生成 105 先背伤员" [ref=e1681] [cursor=pointer]:
+                        - generic "已生成" [ref=e1682]
+                        - generic [ref=e1683]: "105"
+                        - generic [ref=e1684]: 先背伤员
+                      - button "删除第105章「先背伤员」" [ref=e1685] [cursor=pointer]:
+                        - img [ref=e1686]
+                  - listitem [ref=e1688]:
+                    - generic [ref=e1692]:
+                      - generic "勾选第106章「护运印入账」" [ref=e1693] [cursor=pointer]:
+                        - checkbox "勾选第106章「护运印入账」" [ref=e1694]
+                      - button "已生成 106 护运印入账" [ref=e1695] [cursor=pointer]:
+                        - generic "已生成" [ref=e1696]
+                        - generic [ref=e1697]: "106"
+                        - generic [ref=e1698]: 护运印入账
+                      - button "删除第106章「护运印入账」" [ref=e1699] [cursor=pointer]:
+                        - img [ref=e1700]
+                  - listitem [ref=e1702]:
+                    - generic [ref=e1706]:
+                      - generic "勾选第107章「空白绳结」" [ref=e1707] [cursor=pointer]:
+                        - checkbox "勾选第107章「空白绳结」" [ref=e1708]
+                      - button "已生成 107 空白绳结" [ref=e1709] [cursor=pointer]:
+                        - generic "已生成" [ref=e1710]
+                        - generic [ref=e1711]: "107"
+                        - generic [ref=e1712]: 空白绳结
+                      - button "删除第107章「空白绳结」" [ref=e1713] [cursor=pointer]:
+                        - img [ref=e1714]
+                  - listitem [ref=e1716]:
+                    - generic [ref=e1720]:
+                      - generic "勾选第108章「断后第一账」" [ref=e1721] [cursor=pointer]:
+                        - checkbox "勾选第108章「断后第一账」" [ref=e1722]
+                      - button "已生成 108 断后第一账" [ref=e1723] [cursor=pointer]:
+                        - generic "已生成" [ref=e1724]
+                        - generic [ref=e1725]: "108"
+                        - generic [ref=e1726]: 断后第一账
+                      - button "删除第108章「断后第一账」" [ref=e1727] [cursor=pointer]:
+                        - img [ref=e1728]
+                  - listitem [ref=e1730]:
+                    - generic [ref=e1734]:
+                      - generic "勾选第109章「最高赔付栏」" [ref=e1735] [cursor=pointer]:
+                        - checkbox "勾选第109章「最高赔付栏」" [ref=e1736]
+                      - button "已生成 109 最高赔付栏" [ref=e1737] [cursor=pointer]:
+                        - generic "已生成" [ref=e1738]
+                        - generic [ref=e1739]: "109"
+                        - generic [ref=e1740]: 最高赔付栏
+                      - button "删除第109章「最高赔付栏」" [ref=e1741] [cursor=pointer]:
+                        - img [ref=e1742]
+                  - listitem [ref=e1744]:
+                    - generic [ref=e1748]:
+                      - generic "勾选第110章「验责末页」" [ref=e1749] [cursor=pointer]:
+                        - checkbox "勾选第110章「验责末页」" [ref=e1750]
+                      - button "已生成 110 验责末页" [ref=e1751] [cursor=pointer]:
+                        - generic "已生成" [ref=e1752]
+                        - generic [ref=e1753]: "110"
+                        - generic [ref=e1754]: 验责末页
+                      - button "删除第110章「验责末页」" [ref=e1755] [cursor=pointer]:
+                        - img [ref=e1756]
+                  - listitem [ref=e1758]:
+                    - generic [ref=e1762]:
+                      - generic "勾选第111章「验路席位牌」" [ref=e1763] [cursor=pointer]:
+                        - checkbox "勾选第111章「验路席位牌」" [ref=e1764]
+                      - button "已生成 111 验路席位牌" [ref=e1765] [cursor=pointer]:
+                        - generic "已生成" [ref=e1766]
+                        - generic [ref=e1767]: "111"
+                        - generic [ref=e1768]: 验路席位牌
+                      - button "删除第111章「验路席位牌」" [ref=e1769] [cursor=pointer]:
+                        - img [ref=e1770]
+                  - listitem [ref=e1772]:
+                    - generic [ref=e1776]:
+                      - generic "勾选第112章「重盐车压桥」" [ref=e1777] [cursor=pointer]:
+                        - checkbox "勾选第112章「重盐车压桥」" [ref=e1778]
+                      - button "已生成 112 重盐车压桥" [ref=e1779] [cursor=pointer]:
+                        - generic "已生成" [ref=e1780]
+                        - generic [ref=e1781]: "112"
+                        - generic [ref=e1782]: 重盐车压桥
+                      - button "删除第112章「重盐车压桥」" [ref=e1783] [cursor=pointer]:
+                        - img [ref=e1784]
+                  - listitem [ref=e1786]:
+                    - generic [ref=e1790]:
+                      - generic "勾选第113章「五栏赔付账」" [ref=e1791] [cursor=pointer]:
+                        - checkbox "勾选第113章「五栏赔付账」" [ref=e1792]
+                      - button "已生成 113 五栏赔付账" [ref=e1793] [cursor=pointer]:
+                        - generic "已生成" [ref=e1794]
+                        - generic [ref=e1795]: "113"
+                        - generic [ref=e1796]: 五栏赔付账
+                      - button "删除第113章「五栏赔付账」" [ref=e1797] [cursor=pointer]:
+                        - img [ref=e1798]
+                  - listitem [ref=e1800]:
+                    - generic [ref=e1804]:
+                      - generic "勾选第114章「伪页反咬」" [ref=e1805] [cursor=pointer]:
+                        - checkbox "勾选第114章「伪页反咬」" [ref=e1806]
+                      - button "已生成 114 伪页反咬" [ref=e1807] [cursor=pointer]:
+                        - generic "已生成" [ref=e1808]
+                        - generic [ref=e1809]: "114"
+                        - generic [ref=e1810]: 伪页反咬
+                      - button "删除第114章「伪页反咬」" [ref=e1811] [cursor=pointer]:
+                        - img [ref=e1812]
+                  - listitem [ref=e1814]:
+                    - generic [ref=e1818]:
+                      - generic "勾选第115章「盐药队作证」" [ref=e1819] [cursor=pointer]:
+                        - checkbox "勾选第115章「盐药队作证」" [ref=e1820]
+                      - button "已生成 115 盐药队作证" [ref=e1821] [cursor=pointer]:
+                        - generic "已生成" [ref=e1822]
+                        - generic [ref=e1823]: "115"
+                        - generic [ref=e1824]: 盐药队作证
+                      - button "删除第115章「盐药队作证」" [ref=e1825] [cursor=pointer]:
+                        - img [ref=e1826]
+                  - listitem [ref=e1828]:
+                    - generic [ref=e1832]:
+                      - generic "勾选第116章「护路入账」" [ref=e1833] [cursor=pointer]:
+                        - checkbox "勾选第116章「护路入账」" [ref=e1834]
+                      - button "已生成 116 护路入账" [ref=e1835] [cursor=pointer]:
+                        - generic "已生成" [ref=e1836]
+                        - generic [ref=e1837]: "116"
+                        - generic [ref=e1838]: 护路入账
+                      - button "删除第116章「护路入账」" [ref=e1839] [cursor=pointer]:
+                        - img [ref=e1840]
+                  - listitem [ref=e1842]:
+                    - generic [ref=e1846]:
+                      - generic "勾选第117章「冻印传檄」" [ref=e1847] [cursor=pointer]:
+                        - checkbox "勾选第117章「冻印传檄」" [ref=e1848]
+                      - button "已生成 117 冻印传檄" [ref=e1849] [cursor=pointer]:
+                        - generic "已生成" [ref=e1850]
+                        - generic [ref=e1851]: "117"
+                        - generic [ref=e1852]: 冻印传檄
+                      - button "删除第117章「冻印传檄」" [ref=e1853] [cursor=pointer]:
+                        - img [ref=e1854]
+                  - listitem [ref=e1856]:
+                    - generic [ref=e1860]:
+                      - generic "勾选第118章「沧斗风险图」" [ref=e1861] [cursor=pointer]:
+                        - checkbox "勾选第118章「沧斗风险图」" [ref=e1862]
+                      - button "已生成 118 沧斗风险图" [ref=e1863] [cursor=pointer]:
+                        - generic "已生成" [ref=e1864]
+                        - generic [ref=e1865]: "118"
+                        - generic [ref=e1866]: 沧斗风险图
+                      - button "删除第118章「沧斗风险图」" [ref=e1867] [cursor=pointer]:
+                        - img [ref=e1868]
+                  - listitem [ref=e1870]:
+                    - generic [ref=e1874]:
+                      - generic "勾选第119章「冻结令落印」" [ref=e1875] [cursor=pointer]:
+                        - checkbox "勾选第119章「冻结令落印」" [ref=e1876]
+                      - button "已生成 119 冻结令落印" [ref=e1877] [cursor=pointer]:
+                        - generic "已生成" [ref=e1878]
+                        - generic [ref=e1879]: "119"
+                        - generic [ref=e1880]: 冻结令落印
+                      - button "删除第119章「冻结令落印」" [ref=e1881] [cursor=pointer]:
+                        - img [ref=e1882]
+                  - listitem [ref=e1884]:
+                    - generic [ref=e1888]:
+                      - generic "勾选第120章「沧斗倒计时」" [ref=e1889] [cursor=pointer]:
+                        - checkbox "勾选第120章「沧斗倒计时」" [ref=e1890]
+                      - button "已生成 120 沧斗倒计时" [ref=e1891] [cursor=pointer]:
+                        - generic "已生成" [ref=e1892]
+                        - generic [ref=e1893]: "120"
+                        - generic [ref=e1894]: 沧斗倒计时
+                      - button "删除第120章「沧斗倒计时」" [ref=e1895] [cursor=pointer]:
+                        - img [ref=e1896]
+              - listitem [ref=e1898]:
+                - generic [ref=e1899]:
+                  - button "折叠" [ref=e1900] [cursor=pointer]:
+                    - img [ref=e1901]
+                  - button "沧斗迁城 3" [ref=e1903] [cursor=pointer]:
+                    - generic [ref=e1905]: 沧斗迁城
+                    - generic [ref=e1907]: "3"
+                - list [ref=e1911]:
+                  - listitem [ref=e1912]:
+                    - generic [ref=e1916]:
+                      - generic "勾选第121章「白线外量城」" [ref=e1917] [cursor=pointer]:
+                        - checkbox "勾选第121章「白线外量城」" [ref=e1918]
+                      - button "已生成 121 白线外量城" [ref=e1919] [cursor=pointer]:
+                        - generic "已生成" [ref=e1920]
+                        - generic [ref=e1921]: "121"
+                        - generic [ref=e1922]: 白线外量城
+                      - button "删除第121章「白线外量城」" [ref=e1923] [cursor=pointer]:
+                        - img [ref=e1924]
+                  - listitem [ref=e1926]:
+                    - generic [ref=e1930]:
+                      - generic "勾选第122章「共承空栏」" [ref=e1931] [cursor=pointer]:
+                        - checkbox "勾选第122章「共承空栏」" [ref=e1932]
+                      - button "已生成 122 共承空栏" [ref=e1933] [cursor=pointer]:
+                        - generic "已生成" [ref=e1934]
+                        - generic [ref=e1935]: "122"
+                        - generic [ref=e1936]: 共承空栏
+                      - button "删除第122章「共承空栏」" [ref=e1937] [cursor=pointer]:
+                        - img [ref=e1938]
+                  - listitem [ref=e1940]:
+                    - generic [ref=e1944]:
+                      - generic "勾选第123章「一厘起城」" [ref=e1945] [cursor=pointer]:
+                        - checkbox "勾选第123章「一厘起城」" [ref=e1946]
+                      - button "已生成 123 一厘起城" [ref=e1947] [cursor=pointer]:
+                        - generic "已生成" [ref=e1948]
+                        - generic [ref=e1949]: "123"
+                        - generic [ref=e1950]: 一厘起城
+                      - button "删除第123章「一厘起城」" [ref=e1951] [cursor=pointer]:
+                        - img [ref=e1952]
+              - listitem [ref=e1954]:
+                - generic [ref=e1955]:
+                  - button "折叠" [ref=e1956] [cursor=pointer]:
+                    - img [ref=e1957]
+                  - button "七陆会盟 0" [ref=e1959] [cursor=pointer]:
+                    - generic [ref=e1961]: 七陆会盟
+                    - generic [ref=e1963]: "0"
+                - generic:
+                  - generic:
+                    - list
+              - listitem [ref=e1964]:
+                - generic [ref=e1965]:
+                  - button "折叠" [ref=e1966] [cursor=pointer]:
+                    - img [ref=e1967]
+                  - button "天闸之下 0" [ref=e1969] [cursor=pointer]:
+                    - generic [ref=e1971]: 天闸之下
+                    - generic [ref=e1973]: "0"
+                - generic:
+                  - generic:
+                    - list
+              - listitem [ref=e1974]:
+                - generic [ref=e1975]:
+                  - button "折叠" [ref=e1976] [cursor=pointer]:
+                    - img [ref=e1977]
+                  - button "逆潮脊梁 0" [ref=e1979] [cursor=pointer]:
+                    - generic [ref=e1981]: 逆潮脊梁
+                    - generic [ref=e1983]: "0"
+                - generic:
+                  - generic:
+                    - list
+      - generic [ref=e9]:
+        - button "操作说明 写作指南" [ref=e10] [cursor=pointer]:
+          - generic [ref=e11]: 操作说明
+          - generic [ref=e12]: 写作指南
+        - button "LLM 配置 全局" [ref=e13] [cursor=pointer]:
+          - generic [ref=e14]: LLM 配置
+          - generic [ref=e15]: 全局
+        - generic [ref=e16]:
+          - generic [ref=e17]: AI
+          - generic [ref=e18]: 小说辅写台
+          - button "切换主题" [ref=e1984] [cursor=pointer]
+    - article [ref=e1986]:
+      - generic [ref=e1987]:
+        - generic [ref=e1988]:
+          - heading "AI 小说多维评分中心" [level=1] [ref=e1990]
+          - generic [ref=e1991]: Scoring Center
+        - generic [ref=e1992]:
+          - generic [ref=e1993]: 逆潮脊梁
+          - button "刷新" [ref=e1994] [cursor=pointer]
+      - generic [ref=e1996]:
+        - complementary [ref=e1997]:
+          - generic [ref=e1999]:
+            - generic [ref=e2000]:
+              - text: 资产类型
+              - combobox "资产类型" [ref=e2001]:
+                - option "全部可评分资产" [selected]
+                - option "总大纲"
+                - option "卷大纲"
+                - option "章节细纲"
+                - option "章节执行卡"
+                - option "章节正文"
+            - generic [ref=e2002]:
+              - text: 平台评分画像
+              - combobox "平台评分画像" [ref=e2003]:
+                - option "通用长篇 · generic_longform" [selected]
+                - option "起点向 · qidian_like"
+                - option "番茄向 · fanqie_like"
+                - option "晋江向 · jinjiang_like"
+                - option "出版文学向 · published_literary"
+            - generic [ref=e2004]:
+              - generic [ref=e2005]: 项目内评分画像：均衡关注长篇结构、人物、连续性和可写性。
+              - generic [ref=e2006]: 这是项目内评分画像，不代表任何平台官方标准。
+          - generic [ref=e2008]:
+            - generic [ref=e2009]:
+              - generic [ref=e2010]: 资产结构
+              - generic [ref=e2011]: 376 项
+            - generic [ref=e2012]:
+              - generic [ref=e2013]:
+                - generic [ref=e2014]: 项目级
+                - generic [ref=e2015]: "1"
+              - button "总大纲 逆潮脊梁 Project.outline 最新评分 89.0 · pass" [ref=e2017] [cursor=pointer]:
+                - generic [ref=e2018]: 总大纲
+                - generic [ref=e2019]:
+                  - generic [ref=e2020]: 逆潮脊梁
+                  - generic [ref=e2022]: Project.outline
+                  - generic [ref=e2023]: 最新评分 89.0 · pass
+            - button "+ 第 1 卷 181" [ref=e2025] [cursor=pointer]:
+              - generic [ref=e2026]:
+                - generic [ref=e2027]: +
+                - text: 第 1 卷
+              - generic [ref=e2028]: "181"
+            - button "+ 第 2 卷 181" [ref=e2030] [cursor=pointer]:
+              - generic [ref=e2031]:
+                - generic [ref=e2032]: +
+                - text: 第 2 卷
+              - generic [ref=e2033]: "181"
+            - button "+ 第 3 卷 10" [ref=e2035] [cursor=pointer]:
+              - generic [ref=e2036]:
+                - generic [ref=e2037]: +
+                - text: 第 3 卷
+              - generic [ref=e2038]: "10"
+            - button "+ 第 4 卷 1" [ref=e2040] [cursor=pointer]:
+              - generic [ref=e2041]:
+                - generic [ref=e2042]: +
+                - text: 第 4 卷
+              - generic [ref=e2043]: "1"
+            - button "+ 第 5 卷 1" [ref=e2045] [cursor=pointer]:
+              - generic [ref=e2046]:
+                - generic [ref=e2047]: +
+                - text: 第 5 卷
+              - generic [ref=e2048]: "1"
+            - button "+ 第 6 卷 1" [ref=e2050] [cursor=pointer]:
+              - generic [ref=e2051]:
+                - generic [ref=e2052]: +
+                - text: 第 6 卷
+              - generic [ref=e2053]: "1"
+        - generic [ref=e2054]:
+          - generic [ref=e2056]:
+            - generic [ref=e2057]:
+              - generic [ref=e2058]:
+                - generic [ref=e2059]: 总大纲
+                - heading "逆潮脊梁" [level=2] [ref=e2060]
+              - generic [ref=e2061]:
+                - generic [ref=e2062]:
+                  - generic [ref=e2063]: "来源:"
+                  - text: Project.outline
+                - generic [ref=e2064]:
+                  - generic [ref=e2065]: "更新:"
+                  - text: 05/06 14:38
+            - generic [ref=e2066]:
+              - combobox [ref=e2067]:
+                - option "05/16 11:16 · generic_longform · 89.0" [selected]
+              - button "发起评分" [ref=e2068] [cursor=pointer]
+              - button "Score all profiles" [ref=e2069] [cursor=pointer]
+          - generic [ref=e2071]:
+            - generic [ref=e2073]:
+              - generic [ref=e2074]:
+                - generic [ref=e2075]: Overall
+                - generic [ref=e2076]: "89.0"
+                - generic [ref=e2077]: pass
+              - generic [ref=e2078]:
+                - generic [ref=e2079]:
+                  - generic [ref=e2080]: 通用长篇
+                  - generic [ref=e2081]: multidimensional_scoring.rubric.v1
+                  - generic [ref=e2082]: 05/16 11:16
+                - paragraph [ref=e2083]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+                - button "Rewrite from report" [ref=e2085] [cursor=pointer]
+            - generic [ref=e2086]:
+              - generic [ref=e2087]:
+                - heading "Platform comparison" [level=3] [ref=e2088]
+                - generic [ref=e2089]: Project-internal scoring profiles, not official standards.
+              - generic [ref=e2091]:
+                - generic [ref=e2092]:
+                  - strong [ref=e2093]: generic_longform
+                  - generic [ref=e2094]: "89.0"
+                - paragraph [ref=e2097]: 《逆潮脊梁》具备很强的长篇项目支撑力：核心设定“工程建造求生+城邦路权博弈+灾厄文明制度重构”有辨识度，主角陆沉舟的个人洗罪、救妹、抗衡浮税盟与最终共承制度之间形成清晰递进。前两卷规划极其扎实，工程爽点、灾难倒计时、账册制度、材料阴谋、人物代价和卷末交接都能持续驱动剧情。主要风险在于后四卷目前只有目标级概述，细化程度远低于前两卷；同时设定、账册、工程术语和制度博弈密度很高，实际连载时需要控制信息负荷，避免男频长篇读者在爽点兑现前被复杂规则消耗。总体适合继续投入生成，建议优先补齐第3卷以后详细卷纲，并建立术语与制度信息的分层释放策略。
+            - generic [ref=e2098]:
+              - generic [ref=e2099]:
+                - heading "Chapter trend" [level=3] [ref=e2100]
+                - generic [ref=e2101]: Latest saved scores by chapter
+              - generic [ref=e2102]: No chapter trend points yet.
+            - generic [ref=e2103]:
+              - generic [ref=e2104]:
+                - heading "维度评分" [level=3] [ref=e2105]
+                - generic [ref=e2106]: 10 dimensions
+              - generic [ref=e2107]:
+                - generic [ref=e2108]:
+                  - generic [ref=e2109]:
+                    - generic [ref=e2110]:
+                      - strong [ref=e2111]: 核心设定强度
+                      - generic [ref=e2112]: premise_strength · weight 14 · high
+                    - generic [ref=e2113]:
+                      - button "Rewrite dimension" [ref=e2114] [cursor=pointer]
+                      - strong [ref=e2115]: "92.0"
+                  - generic [ref=e2118]:
+                    - generic [ref=e2119]:
+                      - generic [ref=e2120]: "evidence:"
+                      - text: logline明确为“背负塌桥害死三百人罪名的流放桥匠陆沉舟”，凭“承重眼”在十二年归潮前共建横贯七陆的生路，并把个人救世神话改造成万城共担制度。
+                    - generic [ref=e2121]:
+                      - generic [ref=e2122]: "reason:"
+                      - text: 核心钩子兼具罪名压迫、禁忌能力、工程建造、灾难倒计时、文明制度重构，辨识度高且不是单一外挂爽点。承重眼既能解决工程问题，又以盐化、失忆和喂养负海形成反噬，长期张力充足。
+                    - generic [ref=e2123]:
+                      - generic [ref=e2124]: "suggestion:"
+                      - text: 保持“工程奇观+责任分配”的独特性，后续宣传和开篇应优先突出塌桥罪名、承重眼代价、小归潮救亡桥三个最易理解的强钩子，避免一开始同时抛出七陆、垂海、负海、税权等过多概念。
+                - generic [ref=e2125]:
+                  - generic [ref=e2126]:
+                    - generic [ref=e2127]:
+                      - strong [ref=e2128]: 主线清晰度
+                      - generic [ref=e2129]: mainline_clarity · weight 12 · high
+                    - generic [ref=e2130]:
+                      - button "Rewrite dimension" [ref=e2131] [cursor=pointer]
+                      - strong [ref=e2132]: "90.0"
+                  - generic [ref=e2135]:
+                    - generic [ref=e2136]:
+                      - generic [ref=e2137]: "evidence:"
+                      - text: 总纲按黑脊救亡、盐风峡通路权、沧斗迁城、七陆会盟、天闸真相、最终归潮六阶段推进；第1卷和第2卷均拆出主线段、单元、章节分配和卷末交接。
+                    - generic [ref=e2138]:
+                      - generic [ref=e2139]: "reason:"
+                      - text: 主角目标从洗罪救妹到立工队、夺路权、迁城、会盟、揭真相、改造文明制度，路径清楚。前两卷尤其明确，单元目标、冲突、状态变化和卷末钩子都能支撑实际写作。后四卷目前只有目标级概述，主线清晰度在全书后半存在未细化风险。
+                    - generic [ref=e2140]:
+                      - generic [ref=e2141]: "suggestion:"
+                      - text: 优先补齐第3至第6卷的卷内主线段、关键反转、人物阶段变化和卷末交接，尤其是沧斗迁城如何承接盐风峡路权、七陆会盟如何从工程问题升级为政治制度问题。
+                - generic [ref=e2142]:
+                  - generic [ref=e2143]:
+                    - generic [ref=e2144]:
+                      - strong [ref=e2145]: 冲突引擎
+                      - generic [ref=e2146]: conflict_engine · weight 12 · high
+                    - generic [ref=e2147]:
+                      - button "Rewrite dimension" [ref=e2148] [cursor=pointer]
+                      - strong [ref=e2149]: "91.0"
+                  - generic [ref=e2152]:
+                    - generic [ref=e2153]:
+                      - generic [ref=e2154]: "evidence:"
+                      - text: 核心冲突被反复表述为“孤立能避免剥削但会逐个灭亡，连接能带来生存也会带来征服、债务和灾厄”；具体阻力包括归潮、浮税盟、活盐骨、账册封锁、城邦路权、静城教拒绝和负海真相。
+                    - generic [ref=e2155]:
+                      - generic [ref=e2156]: "reason:"
+                      - text: 冲突不是靠偶发反派袭击，而是由灾害周期、交通垄断、材料阴谋、制度合法性、群体信任和主角能力代价共同驱动，具有长篇持续发动能力。每一卷都能自然制造新的工程难题和制度难题。
+                    - generic [ref=e2157]:
+                      - generic [ref=e2158]: "suggestion:"
+                      - text: 实际写作中应持续让冲突落到具体选择上，例如救谁先过桥、哪段必须断、谁来赔付、谁有签押权，避免后期制度博弈抽象化。
+                - generic [ref=e2159]:
+                  - generic [ref=e2160]:
+                    - generic [ref=e2161]:
+                      - strong [ref=e2162]: 人物弧光
+                      - generic [ref=e2163]: character_arc · weight 10 · high
+                    - generic [ref=e2164]:
+                      - button "Rewrite dimension" [ref=e2165] [cursor=pointer]
+                      - strong [ref=e2166]: "87.0"
+                  - generic [ref=e2169]:
+                    - generic [ref=e2170]:
+                      - generic [ref=e2171]: "evidence:"
+                      - text: 陆沉舟从“只想洗清罪名、救出妹妹的技术匠人”变为工队首领、跨城工程战略家、七陆盟约制定者；曹钧、闻青栀、阿砾、辛白榫、孟鹤年等均有卷内目标、压力、选择和状态变化。
+                    - generic [ref=e2172]:
+                      - generic [ref=e2173]: "reason:"
+                      - text: 人物弧光设计扎实，尤其陆沉舟的“独自承重”到“制度共承”、闻青栀从逐利账师到新路权共创者、曹钧从匠班自保到共同授艺，都与主题高度一致。弱项是反派孟鹤年目前更偏制度压力源，个人情感维度和阶段性失败后的变化还可更丰富。
+                    - generic [ref=e2174]:
+                      - generic [ref=e2175]: "suggestion:"
+                      - text: 补强孟鹤年、高陆贵族、静城教等中后期对手的自洽价值观与个人代价，避免后期反派只承担制度阻力；同时给陆知微更多主动行动线，避免长期停留在被救目标。
+                - generic [ref=e2176]:
+                  - generic [ref=e2177]:
+                    - generic [ref=e2178]:
+                      - strong [ref=e2179]: 世界观参与度
+                      - generic [ref=e2180]: worldbuilding_integration · weight 10 · high
+                    - generic [ref=e2181]:
+                      - button "Rewrite dimension" [ref=e2182] [cursor=pointer]
+                      - strong [ref=e2183]: "92.0"
+                  - generic [ref=e2186]:
+                    - generic [ref=e2187]:
+                      - generic [ref=e2188]: "evidence:"
+                      - text: 归潮会冲刷记忆与契约，浮税盟控制桥税和灾价，活盐骨会吞誓扰力，盐风峡有周期性改向，垂海和负海构成终局真相。
+                    - generic [ref=e2189]:
+                      - generic [ref=e2190]: "reason:"
+                      - text: 世界观深度参与剧情选择，不是背景装饰。灾害规则决定工程方案，税权规则决定通行合法性，记忆与契约冲刷决定证据稀缺，活盐骨决定旧案和技术路线，最终负海真相反转整个逆潮脊梁工程。
+                    - generic [ref=e2191]:
+                      - generic [ref=e2192]: "suggestion:"
+                      - text: 设定密度很高，连载时需要采用“场景先行、规则后置”的释放方式：先让读者看到桥断、人死、账被冻结，再解释规则，避免说明性堆叠。
+                - generic [ref=e2193]:
+                  - generic [ref=e2194]:
+                    - generic [ref=e2195]:
+                      - strong [ref=e2196]: 伏笔与回收设计
+                      - generic [ref=e2197]: payoff_design · weight 9 · high
+                    - generic [ref=e2198]:
+                      - button "Rewrite dimension" [ref=e2199] [cursor=pointer]
+                      - strong [ref=e2200]: "88.0"
+                  - generic [ref=e2203]:
+                    - generic [ref=e2204]:
+                      - generic [ref=e2205]: "evidence:"
+                      - text: 第1卷有承重眼盐化、活盐骨替材、账册缺页、陆知微压印、可控断裂、三册合一、罗嵩供词被潮水冲坏等伏笔；第2卷有盐风三响、补册伪页、旧锚孔、活盐骨吞誓、空白赔付栏等回收计划。
+                    - generic [ref=e2206]:
+                      - generic [ref=e2207]: "reason:"
+                      - text: 伏笔对象、出现范围和回收方式都较清楚，且多数伏笔同时服务工程、人物和制度三层效果。可控断裂从被嘲笑到救人，补册伪页从细节异常到公开反压，设计成熟。风险在于后四卷伏笔回收网尚未充分展开，终局大反转需要更早、更隐蔽但公平的铺垫。
+                    - generic [ref=e2208]:
+                      - generic [ref=e2209]: "suggestion:"
+                      - text: 为第3至第6卷建立同等粒度的伏笔表，特别是负海、天闸维护者、承重眼责任器官、单一脊梁变食道这些终局信息，需要在前中期以工程异常和契约异常逐步铺垫。
+                - generic [ref=e2210]:
+                  - generic [ref=e2211]:
+                    - generic [ref=e2212]:
+                      - strong [ref=e2213]: 市场钩子
+                      - generic [ref=e2214]: market_hook · weight 9 · medium
+                    - generic [ref=e2215]:
+                      - button "Rewrite dimension" [ref=e2216] [cursor=pointer]
+                      - strong [ref=e2217]: "84.0"
+                  - generic [ref=e2220]:
+                    - generic [ref=e2221]:
+                      - generic [ref=e2222]: "evidence:"
+                      - text: 类型标注为“异世工程建造 / 迁徙求生 / 城邦外交博弈 / 男频长篇奇幻”；爽点包括修逃生桥、夺通路权、迁移低城、七陆会盟、最终活承网。
+                    - generic [ref=e2223]:
+                      - generic [ref=e2224]: "reason:"
+                      - text: 工程建造与灾难求生的差异化强，主角有罪名、妹妹、禁忌能力、追捕令等强钩子，适合形成男频长篇的阶段性目标。但相比常规升级打怪，账册、税权、制度赔付等卖点更偏硬核，可能降低部分爽文读者的即时进入门槛。
+                    - generic [ref=e2225]:
+                      - generic [ref=e2226]: "suggestion:"
+                      - text: 开篇和章节标题应强化可视化爽点与生死压力，例如塌桥、潮落、断梁、救人、追捕，而把账册制度作为胜利后的反转爽点逐步推出。
+                - generic [ref=e2227]:
+                  - generic [ref=e2228]:
+                    - generic [ref=e2229]:
+                      - strong [ref=e2230]: 类型期待匹配
+                      - generic [ref=e2231]: genre_expectation_fit · weight 8 · high
+                    - generic [ref=e2232]:
+                      - button "Rewrite dimension" [ref=e2233] [cursor=pointer]
+                      - strong [ref=e2234]: "86.0"
+                  - generic [ref=e2237]:
+                    - generic [ref=e2238]:
+                      - generic [ref=e2239]: "evidence:"
+                      - text: 前两卷均有60章规划，包含灾难高潮、技术竞斗、反派压迫、队伍建设、资源获取、卷末升级；主角能力成长与组织扩张同步推进。
+                    - generic [ref=e2240]:
+                      - generic [ref=e2241]: "reason:"
+                      - text: 符合男频长篇奇幻对强设定、持续目标、升级扩张、反派压迫和阶段胜利的需求，同时有工程建造的类型新鲜感。代价型胜利和厚重制度博弈增强质感，但热血爽感需要在实际章节中保持足够频率。
+                    - generic [ref=e2242]:
+                      - generic [ref=e2243]: "suggestion:"
+                      - text: 每个中段单元都应有明确的小爽点或小胜利，如救下一批人、拆穿一页伪账、完成一次试载、迫使商旅押货，避免连续多章只讨论规则和困境。
+                - generic [ref=e2244]:
+                  - generic [ref=e2245]:
+                    - generic [ref=e2246]:
+                      - strong [ref=e2247]: 平台综合适配
+                      - generic [ref=e2248]: platform_fit · weight 8 · high
+                    - generic [ref=e2249]:
+                      - button "Rewrite dimension" [ref=e2250] [cursor=pointer]
+                      - strong [ref=e2251]: "88.0"
+                  - generic [ref=e2254]:
+                    - generic [ref=e2255]:
+                      - generic [ref=e2256]: "evidence:"
+                      - text: 平台画像强调长线主线、人物弧光、连续性和可写性；项目提供总纲、故事圣经、卷纲、单元、章节分配、支线、伏笔和连续性锚点。
+                    - generic [ref=e2257]:
+                      - generic [ref=e2258]: "reason:"
+                      - text: 在通用长篇维度上非常适配：主线长、人物弧光清楚、连续性锚点密集、前两卷可写性强。故事圣经中已积累大量规则与物件，说明项目具备持续维护连载一致性的基础。主要不足是后半部规划粒度断层。
+                    - generic [ref=e2259]:
+                      - generic [ref=e2260]: "suggestion:"
+                      - text: 继续生成前，应先确定全书卷数、每卷预计字数和第3卷详细结构，防止前两卷高度细化而后续扩张失衡。
+                - generic [ref=e2261]:
+                  - generic [ref=e2262]:
+                    - generic [ref=e2263]:
+                      - strong [ref=e2264]: 长篇可持续性
+                      - generic [ref=e2265]: longform_sustainability · weight 8 · high
+                    - generic [ref=e2266]:
+                      - button "Rewrite dimension" [ref=e2267] [cursor=pointer]
+                      - strong [ref=e2268]: "89.0"
+                  - generic [ref=e2271]:
+                    - generic [ref=e2272]:
+                      - generic [ref=e2273]: "evidence:"
+                      - text: 全书从黑脊流放营、盐风峡、沧斗低城、七陆会盟、天闸遗址到最终归潮，冲突层级不断扩大；主角从个人洗罪到文明共承制度。
+                    - generic [ref=e2274]:
+                      - generic [ref=e2275]: "reason:"
+                      - text: 项目拥有充足的空间扩展、势力升级、工程升级和主题升级。每个阶段都能提供新地形、新制度、新工程、新对手和新代价，长篇续航良好。扣分主要来自后四卷尚未细化到与前两卷相同的可执行程度，且设定复杂度需要严控。
+                    - generic [ref=e2276]:
+                      - generic [ref=e2277]: "suggestion:"
+                      - text: 第3卷应尽快做成与前两卷同等细度，因为“迁城”是从修路到文明工程的关键跃迁；如果这一卷承接扎实，后续七陆会盟和终局制度重构才会可信。
+            - generic [ref=e2278]:
+              - generic [ref=e2279]:
+                - generic [ref=e2280]:
+                  - heading "Issues" [level=3] [ref=e2281]
+                  - generic [ref=e2283]: "3"
+                - generic [ref=e2284]:
+                  - generic [ref=e2285]:
+                    - generic [ref=e2286]:
+                      - generic [ref=e2287] [cursor=pointer]:
+                        - checkbox "warning mainline_clarity targetSnapshot.content.project.volumes[2-5]" [ref=e2288]
+                        - generic [ref=e2289]: warning
+                        - strong [ref=e2290]: mainline_clarity
+                        - generic [ref=e2291]: targetSnapshot.content.project.volumes[2-5]
+                      - 'button "Rewrite issue #1" [ref=e2292] [cursor=pointer]'
+                    - generic [ref=e2293]:
+                      - generic [ref=e2294]: "evidence:"
+                      - text: 第3卷至第6卷仅有标题、objective和很少章节数，synopsis为空或narrativePlan为空；相比第1、2卷缺少主线段、单元、支线、伏笔和章节分配。
+                    - generic [ref=e2295]:
+                      - generic [ref=e2296]: "reason:"
+                      - text: 后半部是全书主题升级和终局反转所在，目前可写性明显低于前两卷，可能导致长篇中后期扩张失控。
+                    - generic [ref=e2297]:
+                      - generic [ref=e2298]: "suggestion:"
+                      - text: 优先补齐第3卷《沧斗迁城》的完整卷纲，再为第4至第6卷建立至少主线段、关键反转、人物状态变化和伏笔回收表。
+                  - generic [ref=e2299]:
+                    - generic [ref=e2300]:
+                      - generic [ref=e2301] [cursor=pointer]:
+                        - checkbox "warning market_hook targetSnapshot.content.project.theme / synopsis / volumes" [ref=e2302]
+                        - generic [ref=e2303]: warning
+                        - strong [ref=e2304]: market_hook
+                        - generic [ref=e2305]: targetSnapshot.content.project.theme / synopsis / volumes
+                      - 'button "Rewrite issue #2" [ref=e2306] [cursor=pointer]'
+                    - generic [ref=e2307]:
+                      - generic [ref=e2308]: "evidence:"
+                      - text: 项目大量使用桥税、货契、补册、分险账、验责、路权账、共同账户等制度设定，并且前两卷规划中制度博弈占比很高。
+                    - generic [ref=e2309]:
+                      - generic [ref=e2310]: "reason:"
+                      - text: 制度复杂性是项目特色，但如果信息释放过密，会削弱男频读者期待的即时爽点和情绪推进。
+                    - generic [ref=e2311]:
+                      - generic [ref=e2312]: "suggestion:"
+                      - text: 章节执行时用灾难现场、工程动作和人物选择承载制度信息，避免集中解释；每次引入新账册或规则，都配套一个明确的生死后果或爽点回收。
+                  - generic [ref=e2313]:
+                    - generic [ref=e2314]:
+                      - generic [ref=e2315] [cursor=pointer]:
+                        - checkbox "info character_arc targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan" [ref=e2316]
+                        - generic [ref=e2317]: info
+                        - strong [ref=e2318]: character_arc
+                        - generic [ref=e2319]: targetSnapshot.content.project.characterPlan / volumes[0-1].narrativePlan.characterPlan
+                      - 'button "Rewrite issue #3" [ref=e2320] [cursor=pointer]'
+                    - generic [ref=e2321]:
+                      - generic [ref=e2322]: "evidence:"
+                      - text: 孟鹤年在前两卷主要通过税栈、账册、桥位、人质、封存令和冻结令施压，个人动机与情感代价呈现较少。
+                    - generic [ref=e2323]:
+                      - generic [ref=e2324]: "reason:"
+                      - text: 制度型反派有效，但长篇后期需要更强的人格化对抗，否则主角与反派的情绪张力可能不如工程和制度冲突。
+                    - generic [ref=e2325]:
+                      - generic [ref=e2326]: "suggestion:"
+                      - text: 后续规划中补充孟鹤年或更高层反派的具体价值观、恐惧、利益绑定和阶段性反击代价，但不要削弱其制度压迫属性。
+              - generic [ref=e2327]:
+                - heading "Revision Priorities" [level=3] [ref=e2328]
+                - list [ref=e2329]:
+                  - listitem [ref=e2330]:
+                    - text: 补齐第3卷《沧斗迁城》的详细卷纲，使其成为从“修路夺权”到“迁城救民”的可信跃迁。
+                    - button "Rewrite" [ref=e2331] [cursor=pointer]
+                  - listitem [ref=e2332]:
+                    - text: 为第4至第6卷建立主线段、关键反转、人物弧光、伏笔回收和卷末交接，降低后半部规划断层。
+                    - button "Rewrite" [ref=e2333] [cursor=pointer]
+                  - listitem [ref=e2334]:
+                    - text: 制定设定信息释放策略，控制账册、税权、工程术语的单章密度。
+                    - button "Rewrite" [ref=e2335] [cursor=pointer]
+                  - listitem [ref=e2336]:
+                    - text: 强化陆知微的主动性线索和中后期行动价值，避免长期只作为救援目标。
+                    - button "Rewrite" [ref=e2337] [cursor=pointer]
+                  - listitem [ref=e2338]:
+                    - text: 补强孟鹤年及后续制度反派的人格化动机和阶段变化。
+                    - button "Rewrite" [ref=e2339] [cursor=pointer]
+                  - listitem [ref=e2340]:
+                    - text: 保持每个工程单元都有可视化动作爽点、明确生死代价和制度回收，避免主题表达压过剧情推进。
+                    - button "Rewrite" [ref=e2341] [cursor=pointer]
+    - button "Agent 工作台" [active] [ref=e2342]:
+      - generic: 🧠
+    - generic [ref=e2344]:
+      - generic [ref=e2345]:
+        - generic [ref=e2346]:
+          - text: Agent 工作台
+          - generic [ref=e2347]: idle
+        - generic [ref=e2349]:
+          - button "新会话" [ref=e2350] [cursor=pointer]:
+            - generic [ref=e2351]: ＋
+            - text: 新会话
+          - radiogroup "Agent 执行模式" [ref=e2352]:
+            - radio "Plan" [checked] [ref=e2353] [cursor=pointer]
+            - radio "Act" [ref=e2354] [cursor=pointer]
+          - button "关闭" [ref=e2355] [cursor=pointer]: ✕
+      - generic [ref=e2356]:
+        - button "任务" [ref=e2357] [cursor=pointer]
+        - button "执行窗口" [ref=e2358] [cursor=pointer]
+        - button "历史" [ref=e2359] [cursor=pointer]
+      - generic "Agent 创作聊天框" [ref=e2363]:
+        - generic [ref=e2364]:
+          - generic [ref=e2366]: 🧠
+          - generic [ref=e2367]:
+            - generic [ref=e2368]: Agent
+            - paragraph [ref=e2369]: 把写作目标像聊天一样发给我。我会先整理可审阅计划，再按你的确认执行。
+        - generic [ref=e2372]:
+          - generic [ref=e2374]: 创作指令
+          - generic "目标产物" [ref=e2375]:
+            - generic [ref=e2376]:
+              - generic [ref=e2377]: 目标产物
+              - button "全套" [ref=e2378] [cursor=pointer]
+            - generic "导入预览模式" [ref=e2379]:
+              - button "自动" [pressed] [ref=e2380] [cursor=pointer]
+              - button "快速" [ref=e2381] [cursor=pointer]
+              - button "深度" [ref=e2382] [cursor=pointer]
+            - generic [ref=e2383]:
+              - button "剧情大纲" [ref=e2384] [cursor=pointer]:
+                - generic [ref=e2386]: 剧情大纲
+              - button "角色与人设" [ref=e2387] [cursor=pointer]:
+                - generic [ref=e2389]: 角色与人设
+              - button "世界设定" [ref=e2390] [cursor=pointer]:
+                - generic [ref=e2392]: 世界设定
+              - button "写作规则" [ref=e2393] [cursor=pointer]:
+                - generic [ref=e2395]: 写作规则
+              - button "项目资料" [ref=e2396] [cursor=pointer]:
+                - generic [ref=e2398]: 项目资料
+          - textbox "创作指令" [ref=e2399]:
+            - /placeholder: 例如：帮我写第 2 卷第一章内容，目标 5000 字…
+          - generic [ref=e2400]:
+            - generic [ref=e2401]:
+              - generic [ref=e2402]: Enter
+              - text: 发送 ·
+              - generic [ref=e2403]: Shift+Enter
+              - text: 换行
+            - generic [ref=e2404]:
+              - button "导入创意文档" [ref=e2405] [cursor=pointer]: 📄 导入创意文档
+              - button "发送创作指令并生成计划" [disabled] [ref=e2406]: 发送
+  - alert [ref=e37]

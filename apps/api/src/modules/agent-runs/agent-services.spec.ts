@@ -8813,6 +8813,59 @@ test('BuildImportBriefTool 生成只读导入简报并规范化字段', async ()
   assert.equal(receivedOptions?.appStep, 'agent_import_brief');
 });
 
+test('build_import_brief globalBrief wrapper can be repaired by LLM', async () => {
+  const calls: Array<{ messages: Array<{ role: string; content: string }>; options: Record<string, unknown> }> = [];
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>, options: Record<string, unknown>) {
+      calls.push({ messages, options });
+      return {
+        data: calls.length === 1
+          ? {
+              globalBrief: {
+                corePremise: 'Fog archive memories are rewritten by missing records.',
+                centralMainline: { oneSentence: 'The archivist investigates a death record that should not exist.' },
+                coreSettingEvidence: { archive: 'Fog archive preserves missing ledgers.' },
+                keyCharactersEvidence: { Mira: { role: 'archivist' } },
+                worldRules: { memory: 'Records can rewrite memory.' },
+                themeAndTone: { primaryThemes: ['memory and truth'], toneKeywords: ['quiet', 'suspense'] },
+                sourceRisksAndAmbiguities: { timeline: 'Old file timeline needs review.' },
+              },
+            }
+          : {
+              mainline: 'The archivist investigates a death record that should not exist.',
+              coreSettings: ['Fog archive preserves missing ledgers.'],
+              keyCharacters: ['Mira'],
+              worldRules: ['Records can rewrite memory.'],
+              theme: 'memory and truth',
+              tone: 'quiet suspense',
+              risks: ['Old file timeline needs review.'],
+            },
+        result: { model: `mock-import-brief-global-${calls.length}` },
+      };
+    },
+  };
+  const tool = new BuildImportBriefTool(llm as never);
+  const output = await tool.run(
+    {
+      analysis: {
+        sourceText: 'The archivist investigates a death record that should not exist.',
+        length: 64,
+        paragraphs: ['The archivist investigates a death record that should not exist.'],
+        keywords: ['archive'],
+      },
+      instruction: 'Import outline only',
+      requestedAssetTypes: ['outline'],
+    },
+    { agentRunId: 'run-import-brief-global-wrapper', projectId: 'p1', mode: 'plan', approved: false, outputs: {}, policy: {} },
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.jsonMode, true);
+  assert.match(calls[1].messages[1].content, /globalBrief/);
+  assert.equal(output.mainline, 'The archivist investigates a death record that should not exist.');
+  assert.deepEqual(output.requestedAssetTypes, ['outline']);
+});
+
 test('build_import_brief mainline 包装错误可由 LLM 修复', async () => {
   const calls: Array<{ messages: Array<{ role: string; content: string }>; options: Record<string, unknown> }> = [];
   const llm = {

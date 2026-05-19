@@ -25,15 +25,16 @@ import { PacingPanel } from '../components/PacingPanel';
 import { PlotMechanismPanel } from '../components/PlotMechanismPanel';
 import { QualityReportPanel } from '../components/QualityReportPanel';
 import { ScoringCenterPanel } from '../components/ScoringCenterPanel';
+import { UserGuidePanel } from '../components/UserGuidePanel';
 import { AgentFloatingOrb } from '../components/agent/AgentFloatingOrb';
 import { AgentWorkspace } from '../components/agent/AgentWorkspace';
 import { AgentPageContext } from '../hooks/useAgentRun';
 import type { PassageAgentContext } from '../components/editor/passageSelection';
 
-type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config';
+type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config' | 'guide';
 
 const WORKSPACE_STATE_STORAGE_KEY = 'ai-novel:workspace-state';
-const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'creative-profile', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config'];
+const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'creative-profile', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config', 'guide'];
 
 type WorkspaceState = {
   activeView: ActiveView;
@@ -257,6 +258,11 @@ export default function HomePage() {
     setActiveView('llm-config');
   }, []);
 
+  /** Navigate to the user operation guide */
+  const handleNavigateToGuide = useCallback(() => {
+    setActiveView('guide');
+  }, []);
+
   const handleSelectVolume = useCallback((volumeId: string) => {
     setSelectedVolumeId(volumeId);
     setActiveView('volumes');
@@ -344,6 +350,7 @@ export default function HomePage() {
         onNavigateToGenerate={handleNavigateToGenerate}
         onNavigateToAgent={handleNavigateToAgent}
         onNavigateToLlmConfig={handleNavigateToLlmConfig}
+        onNavigateToGuide={handleNavigateToGuide}
         onSelectVolume={handleSelectVolume}
         onDeleteChapters={data.deleteChapters}
       />
@@ -353,6 +360,15 @@ export default function HomePage() {
         {/* LLM config is global — renders without requiring a project */}
         {activeView === 'llm-config' ? (
           <LlmProviderPanel />
+        ) : activeView === 'guide' ? (
+          <UserGuidePanel
+            hasProject={hasProject}
+            onNavigateToProjects={handleNavigateToProjects}
+            onNavigateToAgent={handleNavigateToAgent}
+            onNavigateToVolumes={handleNavigateToVolumes}
+            onNavigateToGenerate={handleNavigateToGenerate}
+            onNavigateToLlmConfig={handleNavigateToLlmConfig}
+          />
         ) : activeView === 'projects' || !hasProject ? (
           <ProjectManagementPanel
             projects={data.projects}
