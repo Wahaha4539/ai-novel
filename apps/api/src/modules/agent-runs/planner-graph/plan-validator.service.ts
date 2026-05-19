@@ -91,6 +91,7 @@ export class PlanValidatorService {
     if (!plan) return;
     this.assertBundleTools(plan, input.selectedBundle);
     this.assertPlatformPlanningProfileKeys(plan);
+    this.assertTargetArtifactPersistence(plan);
     this.assertVolumeCharacterCandidateSelection(plan);
     this.assertVolumeCharacterCandidateOutlinePersistence(plan);
     this.assertRouteBoundaries(plan, input.route, input.context);
@@ -101,6 +102,7 @@ export class PlanValidatorService {
     this.assertBundleTools(input.plan, input.selectedBundle, { allowPlannerInjectedQualityTools: true });
     this.assertWriteApproval(input.plan);
     this.assertPlatformPlanningProfileKeys(input.plan);
+    this.assertTargetArtifactPersistence(input.plan);
     this.assertVolumeCharacterCandidateSelection(input.plan);
     this.assertVolumeCharacterCandidateOutlinePersistence(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
@@ -131,6 +133,14 @@ export class PlanValidatorService {
   private assertWriteApproval(plan: AgentPlanSpec): void {
     const unsafe = plan.steps.filter((step) => (WRITE_TOOL_NAMES.has(step.tool) || step.tool.startsWith('persist_')) && !step.requiresApproval);
     if (unsafe.length) throw new Error(`PlanValidator blocked write tools without approval: ${unsafe.map((step) => step.tool).join(', ')}`);
+  }
+
+  private assertTargetArtifactPersistence(plan: AgentPlanSpec): void {
+    if (!this.nonEmptyStringArray(plan.targetArtifacts).includes('characterAssets')) return;
+    const hasCharacterPersist = plan.steps.some((step) => step.tool === PERSIST_VOLUME_CHARACTER_CANDIDATES_TOOL);
+    if (!hasCharacterPersist) {
+      throw new Error('PlanValidator blocked targetArtifacts=characterAssets without persist_volume_character_candidates.');
+    }
   }
 
   private assertVolumeCharacterCandidateSelection(plan: AgentPlanSpec): void {
@@ -790,6 +800,7 @@ export class PlanValidatorService {
     });
     if (!steps.length) return undefined;
     return {
+      targetArtifacts: this.nonEmptyStringArray(record.targetArtifacts),
       taskType: typeof record.taskType === 'string' ? record.taskType : 'raw',
       summary: typeof record.summary === 'string' ? record.summary : 'raw plan',
       assumptions: [],

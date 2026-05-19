@@ -47,6 +47,7 @@ export interface AgentPlanSpec {
   schemaVersion?: 2;
   understanding?: string;
   userGoal?: string;
+  targetArtifacts?: string[];
   taskType: string;
   confidence?: number;
   summary: string;
@@ -139,6 +140,17 @@ const CHAPTER_QUALITY_PIPELINE_TOOL_NAMES = [
   'review_memory',
 ];
 const AGENT_PLANNER_GRAPH_ENABLED = 'AGENT_PLANNER_GRAPH_ENABLED';
+const ALLOWED_TARGET_ARTIFACTS = new Set([
+  'volumeOutline',
+  'storyUnitPlan',
+  'chapterOutline',
+  'characterAssets',
+  'chapterDraft',
+  'sceneCards',
+  'timelineEvents',
+  'storyBible',
+  'projectAssets',
+]);
 const MERGE_PREVIEW_ARG_BY_ASSET_TYPE: Record<ImportAssetType, string> = {
   projectProfile: 'projectProfilePreview',
   outline: 'outlinePreview',
@@ -493,16 +505,17 @@ export class AgentPlannerService {
           'editor_passage_agent 选区任务默认只改选区，不得误规划为整章 rewrite_chapter 或整章 polish_chapter；只有用户明确说“整章润色 / 整章重写 / 全章重写 / 不沿用旧稿重写整章”时，才转向整章工具。',
           '如果 editor_passage_agent 缺少 selectedRange、selectedText、currentDraftId 或 currentDraftVersion，不要编造选区参数；改用非 passage 的 revision 路线，或在 missingInfo 中要求重新选择。',
           '如果 agentContext.session.guided.currentStep 存在，说明用户正在创作引导页；当前步骤问答优先选择 guided_step_consultation，当前步骤生成优先选择 guided_step_generate，确认保存/写入优先选择 guided_step_finalize，不要误判成普通章节正文写作。',
-          '用户只要求“卷大纲 / 第 N 卷的大纲 / 重写某卷大纲”，且没有明确说单元故事、章节细纲、拆成 N 章、章节规划或 Chapter.craftBrief 时，选择 outline_design，但只编排 inspect_project_context -> generate_volume_outline_preview -> persist_volume_outline；卷纲必须一并生成/刷新 characterPlan.newCharacterCandidates 作为重要新增角色候选，但不要自动追加 persist_volume_character_candidates；不要生成章节细纲。',
-          '用户明确说“增加角色 / 扩充角色 / 角色太少 / 角色不够 / 撑不起整本书 / 扩充角色阵容”等角色扩充目标时，选择 outline_design；如果没有同时要求章节细纲，则用卷纲链路生成/刷新卷级 characterPlan.newCharacterCandidates；如果同时要求章节细纲，则先 generate_volume_outline_preview 刷新角色候选和卷级规划，再 generate_story_units_preview，随后逐章 generate_chapter_outline_preview 并把 volumeOutline/storyUnitPlan 传入每个单章步骤。',
-          '用户要求“单元故事 / 支线故事 / 人物登场 / 人物情感 / 背景故事 / 丰富单元分类”时选择 outline_design，并编排 inspect_project_context -> generate_story_units_preview -> persist_story_units；只有用户明确要求同时重写/更新卷大纲时，才额外加入 persist_volume_outline；persist_volume_character_candidates 仍只在用户明确要求保存全部或选定候选角色时使用。',
-          '用户要求“章节细纲 / 第 N 卷章节细纲 / 章节规划 / 重写章节细纲 / 重新生成章节细纲”，且没有明确说重写卷纲、重新拆成 N 章、改变章数或从头规划时，选择 outline_design，并优先承接 inspect_project_context 中已有 Volume.narrativePlan/storyUnitPlan；无论 chapterCount 多大，都使用 generate_chapter_outline_preview（每章一个步骤）-> merge_chapter_outline_previews -> persist_outline；不要追加末尾 validate_outline，不要重新生成卷大纲或单元故事。',
+          'Planner 必须先用 targetArtifacts 结构化表达用户真正要交付的资产，例如 volumeOutline、storyUnitPlan、chapterOutline、characterAssets、chapterDraft、sceneCards、timelineEvents、storyBible、projectAssets。targetArtifacts 由 LLM 根据完整上下文判断；不要让后端关键词、正则或固定短语替你判断。',
+          'outline_design 中，如果 targetArtifacts 只包含 volumeOutline，则编排 inspect_project_context -> generate_volume_outline_preview -> persist_volume_outline；卷纲预览可以包含 characterPlan.newCharacterCandidates，但不要因为存在候选就自动写正式 Character。',
+          'outline_design 中，如果 targetArtifacts 包含 storyUnitPlan，则编排 generate_story_units_preview -> persist_story_units；如果本次 storyUnitPlan 需要承接刚生成的卷级角色候选或卷级规划，则先生成并持久化同一份 volumeOutline。',
+          'outline_design 中，如果 targetArtifacts 包含 chapterOutline，则使用 generate_chapter_outline_preview（每章一个步骤）-> merge_chapter_outline_previews -> persist_outline；不要追加末尾 validate_outline，不要使用批次章节细纲工具。',
+          'outline_design 中，如果 targetArtifacts 包含 characterAssets，则必须把角色候选来源写清楚：候选来自 generate_volume_outline_preview 时，先 persist_volume_outline，再 persist_volume_character_candidates；候选来自 merge_chapter_outline_previews 时，先 persist_outline，再 persist_volume_character_candidates。persist_volume_character_candidates.args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。',
           ...PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE,
           'HIGHER PRIORITY chapter-outline scope rule: “重写第一卷的章节细纲 / 重写章节细纲 / 重新生成章节细纲” means replace chapter outlines only. It does not mean “重写卷纲”, “重新拆分章节结构”, “重写单元故事”, or “改变章数”.',
-          '用户明确要求“重写卷纲 / 重写卷细纲 / 从头规划卷细纲 / 重新拆成 N 章 / 改变章节数 / 重新规划章数 / 重新划分单元故事”时选择 outline_design，并先重建 generate_volume_outline_preview -> generate_story_units_preview；然后逐章使用 generate_chapter_outline_preview（每章一个步骤）-> merge_chapter_outline_previews -> persist_outline；若完整 outline_preview 中含 newCharacterCandidates 且工具可用，也不要自动追加 persist_volume_character_candidates，除非用户明确要求保存候选角色；不要追加末尾 validate_outline，不要误判为 write_chapter。',
+          '当一个 outline_design 同时包含多个 targetArtifacts 时，按依赖顺序编排：上游卷级规划先于单元故事，单元故事先于章节细纲，产生候选的大纲写入先于正式角色写入；不要把写正文任务误判为大纲任务，也不要把大纲任务误判为写正文。',
           '凡是规划 split_volume_to_chapters 且能确定 chapterCount=N，必须显式返回 N 个 generate_chapter_outline_preview 步骤，chapterNo 从 1 到 N 连续；merge_chapter_outline_previews.args.previews 必须按顺序包含这 N 个步骤的输出引用。不要省略为“批量生成”或等待后端展开。',
           'CURRENT chapter-outline rule: use the single-chapter chain for long chapter outlines too. Do not use segment_chapter_outline_batches, generate_chapter_outline_batch_preview, or merge_chapter_outline_batch_previews in planner-generated chapter-outline plans; dense craftBrief JSON must stay one chapter per LLM call.',
-          'HIGHER PRIORITY character-candidate rule: do not add persist_volume_character_candidates to ordinary volume-outline or chapter-outline plans. A merged outline preview may carry volume.characterPlan.newCharacterCandidates inside narrativePlan; writing those candidates to the official Character table is a separate explicit approval task. Only call persist_volume_character_candidates if the user explicitly asks to save all or selected volume candidates, and then args must include approveAll=true or approvedCandidateIds/approvedCandidateNames. If the candidates come from generate_volume_outline_preview, persist the same preview with persist_volume_outline before persist_volume_character_candidates; if they come from merge_chapter_outline_previews, persist the same preview with persist_outline first.',
+          'HIGHER PRIORITY character-candidate rule: do not add persist_volume_character_candidates just because an outline preview contains newCharacterCandidates. Only add it when your structured targetArtifacts includes characterAssets or the user-selected structured context requests candidate persistence. If candidates come from generate_volume_outline_preview, persist the same preview with persist_volume_outline before persist_volume_character_candidates; if they come from merge_chapter_outline_previews, persist the same preview with persist_outline first.',
           'For single-chapter outline steps, chapter 2 and later should pass previousChapter from the immediately preceding generate_chapter_outline_preview output. The tool also collects earlier generated chapters from the same storyUnit via ToolContext.outputs and includes them in the prompt as previousUnitChapters, so do not try to collapse multiple chapters into one LLM call.',
           'If target chapterCount=N differs from the target volume chapterCount in inspect_project_context, first rebuild upstream planning: generate_volume_outline_preview(chapterCount=N) -> generate_story_units_preview(volumeOutline={{steps.X.output.volume}}, chapterCount=N), then pass that same volumeOutline and storyUnitPlan into every generate_chapter_outline_preview step and merge_chapter_outline_previews. This is a deterministic plan consistency requirement, not a creative-content judgment.',
           '章节细纲目标章数只能来自结构化计划字段或 agentContext.volumes[].chapterCount：普通请求默认使用已审批 Volume.chapterCount 和 Volume.narrativePlan.storyUnitPlan；只有用户明确要求重拆/改成 N 章/重新规划章数时，才在结构化 args.chapterCount=N 中表达，并先重建卷纲和 storyUnitPlan。routeDecision.routeHints.contextChapterCount 只是上下文提示，不是压过计划的权威值。',
@@ -530,8 +543,15 @@ export class AgentPlannerService {
               multi_chapter_write: '连续生成多章正文，例如接下来三章、第 1-5 章、多个指定章节；应优先使用 write_chapter_series，不要展开多个 write_chapter。默认设置 qualityPipeline=full，除非用户明确要求只要草稿。',
               chapter_polish: '润色、局部修改、改稿、优化文风、去 AI 味；不用于从头重写章节。',
               chapter_passage_revision: '当上下文来自 editor_passage_agent，且有 selectedText、selectedRange、currentDraftId、currentDraftVersion 时，使用 revise_chapter_passage_preview -> apply_chapter_passage_revision，只修改当前选区。可处理选区润色、压缩节奏、调整角色口吻、降低解释感、保留事实重写表达。若 context.session.passageRevision.previewId / previousReplacementText 存在，说明这是基于上一版 preview 的连续反馈；应继续沿用同一选区，并把 previousPreview 透传给 revise_chapter_passage_preview.context.previousPreview，支持“保留第二句，其他重写”等指令。不要误用 polish_chapter 或 rewrite_chapter；只有用户明确要求整章润色/整章重写时，才改走整章工具。若 selectedRange 或 currentDraftId 缺失，不要调用 passage 工具。',
-              outline_design: '设计大纲。若用户只说卷大纲/第N卷的大纲/重写某卷大纲，且未要求单元故事、章节细纲、拆成N章、章节规划或 Chapter.craftBrief，只使用 generate_volume_outline_preview，审批写入使用 persist_volume_outline，不要生成章节细纲；卷纲必须一并生成/刷新 characterPlan.newCharacterCandidates 作为重要新增角色候选，但只有用户明确要求保存候选角色时才追加 persist_volume_character_candidates。若用户明确说增加角色、扩充角色、角色太少、角色不够、撑不起整本书或扩充角色阵容，应把它视为卷级角色规划任务：没有章节细纲目标时走卷纲链路；同时有章节细纲目标时，先 generate_volume_outline_preview 刷新角色候选，再 generate_story_units_preview 分配角色功能，然后逐章 generate_chapter_outline_preview 并把上游 volumeOutline/storyUnitPlan 传入每章。若用户要求单元故事、支线故事、人物登场、人物情感、背景故事或丰富单元分类，应使用 generate_story_units_preview，审批写入只使用 persist_story_units；generate_volume_outline_preview 若只是给单元故事提供上游卷纲参考，不要写入 persist_volume_outline，除非用户明确要求同时更新卷大纲。若用户只要求章节细纲/第N卷章节细纲/章节规划/重写章节细纲/重新生成章节细纲，且没有明确要求重写卷纲、重新拆成N章、改变章数、从头规划或扩充角色，应承接 inspect_project_context 中已有 Volume.narrativePlan/storyUnitPlan，直接使用 generate_chapter_outline_preview 为每一章生成可见 Tool 调用，再 merge_chapter_outline_previews；不要重新生成卷大纲或单元故事。“重写第一卷的章节细纲”只替换章节细纲，不代表重建卷纲或单元故事。若用户明确要求重写卷纲、重写卷细纲、从头规划卷细纲、重新拆成 N 章、改变章节数、重新规划章数、重新划分单元故事或扩充角色，应先使用 generate_volume_outline_preview 生成卷大纲，再用 generate_story_units_preview 生成单元故事计划，然后逐章生成；审批写入使用 persist_outline；不要误判为写正文。',
-              outline_chapter_batching: 'For long chapter-outline work (chapterCount > 12, especially 60 chapters), do not use segmented batch tools. Ordinary chapter-outline rewrites use inspect_project_context -> one visible generate_chapter_outline_preview step per chapter -> merge_chapter_outline_previews -> persist_outline, reusing the target volume narrativePlan/storyUnitPlan from context. Only insert generate_volume_outline_preview/generate_story_units_preview when the user explicitly asks to rebuild volume planning, expand/add roles, re-split the volume, change chapterCount, or plan from scratch. When role expansion is part of a chapter-outline request, generate or refresh volumeOutline.characterPlan.newCharacterCandidates first, then pass that same volumeOutline and the refreshed storyUnitPlan into every single-chapter preview so chapters can cite source=volume_candidate. Do not append terminal validate_outline. Do not add persist_volume_character_candidates to ordinary chapter-outline plans; saving volume character candidates to the official Character table is separate and requires explicit approveAll=true or approvedCandidateIds/approvedCandidateNames. For ordinary chapter-outline requests, default to the target agentContext.volumes[].chapterCount and storyUnitPlan. If the user explicitly changes chapterCount so it differs from agentContext.volumes[].chapterCount, rebuild volumeOutline and storyUnitPlan first, then pass volumeOutline and storyUnitPlan into every single-chapter preview step and merge. Each single-chapter prompt automatically includes earlier generated outlines from the same storyUnit through ToolContext.outputs, while previousChapter should still reference the immediately preceding chapter.',
+              outline_design: [
+                '设计大纲类资产。必须用 targetArtifacts 明确本次要交付的结构化资产：volumeOutline、storyUnitPlan、chapterOutline、characterAssets 等；这个字段由 LLM 根据上下文语义判断，不由后端关键词规则推导。',
+                'targetArtifacts 只包含 volumeOutline 时，使用 generate_volume_outline_preview 并在审批后 persist_volume_outline；卷纲中可以带 characterPlan.newCharacterCandidates，但这不等于要写正式角色。',
+                'targetArtifacts 包含 storyUnitPlan 时，使用 generate_story_units_preview 并在审批后 persist_story_units；如果它依赖本次新生成的卷级规划或角色候选，先生成并持久化同一份 volumeOutline。',
+                'targetArtifacts 包含 chapterOutline 时，逐章使用 generate_chapter_outline_preview，再 merge_chapter_outline_previews 和 persist_outline；不要使用批次章节细纲工具，不要追加末尾 validate_outline。',
+                'targetArtifacts 包含 characterAssets 时，先持久化产生角色候选的同一份大纲预览，再用 persist_volume_character_candidates 写正式 Character；args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。',
+                '多个 targetArtifacts 同时存在时，按依赖顺序编排：volumeOutline -> storyUnitPlan -> chapterOutline -> characterAssets；如果某个资产不在 targetArtifacts 中，不要为了“顺手”写入它。',
+              ].join(' '),
+              outline_chapter_batching: 'For long chapter-outline work (chapterCount > 12, especially 60 chapters), do not use segmented batch tools. Ordinary chapter-outline rewrites use inspect_project_context -> one visible generate_chapter_outline_preview step per chapter -> merge_chapter_outline_previews -> persist_outline, reusing the target volume narrativePlan/storyUnitPlan from context. Only insert generate_volume_outline_preview/generate_story_units_preview when targetArtifacts requires rebuilding upstream volume/story-unit planning, when the user explicitly changes chapterCount, or when the LLM plan needs fresh volume-level candidate sources for chapterOutline. If fresh volume-level candidates are part of the chapterOutline plan, pass that same volumeOutline and refreshed storyUnitPlan into every single-chapter preview so chapters can cite source=volume_candidate. Do not append terminal validate_outline. Do not add persist_volume_character_candidates to ordinary chapter-outline plans; when targetArtifacts includes characterAssets, save volume character candidates to the official Character table only after the matching outline persistence step and with approveAll=true or approvedCandidateIds/approvedCandidateNames. For ordinary chapter-outline requests, default to the target agentContext.volumes[].chapterCount and storyUnitPlan. If the user explicitly changes chapterCount so it differs from agentContext.volumes[].chapterCount, rebuild volumeOutline and storyUnitPlan first, then pass volumeOutline and storyUnitPlan into every single-chapter preview step and merge. Each single-chapter prompt automatically includes earlier generated outlines from the same storyUnit through ToolContext.outputs, while previousChapter should still reference the immediately preceding chapter.',
               project_import_preview: '拆解导入文案，并按用户指定目标产物生成预览。只要大纲时不要生成角色/世界观/写作规则；要求全套时才生成项目资料、剧情大纲、角色、世界观和写作规则。',
               chapter_revision: '修改当前章或已有章节草稿、增强节奏/压迫感、保留结局等禁改约束；若上下文来自 editor_passage_agent 且选区信息完整，应改用 chapter_passage_revision；若用户要求重写或不沿用旧稿，使用 rewrite_chapter。',
               character_consistency_check: '检查人设是否崩、角色动机/对话是否符合设定。',
@@ -576,6 +596,7 @@ export class AgentPlannerService {
               schemaVersion: 2,
               understanding: 'string：你对用户真实创作意图的理解',
               userGoal: 'string',
+              targetArtifacts: ['volumeOutline|storyUnitPlan|chapterOutline|characterAssets|chapterDraft|sceneCards|timelineEvents|storyBible|projectAssets'],
               taskType: 'one_of_availableTaskTypes',
               confidence: 'number between 0 and 1',
               summary: 'string',
@@ -631,14 +652,14 @@ export class AgentPlannerService {
             '修复导入分目标计划时，优先使用 build_import_brief（若可用）和已注册且非 outline 的 generate_import_*_preview 专用工具；目标专用预览后必须调用 merge_import_previews、cross_target_consistency_check（若可用），再把合并结果传给 validate_imported_assets。',
             '如果专用目标工具未注册，或目标范围包含 outline，使用 build_import_preview fallback，但 requestedAssetTypes 仍必须等于用户选择的目标范围；persist_project_assets 必须作为需审批写入步骤保留。',
             '如果 agentContext.session.guided.currentStep 存在，修复后的 taskType 仍应优先使用 guided_step_consultation、guided_step_generate 或 guided_step_finalize，不要修成 chapter_write。',
-            '修复卷大纲计划时，如果用户没有明确要求单元故事、章节细纲、拆成 N 章、章节规划或 Chapter.craftBrief，taskType 应为 outline_design，并使用 generate_volume_outline_preview -> persist_volume_outline；卷纲预览要保留/刷新 characterPlan.newCharacterCandidates，但只有用户明确要求保存全部或选定候选角色时才追加 persist_volume_character_candidates；不要生成章节细纲。',
-            '修复角色扩充计划时，如果用户明确说增加角色、扩充角色、角色太少、角色不够、撑不起整本书或扩充角色阵容，应把新增重要角色放入卷级 characterPlan.newCharacterCandidates；如果同时要求章节细纲，先 generate_volume_outline_preview，再 generate_story_units_preview，然后逐章 generate_chapter_outline_preview，并把 volumeOutline/storyUnitPlan 传给每个单章步骤。',
-            '修复单元故事计划时，taskType 应为 outline_design，并使用 generate_story_units_preview，审批写入只使用 persist_story_units；除非用户明确要求同时更新卷大纲，不要加入 persist_volume_outline。',
-            '修复章节细纲计划时，如果用户没有明确要求重写卷纲、重新拆成 N 章、改变章数或从头规划，应承接 inspect_project_context 中已有 Volume.narrativePlan/storyUnitPlan，直接用 generate_chapter_outline_preview 为每章生成独立步骤，再用 merge_chapter_outline_previews 合并；不要重新生成卷大纲或单元故事。“重写章节细纲”仍属于这一类。',
-            '修复明确重写卷纲、重写卷细纲、从头规划卷细纲、重新拆成 N 章、改变章节数、重新规划章数或重新划分单元故事的计划时，taskType 应为 outline_design，并使用 generate_volume_outline_preview 生成卷大纲，再用 generate_story_units_preview 生成单元故事计划，再用 generate_chapter_outline_preview 为每章生成独立步骤，最后用 merge_chapter_outline_previews 合并；只有用户明确要求保存候选角色时才追加 persist_volume_character_candidates；只有写正文/生成正文才使用 chapter_write，明确重写/不沿用旧稿时使用 rewrite_chapter，拆成场景/SceneCard 才使用 scene_card_planning。',
+            '修复 outline_design 计划时，先修复 targetArtifacts：用 volumeOutline、storyUnitPlan、chapterOutline、characterAssets 等结构化值表达 LLM 对用户交付目标的理解；不要用后端关键词规则或固定短语替代这个判断。',
+            '修复 volumeOutline 目标时，使用 generate_volume_outline_preview -> persist_volume_outline；卷纲预览中的 newCharacterCandidates 只是候选来源，不自动等于正式角色写入目标。',
+            '修复 storyUnitPlan 目标时，使用 generate_story_units_preview -> persist_story_units；如果 storyUnitPlan 依赖本次新生成的 volumeOutline 或角色候选，先生成并持久化同一份 volumeOutline。',
+            '修复 chapterOutline 目标时，逐章使用 generate_chapter_outline_preview，再用 merge_chapter_outline_previews 合并和 persist_outline；不要重新生成不在 targetArtifacts 中的上游资产。',
+            '修复 characterAssets 目标时，必须先持久化产生候选的同一份大纲预览，再用 persist_volume_character_candidates；args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。只有写正文/生成正文才使用 chapter_write，明确重写/不沿用旧稿时使用 rewrite_chapter，拆成场景/SceneCard 才使用 scene_card_planning。',
             '如果 validationError 指出 outline.chapter 计划不完整，按 chapterCount=N 修复：输出 N 个 generate_chapter_outline_preview，chapterNo 必须是 1..N 连续，每步 chapterCount 都等于 N；第 2 章起 previousChapter 引用上一章步骤的 output.chapter；merge_chapter_outline_previews.args.previews 按顺序包含全部 N 个章节步骤输出。不得依赖后端补齐。',
             'CURRENT repair rule: even when chapterCount > 12, repair chapter-outline plans to the single-chapter shape: one generate_chapter_outline_preview step per chapter, previousChapter referencing the immediately preceding chapter, merge_chapter_outline_previews.previews covering every chapter output in order, and approval-gated persist_outline. Do not append terminal validate_outline.',
-            'HIGHER PRIORITY repair rule: remove persist_volume_character_candidates unless the user explicitly asked to save all or selected volume candidates; if you keep that tool, its args must include approveAll=true or approvedCandidateIds/approvedCandidateNames. If validationError says generated outline persistence is missing, insert persist_volume_outline before candidate persistence for generate_volume_outline_preview, or persist_outline before candidate persistence for merge_chapter_outline_previews.',
+            'HIGHER PRIORITY repair rule: remove persist_volume_character_candidates unless targetArtifacts includes characterAssets or structured user context explicitly requests candidate persistence. If you keep that tool, its args must include approveAll=true or approvedCandidateIds/approvedCandidateNames. If validationError says generated outline persistence is missing, insert persist_volume_outline before candidate persistence for generate_volume_outline_preview, or persist_outline before candidate persistence for merge_chapter_outline_previews.',
             'If validationError says target chapterCount differs from context volume chapterCount, repair by inserting generate_volume_outline_preview(chapterCount=N), generate_story_units_preview(volumeOutline={{steps.X.output.volume}}, chapterCount=N), and by passing volumeOutline/storyUnitPlan to every generate_chapter_outline_preview step and merge_chapter_outline_previews.',
             '修复章节细纲计划时，普通请求使用 agentContext.volumes[].chapterCount 作为默认目标章数；routeDecision.routeHints.contextChapterCount 只能作为提示。用户明确改章数时，必须由结构化 args.chapterCount=N 表达，并插入匹配的 generate_volume_outline_preview 与 generate_story_units_preview。',
             '修复计划时间线任务时，taskType 应为 timeline_plan，并使用 generate_timeline_preview -> validate_timeline_preview 从规划产物生成 eventStatus=planned 的只读候选；除非用户明确要求审批后写入，不要加入 persist_timeline_events。',
@@ -678,6 +699,7 @@ export class AgentPlannerService {
               outputDefaults: defaults,
               outputContract: {
                 taskType: 'one_of_availableTaskTypes',
+                targetArtifacts: ['volumeOutline|storyUnitPlan|chapterOutline|characterAssets|chapterDraft|sceneCards|timelineEvents|storyBible|projectAssets'],
                 summary: 'string',
                 assumptions: ['string'],
                 risks: ['string'],
@@ -987,6 +1009,7 @@ export class AgentPlannerService {
       schemaVersion: 2,
       understanding: typeof record.understanding === 'string' && record.understanding.trim() ? record.understanding.trim() : defaults.summary,
       userGoal: typeof record.userGoal === 'string' && record.userGoal.trim() ? record.userGoal.trim() : undefined,
+      targetArtifacts: this.normalizeTargetArtifacts(record.targetArtifacts),
       taskType: record.taskType,
       confidence: typeof record.confidence === 'number' ? Math.max(0, Math.min(1, record.confidence)) : undefined,
       summary: typeof record.summary === 'string' && record.summary.trim() ? record.summary.trim() : defaults.summary,
@@ -1585,6 +1608,11 @@ export class AgentPlannerService {
     const strategy = record.strategy;
     if (!['replan', 'ask_user', 'fail_fast', 'skip'].includes(String(strategy))) return undefined;
     return { strategy: strategy as NonNullable<AgentPlanStepSpec['onFailure']>['strategy'], reason: typeof record.reason === 'string' ? record.reason : '按工具失败情况处理。' };
+  }
+
+  private normalizeTargetArtifacts(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.filter((item): item is string => typeof item === 'string').filter((item) => ALLOWED_TARGET_ARTIFACTS.has(item)))];
   }
 
   private normalizeMissingInfo(value: unknown): AgentPlanSpec['missingInfo'] {

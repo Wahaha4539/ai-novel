@@ -10777,14 +10777,16 @@ test('Planner prompt 将长章节细纲引导到 outline_design 而非正文写�
   assert.deepEqual(plan.steps[62].args, { preview: '{{steps.62.output}}' });
   assert.equal(plan.steps[62].requiresApproval, true);
   assert.equal(capturedOptions?.timeoutMs, DEFAULT_LLM_TIMEOUT_MS);
-  assert.match(capturedMessages[0].content, /章节细纲 \/ 第 N 卷章节细纲/);
+  assert.match(capturedMessages[0].content, /targetArtifacts/);
+  assert.match(capturedMessages[0].content, /chapterOutline/);
+  assert.match(capturedMessages[0].content, /generate_chapter_outline_preview/);
   assert.match(capturedMessages[0].content, /重写第一卷的章节细纲/);
   assert.match(capturedMessages[0].content, /replace chapter outlines only/);
   assert.match(capturedMessages[0].content, /CURRENT chapter-outline rule/);
   assert.match(capturedMessages[0].content, /previousUnitChapters/);
-  assert.match(capturedMessages[0].content, /不要误判为 write_chapter/);
-  assert.match(promptPayload.taskTypeGuidance.outline_design, /重写第一卷的章节细纲/);
-  assert.match(promptPayload.taskTypeGuidance.outline_design, /不要重新生成卷大纲或单元故事/);
+  assert.match(capturedMessages[0].content, /不要把写正文任务误判为大纲任务/);
+  assert.match(promptPayload.taskTypeGuidance.outline_design, /targetArtifacts/);
+  assert.match(promptPayload.taskTypeGuidance.outline_design, /chapterOutline/);
   assert.match(promptPayload.taskTypeGuidance.outline_chapter_batching, /one visible generate_chapter_outline_preview step per chapter/);
   assert.match(promptPayload.taskTypeGuidance.outline_chapter_batching, /ToolContext\.outputs/);
   assert.doesNotMatch(promptPayload.taskTypeGuidance.outline_chapter_batching, /merge_chapter_outline_batch_previews -> validate_outline/);
@@ -11043,6 +11045,75 @@ test('Planner 不再将残缺单章细纲计划自动展开', () => {
   assert.equal(plan.steps[1].args.chapterNo, 1);
   assert.equal(plan.steps[1].args.chapterCount, 3);
   assert.deepEqual(plan.steps[2].args.previews, ['{{steps.2.output}}']);
+});
+
+test('Planner uses targetArtifacts to connect story units and character asset persistence', async () => {
+  let promptPayload: Record<string, any> | undefined;
+  let systemPrompt = '';
+  const toolList = [
+    createTool({ name: 'inspect_project_context', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'generate_volume_outline_preview', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'persist_volume_outline', requiresApproval: true, riskLevel: 'high', sideEffects: ['upsert_volume'] }),
+    createTool({ name: 'generate_story_units_preview', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'persist_story_units', requiresApproval: true, riskLevel: 'high', sideEffects: ['update_volume_story_unit_plan'] }),
+    createTool({ name: 'persist_volume_character_candidates', requiresApproval: true, riskLevel: 'high', sideEffects: ['create_or_update_volume_characters'] }),
+  ];
+  const tools = {
+    list: () => toolList,
+    listManifestsForPlanner: (toolNames?: string[]) => (toolNames?.length ? toolList.filter((tool) => toolNames.includes(tool.name)) : toolList).map((tool) => ({
+      name: tool.name,
+      displayName: tool.name,
+      description: tool.description,
+      whenToUse: [],
+      whenNotToUse: [],
+      allowedModes: tool.allowedModes,
+      riskLevel: tool.riskLevel,
+      requiresApproval: tool.requiresApproval,
+      sideEffects: tool.sideEffects,
+    })),
+  } as unknown as ToolRegistryService;
+  const llm = {
+    async chatJson(messages: Array<{ role: string; content: string }>) {
+      systemPrompt = messages[0].content;
+      promptPayload = JSON.parse(messages[1].content);
+      return {
+        data: {
+          taskType: 'outline_design',
+          targetArtifacts: ['volumeOutline', 'storyUnitPlan', 'characterAssets'],
+          summary: 'Expand first-volume characters and integrate them into story units.',
+          assumptions: [],
+          risks: [],
+          steps: [
+            { stepNo: 1, name: 'Inspect context', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: {} },
+            { stepNo: 2, name: 'Generate role candidates', tool: 'generate_volume_outline_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', volumeNo: 1, chapterCount: 50, instruction: '{{context.userMessage}}' } },
+            { stepNo: 3, name: 'Persist generated volume plan', tool: 'persist_volume_outline', mode: 'act', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
+            { stepNo: 4, name: 'Integrate roles into story units', tool: 'generate_story_units_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.1.output}}', volumeOutline: '{{steps.2.output.volume}}', volumeNo: 1, chapterCount: 50, instruction: '{{context.userMessage}}' } },
+            { stepNo: 5, name: 'Persist story units', tool: 'persist_story_units', mode: 'act', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
+            { stepNo: 6, name: 'Persist role candidates as characters', tool: 'persist_volume_character_candidates', mode: 'act', requiresApproval: true, args: { preview: '{{steps.2.output}}', approveAll: true } },
+          ],
+          requiredApprovals: [{ approvalType: 'plan', target: { stepNos: [3, 5, 6], tools: ['persist_volume_outline', 'persist_story_units', 'persist_volume_character_candidates'] } }],
+        },
+        result: { model: 'planner-mock' },
+      };
+    },
+  };
+  const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), llm as never);
+
+  const plan = await planner.createPlan('根据第一卷的大纲 扩展一些角色 并融入到单元故事里');
+
+  assert.deepEqual(plan.targetArtifacts, ['volumeOutline', 'storyUnitPlan', 'characterAssets']);
+  assert.deepEqual(plan.steps.map((step) => step.tool), [
+    'inspect_project_context',
+    'generate_volume_outline_preview',
+    'persist_volume_outline',
+    'generate_story_units_preview',
+    'persist_story_units',
+    'persist_volume_character_candidates',
+  ]);
+  assert.equal(plan.steps[5].args.approveAll, true);
+  assert.match(systemPrompt, /targetArtifacts/);
+  assert.match(systemPrompt, /不要让后端关键词/);
+  assert.match(promptPayload?.taskTypeGuidance.outline_design, /approveAll=true/);
 });
 
 test('Planner does not auto-connect outline artifacts to planned timeline preview', () => {
@@ -11978,6 +12049,42 @@ test('PlanValidatorService requires outline persistence before generated volume 
         { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.1.output}}', approveAll: true } },
       ]),
     }),
+  );
+});
+
+test('PlanValidatorService accepts targetArtifacts story-unit chain with approved character persistence', () => {
+  const validator = new PlanValidatorService();
+  assert.doesNotThrow(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { id: 'volume_preview', tool: 'generate_volume_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 1, chapterCount: 50 } },
+        { tool: 'persist_volume_outline', requiresApproval: true, args: { preview: '{{steps.volume_preview.output}}' } },
+        { tool: 'generate_story_units_preview', args: { context: '{{steps.1.output}}', volumeOutline: '{{steps.volume_preview.output.volume}}', volumeNo: 1, chapterCount: 50 } },
+        { tool: 'persist_story_units', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
+        { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.volume_preview.output}}', approveAll: true } },
+      ], { targetArtifacts: ['volumeOutline', 'storyUnitPlan', 'characterAssets'] }),
+      selectedBundle: {
+        bundleName: 'outline.story_units',
+        strictToolNames: ['inspect_project_context', 'generate_story_units_preview', 'persist_story_units'],
+        optionalToolNames: ['generate_volume_outline_preview', 'persist_volume_outline', 'persist_volume_character_candidates'],
+        selectionReason: 'test',
+      },
+    }),
+  );
+});
+
+test('PlanValidatorService rejects characterAssets target without character persistence tool', () => {
+  const validator = new PlanValidatorService();
+  assert.throws(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { tool: 'generate_volume_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
+        { tool: 'persist_volume_outline', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
+      ], { targetArtifacts: ['volumeOutline', 'characterAssets'] }),
+    }),
+    /targetArtifacts=characterAssets without persist_volume_character_candidates/,
   );
 });
 
