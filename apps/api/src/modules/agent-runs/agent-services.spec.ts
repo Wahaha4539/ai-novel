@@ -11114,7 +11114,9 @@ test('Planner preserves custom targetArtifacts while LLM chooses character persi
   assert.match(systemPrompt, /targetArtifacts/);
   assert.match(systemPrompt, /不来自后端枚举/);
   assert.match(systemPrompt, /不会按某个 targetArtifacts 字符串强制业务工具/);
+  assert.match(systemPrompt, /Role-expansion story-unit rule/);
   assert.match(promptPayload?.taskTypeGuidance.outline_design, /approveAll=true/);
+  assert.match(promptPayload?.taskTypeGuidance.outline_design, /do not collapse the role work into storyUnitPlan prose/);
 });
 
 test('Planner does not auto-connect outline artifacts to planned timeline preview', () => {
@@ -11622,6 +11624,7 @@ test('selectToolBundleNode selects outline and guided bundles with diagnostics',
   assert.ok(storyUnits.selectedTools?.some((tool) => tool.name === 'generate_story_units_preview'));
   assert.ok(storyUnits.selectedTools?.some((tool) => tool.name === 'generate_volume_outline_preview'));
   assert.ok(!storyUnits.selectedBundle?.deniedToolNames?.includes('generate_volume_outline_preview'));
+  assert.match(storyUnits.selectedBundle?.selectionReason ?? '', /Role-expansion story-unit workflow/);
 
   const guided = await node({
     ...baseState,
@@ -11700,6 +11703,7 @@ test('DomainPlanner route prompt uses selected tools and records diagnostics', a
     selectedToolNames: ['echo_report'],
     optionalToolNames: [],
     deniedToolNames: ['write_chapter'],
+    plannerGuidance: 'test',
   });
   assert.deepEqual((promptPayload?.availableTools as Array<Record<string, unknown>>).map((tool) => tool.name), ['echo_report']);
   assert.doesNotMatch(JSON.stringify(promptPayload?.availableTools), /write_chapter/);
@@ -12951,6 +12955,7 @@ test('Graph Planner carries custom route targetArtifacts into the LLM plan', asy
       }
       plannerPromptPayload = JSON.parse(messages[1].content);
       assert.deepEqual(plannerPromptPayload?.routeDecision.targetArtifacts, ['customStoryUnits', 'customFormalRoles']);
+      assert.match(plannerPromptPayload?.toolBundle?.plannerGuidance ?? '', /Role-expansion story-unit workflow/);
       return {
         data: {
           schemaVersion: 2,

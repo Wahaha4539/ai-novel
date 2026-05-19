@@ -518,6 +518,7 @@ export class AgentPlannerService {
           '如果 agentContext.session.guided.currentStep 存在，说明用户正在创作引导页；当前步骤问答优先选择 guided_step_consultation，当前步骤生成优先选择 guided_step_generate，确认保存/写入优先选择 guided_step_finalize，不要误判成普通章节正文写作。',
           'Planner 可以用 targetArtifacts 结构化表达用户真正要交付的资产；这些值由 LLM 自己按上下文和工具 manifest 命名，不来自后端枚举，后端也不会按某个 targetArtifacts 字符串强制业务工具。',
           'outline_design 中，使用具体工具 manifest 判断交付物：卷级规划用 generate_volume_outline_preview -> persist_volume_outline；单元故事用 generate_story_units_preview -> persist_story_units；章节细纲逐章使用 generate_chapter_outline_preview -> merge_chapter_outline_previews -> persist_outline。',
+          'Role-expansion story-unit rule: when your LLM understanding is that the user wants to create or expand recurring/important roles and integrate them into story units, do not satisfy the goal with generate_story_units_preview alone. First generate or refresh volume.narrativePlan.characterPlan.newCharacterCandidates with generate_volume_outline_preview, pass {{steps.X.output.volume}} into generate_story_units_preview, and keep the role-candidate generation as its own visible plan step.',
           '如果计划要把角色候选写入正式 Character 表，必须由 LLM 在步骤中显式选择 persist_volume_character_candidates，并说明候选来源；该工具 args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。',
           ...PLATFORM_PLANNING_PROFILE_PLANNER_GUIDANCE,
           'HIGHER PRIORITY chapter-outline scope rule: “重写第一卷的章节细纲 / 重写章节细纲 / 重新生成章节细纲” means replace chapter outlines only. It does not mean “重写卷纲”, “重新拆分章节结构”, “重写单元故事”, or “改变章数”.',
@@ -557,6 +558,7 @@ export class AgentPlannerService {
                 '卷级规划使用 generate_volume_outline_preview 并在审批后 persist_volume_outline；卷纲中可以带 characterPlan.newCharacterCandidates，但这不等于要写正式角色。',
                 '单元故事使用 generate_story_units_preview 并在审批后 persist_story_units；如果它依赖本次新生成的卷级规划或角色候选，先生成并持久化同一份卷级规划。',
                 '章节细纲逐章使用 generate_chapter_outline_preview，再 merge_chapter_outline_previews 和 persist_outline；不要使用批次章节细纲工具，不要追加末尾 validate_outline。',
+                'If the plan is to expand recurring/important roles and integrate them into story units, do not collapse the role work into storyUnitPlan prose. Generate volume-level role candidates with generate_volume_outline_preview first, then pass that generated volumeOutline to generate_story_units_preview.',
                 '正式角色候选写入必须由 LLM 显式选择 persist_volume_character_candidates；args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。',
                 '多个资产同时存在时，按工具输入依赖顺序编排；如果某个资产不是用户目标，不要为了“顺手”写入它。',
               ].join(' '),
@@ -664,6 +666,7 @@ export class AgentPlannerService {
             '修复 outline_design 计划时，可以保留或修复 targetArtifacts，但它只是 LLM 自己命名的交付物描述，不是后端枚举，也不能靠某个固定字符串触发业务工具。',
             '修复需要生成卷级规划的计划时，使用 generate_volume_outline_preview -> persist_volume_outline；卷纲预览中的 newCharacterCandidates 只是候选来源，不自动等于正式角色写入目标。',
             '修复需要生成单元故事规划的计划时，使用 generate_story_units_preview -> persist_story_units；如果单元故事规划依赖本次新生成的卷级规划或角色候选，先生成并持久化同一份卷级规划。',
+            'Repair role-expansion story-unit plans by preserving a visible role-candidate generation step: generate_volume_outline_preview should produce newCharacterCandidates before generate_story_units_preview consumes that generated volumeOutline.',
             '修复需要生成章节细纲的计划时，逐章使用 generate_chapter_outline_preview，再用 merge_chapter_outline_previews 合并和 persist_outline；不要重新生成用户目标之外的上游资产，除非工具输入依赖需要。',
             '如果计划中保留 persist_volume_character_candidates，必须先持久化产生候选的同一份大纲预览；args 必须包含 approveAll=true 或 approvedCandidateIds/approvedCandidateNames。只有写正文/生成正文才使用 chapter_write，明确重写/不沿用旧稿时使用 rewrite_chapter，拆成场景/SceneCard 才使用 scene_card_planning。',
             '如果 validationError 指出 outline.chapter 计划不完整，按 chapterCount=N 修复：输出 N 个 generate_chapter_outline_preview，chapterNo 必须是 1..N 连续，每步 chapterCount 都等于 N；第 2 章起 previousChapter 引用上一章步骤的 output.chapter；merge_chapter_outline_previews.args.previews 按顺序包含全部 N 个章节步骤输出。不得依赖后端补齐。',
@@ -813,6 +816,7 @@ export class AgentPlannerService {
             selectedToolNames: scope.selectedBundle.strictToolNames,
             optionalToolNames: scope.selectedBundle.optionalToolNames,
             deniedToolNames: scope.selectedBundle.deniedToolNames,
+            plannerGuidance: scope.selectedBundle.selectionReason,
           }
         : undefined,
     });
