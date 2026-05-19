@@ -11047,7 +11047,7 @@ test('Planner 不再将残缺单章细纲计划自动展开', () => {
   assert.deepEqual(plan.steps[2].args.previews, ['{{steps.2.output}}']);
 });
 
-test('Planner uses targetArtifacts to connect story units and character asset persistence', async () => {
+test('Planner preserves custom targetArtifacts while LLM chooses character persistence tools', async () => {
   let promptPayload: Record<string, any> | undefined;
   let systemPrompt = '';
   const toolList = [
@@ -11079,7 +11079,7 @@ test('Planner uses targetArtifacts to connect story units and character asset pe
       return {
         data: {
           taskType: 'outline_design',
-          targetArtifacts: ['volumeOutline', 'storyUnitPlan', 'characterAssets'],
+          targetArtifacts: ['customVolumePlan', 'customStoryUnits', 'customFormalRoles'],
           summary: 'Expand first-volume characters and integrate them into story units.',
           assumptions: [],
           risks: [],
@@ -11101,7 +11101,7 @@ test('Planner uses targetArtifacts to connect story units and character asset pe
 
   const plan = await planner.createPlan('根据第一卷的大纲 扩展一些角色 并融入到单元故事里');
 
-  assert.deepEqual(plan.targetArtifacts, ['volumeOutline', 'storyUnitPlan', 'characterAssets']);
+  assert.deepEqual(plan.targetArtifacts, ['customVolumePlan', 'customStoryUnits', 'customFormalRoles']);
   assert.deepEqual(plan.steps.map((step) => step.tool), [
     'inspect_project_context',
     'generate_volume_outline_preview',
@@ -11112,7 +11112,8 @@ test('Planner uses targetArtifacts to connect story units and character asset pe
   ]);
   assert.equal(plan.steps[5].args.approveAll, true);
   assert.match(systemPrompt, /targetArtifacts/);
-  assert.match(systemPrompt, /不要让后端关键词/);
+  assert.match(systemPrompt, /不来自后端枚举/);
+  assert.match(systemPrompt, /不会按某个 targetArtifacts 字符串强制业务工具/);
   assert.match(promptPayload?.taskTypeGuidance.outline_design, /approveAll=true/);
 });
 
@@ -12063,7 +12064,7 @@ test('PlanValidatorService accepts targetArtifacts story-unit chain with approve
         { tool: 'generate_story_units_preview', args: { context: '{{steps.1.output}}', volumeOutline: '{{steps.volume_preview.output.volume}}', volumeNo: 1, chapterCount: 50 } },
         { tool: 'persist_story_units', requiresApproval: true, args: { preview: '{{steps.4.output}}' } },
         { tool: 'persist_volume_character_candidates', requiresApproval: true, args: { preview: '{{steps.volume_preview.output}}', approveAll: true } },
-      ], { targetArtifacts: ['volumeOutline', 'storyUnitPlan', 'characterAssets'] }),
+      ], { targetArtifacts: ['customVolumePlan', 'customStoryUnits', 'customFormalRoles'] }),
       selectedBundle: {
         bundleName: 'outline.story_units',
         strictToolNames: ['inspect_project_context', 'generate_story_units_preview', 'persist_story_units'],
@@ -12074,30 +12075,29 @@ test('PlanValidatorService accepts targetArtifacts story-unit chain with approve
   );
 });
 
-test('PlanValidatorService rejects characterAssets target without character persistence tool', () => {
+test('PlanValidatorService does not force character persistence from targetArtifacts text', () => {
   const validator = new PlanValidatorService();
-  assert.throws(
+  assert.doesNotThrow(
     () => validator.validate({
       plan: createPlanValidatorPlan([
         { tool: 'inspect_project_context' },
         { tool: 'generate_volume_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
         { tool: 'persist_volume_outline', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
-      ], { targetArtifacts: ['volumeOutline', 'characterAssets'] }),
+      ], { targetArtifacts: ['customVolumePlan', 'customFormalRoles'] }),
     }),
-    /targetArtifacts=characterAssets without persist_volume_character_candidates/,
   );
 });
 
-test('PlanValidatorService rejects route characterAssets target without character persistence tool', () => {
+test('PlanValidatorService does not force character persistence from route targetArtifacts text', () => {
   const validator = new PlanValidatorService();
-  assert.throws(
+  assert.doesNotThrow(
     () => validator.validate({
       route: {
         domain: 'outline',
         intent: 'story_units',
         confidence: 0.92,
-        reasons: ['LLM route classified a multi-asset story-unit and character-asset goal.'],
-        targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+        reasons: ['LLM route classified a multi-asset story-unit and formal-role goal.'],
+        targetArtifacts: ['customStoryUnits', 'customFormalRoles'],
         volumeNo: 1,
         needsApproval: true,
         needsPersistence: true,
@@ -12106,9 +12106,8 @@ test('PlanValidatorService rejects route characterAssets target without characte
         { tool: 'inspect_project_context' },
         { tool: 'generate_story_units_preview', args: { context: '{{steps.1.output}}', volumeNo: 1 } },
         { tool: 'persist_story_units', requiresApproval: true, args: { preview: '{{steps.2.output}}' } },
-      ], { targetArtifacts: ['storyUnitPlan'] }),
+      ], { targetArtifacts: ['customStoryUnits'] }),
     }),
-    /route targetArtifacts=characterAssets without persist_volume_character_candidates/,
   );
 });
 
@@ -12903,7 +12902,7 @@ test('Graph Planner uses LLM route decision for volume outline plus story units 
   }
 });
 
-test('Graph Planner carries route targetArtifacts into story-unit plus character asset plan', async () => {
+test('Graph Planner carries custom route targetArtifacts into the LLM plan', async () => {
   const previousFlag = process.env.AGENT_PLANNER_GRAPH_ENABLED;
   process.env.AGENT_PLANNER_GRAPH_ENABLED = '1';
   const allBundleToolNames = [...new Set(TOOL_BUNDLE_DEFINITIONS.flatMap((definition) => [
@@ -12942,7 +12941,7 @@ test('Graph Planner carries route targetArtifacts into story-unit plus character
             intent: 'story_units',
             confidence: 0.95,
             reasons: ['The goal asks for story-unit integration and durable character assets.'],
-            targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+            targetArtifacts: ['customStoryUnits', 'customFormalRoles'],
             volumeNo: 1,
             needsApproval: true,
             needsPersistence: true,
@@ -12951,7 +12950,7 @@ test('Graph Planner carries route targetArtifacts into story-unit plus character
         };
       }
       plannerPromptPayload = JSON.parse(messages[1].content);
-      assert.deepEqual(plannerPromptPayload?.routeDecision.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+      assert.deepEqual(plannerPromptPayload?.routeDecision.targetArtifacts, ['customStoryUnits', 'customFormalRoles']);
       return {
         data: {
           schemaVersion: 2,
@@ -12980,10 +12979,10 @@ test('Graph Planner carries route targetArtifacts into story-unit plus character
       { schemaVersion: 2, userMessage: '根据第一卷的大纲 扩展一些角色 并融入到单元故事里', runtime: { mode: 'plan', locale: 'zh-CN', maxSteps: 100, maxLlmCalls: 2 }, session: {}, volumes: [{ id: 'v1', volumeNo: 1, title: '第一卷', chapterCount: 50, hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false }], recentChapters: [], knownCharacters: [], worldFacts: [], memoryHints: [], attachments: [], constraints: { hardRules: [], styleRules: [], approvalRules: [], idPolicy: [] }, availableTools: [] } as AgentContextV2,
     );
 
-    assert.deepEqual(routePromptPayload?.outputContract.targetArtifacts, ['volumeOutline|storyUnitPlan|chapterOutline|characterAssets|chapterDraft|sceneCards|timelineEvents|storyBible|projectAssets']);
-    assert.deepEqual(plan.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+    assert.deepEqual(routePromptPayload?.outputContract.targetArtifacts, ['short descriptive asset identifier strings chosen by the LLM from the goal and tool manifests']);
+    assert.deepEqual(plan.targetArtifacts, ['customStoryUnits', 'customFormalRoles']);
     assert.equal((plan.plannerDiagnostics?.route as Record<string, unknown>)?.intent, 'story_units');
-    assert.deepEqual((plan.plannerDiagnostics?.route as Record<string, unknown>)?.targetArtifacts, ['storyUnitPlan', 'characterAssets']);
+    assert.deepEqual((plan.plannerDiagnostics?.route as Record<string, unknown>)?.targetArtifacts, ['customStoryUnits', 'customFormalRoles']);
     assert.deepEqual(plan.steps.map((step) => step.tool), [
       'inspect_project_context',
       'generate_volume_outline_preview',
@@ -15593,13 +15592,13 @@ test('AgentRuntime Planner 澄清请求使用 LLM route choices 且不写死角�
     intent: 'story_units',
     confidence: 0.92,
     reasons: ['需要先确认角色资产是否正式落库。'],
-    targetArtifacts: ['storyUnitPlan', 'characterAssets'],
+    targetArtifacts: ['customStoryUnits', 'customFormalRoles'],
     ambiguity: {
       needsClarification: true,
       questions: ['这些新增角色要保存成正式角色卡吗？'],
       choices: [
-        { id: 'llm_choice_save', label: '保存为正式角色资产', payload: { targetArtifacts: ['storyUnitPlan', 'characterAssets'] } },
-        { id: 'llm_choice_preview', label: '只用于这次单元故事规划', payload: { targetArtifacts: ['storyUnitPlan'] } },
+        { id: 'llm_choice_save', label: '保存为正式角色资产', payload: { targetArtifacts: ['customStoryUnits', 'customFormalRoles'] } },
+        { id: 'llm_choice_preview', label: '只用于这次单元故事规划', payload: { targetArtifacts: ['customStoryUnits'] } },
       ],
     },
   };
