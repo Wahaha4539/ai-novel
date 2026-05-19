@@ -24,16 +24,20 @@ export const TOOL_BUNDLE_DEFINITIONS: ToolBundleDefinition[] = [
   ...worldbuildingToolBundles,
 ];
 
+const GENERAL_TOOL_BUNDLE_NAME = 'general.toolbox';
+
 @Injectable()
 export class ToolBundleRegistry {
   constructor(private readonly tools: ToolRegistryService) {}
 
   listDefinitions(): ToolBundleDefinition[] {
-    return TOOL_BUNDLE_DEFINITIONS.map((definition) => this.cloneDefinition(definition));
+    return [...TOOL_BUNDLE_DEFINITIONS, this.generalToolBundleDefinition()].map((definition) => this.cloneDefinition(definition));
   }
 
   getDefinition(name: string): ToolBundleDefinition {
-    const definition = TOOL_BUNDLE_DEFINITIONS.find((item) => item.name === name);
+    const definition = name === GENERAL_TOOL_BUNDLE_NAME
+      ? this.generalToolBundleDefinition()
+      : TOOL_BUNDLE_DEFINITIONS.find((item) => item.name === name);
     if (!definition) throw new Error(`ToolBundle not found: ${name}`);
     return this.cloneDefinition(definition);
   }
@@ -60,7 +64,9 @@ export class ToolBundleRegistry {
   }
 
   resolveForRoute(route: Pick<RouteDecision, 'domain' | 'intent' | 'needsPersistence'>, context?: AgentContextV2): SelectedToolBundle {
-    const definition = TOOL_BUNDLE_DEFINITIONS.find((item) => item.domain === route.domain && item.intents.includes(route.intent))
+    const definition = route.domain === 'general'
+      ? this.generalToolBundleDefinition()
+      : TOOL_BUNDLE_DEFINITIONS.find((item) => item.domain === route.domain && item.intents.includes(route.intent))
       ?? TOOL_BUNDLE_DEFINITIONS.find((item) => item.domain === route.domain);
     if (!definition) throw new Error(`No ToolBundle for route ${route.domain}:${route.intent}`);
     const selectedBundle = this.resolveBundle(definition.name);
@@ -108,6 +114,23 @@ export class ToolBundleRegistry {
 
   private registeredToolNameSet(): Set<string> {
     return new Set(this.tools.list().map((tool) => tool.name));
+  }
+
+  private generalToolBundleDefinition(): ToolBundleDefinition {
+    const registeredToolNames = [...this.registeredToolNameSet()];
+    return {
+      name: GENERAL_TOOL_BUNDLE_NAME,
+      domain: 'general',
+      intents: ['general', 'clarify', 'tool_manifest_selected'],
+      strictToolNames: registeredToolNames,
+      optionalToolNames: [],
+      deniedToolNames: [],
+      plannerGuidance: [
+        'Use this generic toolbox only when a specialized route does not fit the user goal.',
+        'Do not infer business intent in code for this route; the planner must choose concrete tools from their manifests and structured inputs.',
+        'Write or persist tools still require the normal approval and structural validation gates.',
+      ],
+    };
   }
 
   private cloneDefinition(definition: ToolBundleDefinition): ToolBundleDefinition {

@@ -45,6 +45,7 @@ import { PersistWorldbuildingTool } from './tools/persist-worldbuilding.tool';
 import { PlotConsistencyCheckTool } from './tools/plot-consistency-check.tool';
 import { PolishChapterTool } from './tools/polish-chapter.tool';
 import { PostProcessChapterTool } from './tools/postprocess-chapter.tool';
+import { GenerateProjectAssetUpdatePreviewTool, PersistProjectAssetUpdateTool, ValidateProjectAssetUpdateTool } from './tools/project-asset-update.tool';
 import { ReadSourceDocumentTool } from './tools/read-source-document.tool';
 import { ReportResultTool } from './tools/report-result.tool';
 import { RebuildMemoryTool } from './tools/rebuild-memory.tool';
@@ -151,6 +152,9 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly crossTargetConsistencyCheckTool: CrossTargetConsistencyCheckTool,
     private readonly validateImportedAssetsTool: ValidateImportedAssetsTool,
     private readonly persistProjectAssetsTool: PersistProjectAssetsTool,
+    private readonly generateProjectAssetUpdatePreviewTool: GenerateProjectAssetUpdatePreviewTool,
+    private readonly validateProjectAssetUpdateTool: ValidateProjectAssetUpdateTool,
+    private readonly persistProjectAssetUpdateTool: PersistProjectAssetUpdateTool,
     private readonly reportResultTool: ReportResultTool,
   ) {}
 
@@ -230,6 +234,9 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.crossTargetConsistencyCheckTool);
     this.register(this.validateImportedAssetsTool);
     this.register(this.persistProjectAssetsTool);
+    this.register(this.generateProjectAssetUpdatePreviewTool);
+    this.register(this.validateProjectAssetUpdateTool);
+    this.register(this.persistProjectAssetUpdateTool);
     this.register(this.reportResultTool);
     this.register(this.echoReportTool);
   }

@@ -104,6 +104,9 @@ const constructorToolNames = [
   'cross_target_consistency_check',
   'validate_imported_assets',
   'persist_project_assets',
+  'generate_project_asset_update_preview',
+  'validate_project_asset_update',
+  'persist_project_asset_update',
   'report_result',
 ];
 

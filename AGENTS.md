@@ -29,6 +29,10 @@
 
 涉及用户自然语言目标的数字含义时，例如“第 N 章”是目标章节号，还是“N 章细纲 / 拆成 N 章 / 改成 N 章 / 共 N 章”里的目标 `chapterCount`，不得新增程序正则、关键词窗口或启发式解析来替 LLM 判定意图。应由 LLM Planner 根据上下文输出结构化字段（如 `chapterNo`、`chapterCount`、`volumeNo` 和具体工具参数）；后端只校验这些结构化字段内部一致、引用合法、范围覆盖完整。上下文里的 `Volume.chapterCount` 只能作为用户未明确目标章数时的保守 fallback，不能压过 LLM 计划中明确给出的 `chapterCount`。
 
+涉及用户自然语言意图、任务类型、工具路由、资产类型或目标产物选择时，不得新增程序关键词、正则、枚举硬路由或 if/else 语义分流来替 LLM 判定意图。例如“修改资产”“改设定”“改角色”“改大纲”“改卡片”等说法，不得由代码硬判为某个 bundle、taskType 或固定工具链。应由 LLM Planner 基于上下文和工具 manifest 选择结构化 route/taskType/tools；代码只提供可用工具清单、工具 manifest、结构化 schema 和安全边界，并校验工具是否注册、参数是否完整、ID/引用是否存在且属于当前项目、字段是否在白名单、写入步骤是否显式审批。
+
+只有当 UI 或上游上下文已经提供明确结构化字段时，例如 `sourcePage`、`selectionIntent`、`currentDraftId`、`selectedRange`、`requestedAssetTypes`、`assetId`、`chapterNo`、`volumeNo`，程序才可以按这些结构化字段限定可用工具、校验一致性或阻止越界写入；不得再从原始自然语言中用关键词或启发式规则推导同类语义。
+
 生成类工具的后端校验只应检查可确定的结构事实：JSON 类型、必填字段、枚举值、编号连续性、章节数量、引用是否存在、source 是否在白名单、显式审批字段是否合法等。若确实需要语义判断，应让 LLM 在生成或修复阶段给出显式结构化结论（例如 `approvalPolicy: "needs_approval"`、风险说明或候选角色规划），后端只校验这些显式字段的结构与引用，不用关键词二次猜测。
 
 章节细纲、Chapter.craftBrief、场景卡等生成质量需要语义门禁时，应把判定标准写成 LLM rubric，并让 LLM 返回结构化 `valid/issues`。例如批量章节细纲应在每个 batch 生成后立即由 LLM 判断该批章节是否可直接写正文：outline 是否有可执行场景链，actionBeats 是否有具体人物/可见动作/对象/阻力/结果，sceneBeats 是否能落到地点、参与者、动作、阻力、转折、结果和感官锚点，连续性字段是否能接住前后章节。未通过的 batch 可把 LLM 给出的 failed points 传回去重生成一次；重试仍未通过则失败，不要由程序关键词改判或补写。
