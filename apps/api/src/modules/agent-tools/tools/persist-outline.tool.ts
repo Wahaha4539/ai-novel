@@ -63,7 +63,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     }
     const preview = args.preview;
     const characterCatalog = await this.loadCharacterCatalog(context.projectId);
-    const safety = this.assertSafePreview(preview, characterCatalog);
+    const safety = this.assertSafePreview(preview, characterCatalog, context);
 
     const result = await this.prisma.$transaction(async (tx) => {
       const narrativePlan = this.asInputJsonObject(preview.volume.narrativePlan);
@@ -169,7 +169,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
   }
 
   /** 写入前做一次确定性保护，防止重复编号或结构不完整的预览进入持久化。 */
-  private assertSafePreview(preview: PersistOutlinePreview, characterCatalog: CharacterCatalog): PersistOutlineSafety {
+  private assertSafePreview(preview: PersistOutlinePreview, characterCatalog: CharacterCatalog, context: ToolContext): PersistOutlineSafety {
     const chapterNos = preview.chapters.map((chapter) => Number(chapter.chapterNo));
     if (!Number.isFinite(Number(preview.volume.volumeNo)) || Number(preview.volume.volumeNo) <= 0) throw new BadRequestException('卷号必须是正数');
     const volumeChapterCount = this.positiveInt(preview.volume.chapterCount);
@@ -181,7 +181,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     if (outOfRange.length) throw new BadRequestException(`persist_outline blocked: chapterNo exceeds volume.chapterCount: ${[...new Set(outOfRange)].join(', ')}.`);
 
     const isFullVolumePreview = preview.chapters.length === volumeChapterCount;
-    const isSingleChapterPreview = this.isSingleChapterPreview(preview);
+    const isSingleChapterPreview = this.isSingleChapterPreview(preview, context);
     if (preview.chapters.length > volumeChapterCount) {
       throw new BadRequestException('persist_outline blocked: preview chapter count exceeds volume.chapterCount.');
     }
@@ -311,15 +311,33 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
   }
 
-  private isSingleChapterPreview(preview: PersistOutlinePreview): boolean {
+  private isSingleChapterPreview(preview: PersistOutlinePreview, context: ToolContext): boolean {
     if (preview.chapters.length !== 1) return false;
     const topLevelChapter = this.asRecord(preview.chapter);
-    if (!Object.keys(topLevelChapter).length) return false;
     const chapter = preview.chapters[0];
+    if (!Object.keys(topLevelChapter).length) return this.matchesPreviousSingleChapterPreviewOutput(preview, context);
     return this.sameJsonValue(
       { ...topLevelChapter, volumeNo: topLevelChapter.volumeNo ?? preview.volume.volumeNo },
       { ...chapter, volumeNo: chapter.volumeNo ?? preview.volume.volumeNo },
     );
+  }
+
+  private matchesPreviousSingleChapterPreviewOutput(preview: PersistOutlinePreview, context: ToolContext): boolean {
+    for (const [stepNoText, output] of Object.entries(context.outputs ?? {})) {
+      const stepNo = Number(stepNoText);
+      if (context.stepTools?.[stepNo] !== 'generate_chapter_outline_preview') continue;
+      const record = this.asRecord(output);
+      const outputChapters = Array.isArray(record.chapters) ? record.chapters : [];
+      if (outputChapters.length !== 1) continue;
+      if (!this.sameJsonValue(
+        { ...this.asRecord(record.chapter), volumeNo: this.asRecord(record.chapter).volumeNo ?? this.asRecord(record.volume).volumeNo },
+        { ...this.asRecord(outputChapters[0]), volumeNo: this.asRecord(outputChapters[0]).volumeNo ?? this.asRecord(record.volume).volumeNo },
+      )) continue;
+      if (!this.sameJsonValue(preview.volume, record.volume)) continue;
+      if (!this.sameJsonValue(preview.chapters, outputChapters)) continue;
+      return true;
+    }
+    return false;
   }
 
   private sameJsonValue(left: unknown, right: unknown): boolean {

@@ -104,6 +104,7 @@ export class PlanValidatorService {
     this.assertVolumeCharacterCandidateSelection(input.plan);
     this.assertVolumeCharacterCandidateOutlinePersistence(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
+    this.assertSingleTargetOutlineDoesNotUsePartialMerge(input.plan, input.route);
     this.assertImportScope(input.plan, input.route, input.context);
   }
 
@@ -192,6 +193,28 @@ export class PlanValidatorService {
           message: 'PlanValidator blocked persist_volume_character_candidates from a merged chapter outline before persist_outline. Persist the same merged outline preview before writing official Character records.',
         });
       }
+    }
+  }
+
+  private assertSingleTargetOutlineDoesNotUsePartialMerge(plan: AgentPlanSpec, route?: RouteDecision): void {
+    if (route?.domain !== 'outline' || route.intent !== 'split_volume_to_chapters') return;
+    const targetChapterNo = this.positiveInt(route.chapterNo);
+    if (!targetChapterNo) return;
+    const chapterSteps = plan.steps.filter((step) => step.tool === GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL);
+    if (chapterSteps.length !== 1) return;
+    const chapterStep = chapterSteps[0];
+    if (this.positiveInt(chapterStep.args.chapterNo) !== targetChapterNo) return;
+
+    const invalidMerge = plan.steps.find((step) => {
+      if (step.tool !== MERGE_CHAPTER_OUTLINE_PREVIEWS_TOOL) return false;
+      const chapterCount = this.positiveInt(step.args.chapterCount);
+      if (!chapterCount || chapterCount <= 1) return false;
+      const previews = Array.isArray(step.args.previews) ? step.args.previews : [];
+      if (previews.length !== 1) return false;
+      return this.resolveStepOutputReference(plan, previews[0]) === chapterStep.stepNo;
+    });
+    if (invalidMerge) {
+      throw new Error('PlanValidator blocked explicit single-chapter outline plan that sends one preview into merge_chapter_outline_previews; persist the generate_chapter_outline_preview output directly.');
     }
   }
 

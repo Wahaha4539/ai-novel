@@ -8576,19 +8576,32 @@ test('PersistOutlineTool allows approved single-chapter outline without rewritin
       });
     },
   };
-  const preview = createVccOutlinePreview(50, {
+  const singleChapterOutput = createVccOutlinePreview(50, {
     chapters: [createOutlineChapter(1, 1, {
       title: '第一章新细纲',
       objective: '更新第一章执行目标',
       outline: '林澈进入旧闸棚，确认账册被替换，并把半页证据带出现场。',
     })],
   }) as OutlinePreviewOutput & { chapter: OutlinePreviewOutput['chapters'][number] };
-  preview.chapter = preview.chapters[0];
+  singleChapterOutput.chapter = singleChapterOutput.chapters[0];
+  const preview = {
+    volume: singleChapterOutput.volume,
+    chapters: singleChapterOutput.chapters,
+    risks: singleChapterOutput.risks,
+  };
   const tool = new PersistOutlineTool(prisma as never);
 
   const result = await tool.run(
     { preview },
-    { agentRunId: 'run-single-chapter-outline', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+    {
+      agentRunId: 'run-single-chapter-outline',
+      projectId: 'p1',
+      mode: 'act',
+      approved: true,
+      outputs: { 2: singleChapterOutput },
+      stepTools: { 2: 'generate_chapter_outline_preview' },
+      policy: {},
+    },
   );
 
   assert.equal(result.createdCount, 0);
@@ -11227,6 +11240,55 @@ test('Planner 不再将残缺单章细纲计划自动展开', () => {
   assert.deepEqual(plan.steps[2].args.previews, ['{{steps.2.output}}']);
 });
 
+test('Planner 将结构化单章目标的部分合并计划规范化为直接写入单章预览', () => {
+  const toolList = [
+    createTool({ name: 'inspect_project_context', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'generate_chapter_outline_preview', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'merge_chapter_outline_previews', requiresApproval: false, riskLevel: 'low', sideEffects: [] }),
+    createTool({ name: 'persist_outline', requiresApproval: true, riskLevel: 'high', sideEffects: ['create_chapters', 'update_chapters'] }),
+  ];
+  const tools = { list: () => toolList } as unknown as ToolRegistryService;
+  const planner = new AgentPlannerService(new SkillRegistryService(), tools, new RuleEngineService(), {} as LlmGatewayService) as unknown as {
+    validateAndNormalizeLlmPlan: (
+      data: unknown,
+      baseline: { taskType: string; summary: string; assumptions: string[]; risks: string[] },
+      context?: unknown,
+      allowedToolNames?: Set<string>,
+      route?: unknown,
+    ) => { taskType: string; steps: Array<{ id?: string; stepNo: number; tool: string; args: Record<string, unknown>; requiresApproval: boolean }>; requiredApprovals: Array<{ target?: { stepNos?: number[]; tools?: string[] } }> };
+  };
+
+  const plan = planner.validateAndNormalizeLlmPlan(
+    {
+      taskType: 'outline_design',
+      summary: '生成第 2 卷第 7 章细纲',
+      assumptions: [],
+      risks: [],
+      steps: [
+        { id: 'inspect_context', stepNo: 1, name: '巡检上下文', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: { focus: ['outline'] } },
+        { id: 'generate_volume2_chapter7_outline_preview', stepNo: 2, name: '生成第 7 章细纲', tool: 'generate_chapter_outline_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.inspect_context.output}}', instruction: '{{context.userMessage}}', volumeNo: 2, chapterNo: 7, chapterCount: 50 } },
+        { id: 'merge_volume2_chapter7_outline_preview', stepNo: 3, name: '错误合并单章细纲', tool: 'merge_chapter_outline_previews', mode: 'act', requiresApproval: false, args: { previews: ['{{steps.generate_volume2_chapter7_outline_preview.output}}'], volumeNo: 2, chapterCount: 50 } },
+        { id: 'persist_volume2_chapter7_outline', stepNo: 4, name: '审批后写入第 7 章细纲', tool: 'persist_outline', mode: 'act', requiresApproval: true, args: { preview: '{{steps.merge_volume2_chapter7_outline_preview.output}}' } },
+      ],
+    },
+    { taskType: 'general', summary: 'fallback', assumptions: [], risks: [] },
+    undefined,
+    undefined,
+    { domain: 'outline', intent: 'split_volume_to_chapters', confidence: 0.9, reasons: ['structured single chapter target'], volumeNo: 2, chapterNo: 7 },
+  );
+
+  assert.deepEqual(plan.steps.map((step) => step.tool), [
+    'inspect_project_context',
+    'generate_chapter_outline_preview',
+    'persist_outline',
+  ]);
+  assert.equal(plan.steps[1].args.chapterNo, 7);
+  assert.equal(plan.steps[1].args.chapterCount, 50);
+  assert.deepEqual(plan.steps[2].args, { preview: '{{steps.2.output}}' });
+  assert.equal(plan.steps[2].requiresApproval, true);
+  assert.deepEqual(plan.requiredApprovals[0]?.target?.stepNos, [3]);
+});
+
 test('Planner preserves custom targetArtifacts while LLM chooses character persistence tools', async () => {
   let promptPayload: Record<string, any> | undefined;
   let systemPrompt = '';
@@ -12345,6 +12407,22 @@ test('PlanValidatorService allows explicit single chapter outline plans', () => 
       ]),
       route: { domain: 'outline', intent: 'split_volume_to_chapters', confidence: 0.9, reasons: ['test'], volumeNo: 1, chapterNo: 2 },
     }),
+  );
+});
+
+test('PlanValidatorService rejects explicit single chapter outline plans that still use partial merge', () => {
+  const validator = new PlanValidatorService();
+  assert.throws(
+    () => validator.validate({
+      plan: createPlanValidatorPlan([
+        { tool: 'inspect_project_context' },
+        { id: 'target_chapter_preview', tool: 'generate_chapter_outline_preview', args: { context: '{{steps.1.output}}', volumeNo: 2, chapterNo: 7, chapterCount: 50 } },
+        { tool: 'merge_chapter_outline_previews', args: { previews: ['{{steps.target_chapter_preview.output}}'], volumeNo: 2, chapterCount: 50 } },
+        { tool: 'persist_outline', requiresApproval: true, args: { preview: '{{steps.3.output}}' } },
+      ]),
+      route: { domain: 'outline', intent: 'split_volume_to_chapters', confidence: 0.9, reasons: ['test'], volumeNo: 2, chapterNo: 7 },
+    }),
+    /single-chapter outline plan.*merge_chapter_outline_previews/,
   );
 });
 
