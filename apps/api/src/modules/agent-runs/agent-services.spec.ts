@@ -8240,6 +8240,7 @@ test('VCC persist_volume_character_candidates creates skips existing characters 
   const createdRelationships: Array<Record<string, unknown>> = [];
   const invalidatedProjectIds: string[] = [];
   const llmCalls: Array<{ messages: Array<{ role: string; content: string }>; options: Record<string, unknown> }> = [];
+  const progressUpdates: Array<Record<string, unknown>> = [];
   const profileCard = createVccCharacterProfileCard(String(candidateNew.name), String(baseCandidate.roleType));
   const existingCharacters = [
     { id: 'char-lin', name: '林澈', alias: [], source: 'manual', metadata: {} },
@@ -8286,7 +8287,15 @@ test('VCC persist_volume_character_candidates creates skips existing characters 
 
   const result = await tool.run(
     { preview, approveAll: true, includeRelationshipArcs: true },
-    { agentRunId: 'run-vcc-character-write', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+    {
+      agentRunId: 'run-vcc-character-write',
+      projectId: 'p1',
+      mode: 'act',
+      approved: true,
+      outputs: {},
+      policy: {},
+      updateProgress: async (patch) => { progressUpdates.push(patch as Record<string, unknown>); },
+    },
   );
 
   assert.equal(result.createdCount, 1);
@@ -8297,7 +8306,12 @@ test('VCC persist_volume_character_candidates creates skips existing characters 
   assert.equal(llmCalls.length, 1);
   assert.equal(llmCalls[0].options.appStep, 'agent_volume_character_profile');
   assert.equal(llmCalls[0].options.timeoutMs, DEFAULT_LLM_TIMEOUT_MS);
+  assert.equal(llmCalls[0].options.stream, true);
+  assert.equal(llmCalls[0].options.streamIdleTimeoutMs, DEFAULT_LLM_TIMEOUT_MS);
+  assert.equal(typeof llmCalls[0].options.onStreamProgress, 'function');
   assert.equal((llmCalls[0].options.jsonSchema as Record<string, unknown>).name, 'volume_character_profile_card');
+  assert.equal(progressUpdates[0].phase, 'calling_llm');
+  assert.equal(progressUpdates[0].timeoutMs, DEFAULT_LLM_TIMEOUT_MS + 30_000);
   assert.equal(llmCalls[0].messages.some((message) => message.content.includes(String(candidateNew.name))), true);
   assert.equal(createdCharacters[0].name, '顾临');
   assert.equal(createdCharacters[0].source, 'agent_outline');

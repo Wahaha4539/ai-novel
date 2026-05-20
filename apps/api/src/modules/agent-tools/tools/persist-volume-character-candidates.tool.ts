@@ -8,6 +8,7 @@ import { DEFAULT_LLM_TIMEOUT_MS } from '../../llm/llm-timeout.constants';
 import { BaseTool, ToolContext } from '../base-tool';
 import { ToolManifestV2 } from '../tool-manifest.types';
 import { OutlinePreviewOutput } from './generate-outline-preview.tool';
+import { buildToolStreamProgressHeartbeat, streamPhaseTimeoutMs } from './llm-streaming';
 import { assertVolumeCharacterPlan, VOLUME_CHARACTER_ROLE_TYPES, VolumeCharacterPlan } from './outline-character-contracts';
 import { recordToolLlmUsage } from './import-preview-llm-usage';
 
@@ -385,18 +386,34 @@ export class PersistVolumeCharacterCandidatesTool implements BaseTool<PersistVol
     }
 
     for (const [index, candidate] of candidates.entries()) {
+      const phaseMessage = `正在扩展角色卡：${candidate.name}`;
       await context.updateProgress?.({
         phase: 'calling_llm',
-        phaseMessage: `正在扩展角色卡：${candidate.name}`,
+        phaseMessage,
         progressCurrent: index + 1,
         progressTotal: candidates.length,
-        timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+        timeoutMs: streamPhaseTimeoutMs(DEFAULT_LLM_TIMEOUT_MS),
       });
       const response = await this.llm.chatJson<unknown>(
         this.buildCharacterProfileMessages(candidate, preview, existingCharacters, characterPlan),
         {
           appStep: CHARACTER_PROFILE_APP_STEP,
           timeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+          stream: true,
+          streamIdleTimeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+          onStreamProgress: buildToolStreamProgressHeartbeat({
+            context,
+            phaseMessage,
+            idleTimeoutMs: DEFAULT_LLM_TIMEOUT_MS,
+            progressCurrent: index + 1,
+            progressTotal: candidates.length,
+            metadata: {
+              candidateId: candidate.candidateId,
+              candidateName: candidate.name,
+              candidateIndex: index + 1,
+              candidateCount: candidates.length,
+            },
+          }),
           retries: 1,
           temperature: 0.2,
           jsonSchema: this.buildCharacterProfileJsonSchema(candidate),
