@@ -8542,6 +8542,172 @@ test('PersistOutlineTool 写入新建和 planned 章节 craftBrief 并跳过 dra
   assert.equal(createdForeshadowTracks.some((track) => track.chapterId === 'c3'), false);
 });
 
+test('PersistOutlineTool allows approved single-chapter outline without rewriting the whole volume', async () => {
+  const upsertedVolumes: Array<Record<string, unknown>> = [];
+  const updatedChapters: Array<Record<string, unknown>> = [];
+  const createdForeshadowTracks: Array<Record<string, unknown>> = [];
+  const prisma = {
+    character: { async findMany() { return [{ name: '林澈', alias: [] }, { name: '沈栖', alias: [] }]; } },
+    async $transaction(callback: (tx: Record<string, unknown>) => Promise<unknown>) {
+      return callback({
+        volume: {
+          async findUnique() { return { id: 'v1', chapterCount: 50 }; },
+          async upsert(args: Record<string, unknown>) {
+            upsertedVolumes.push(args);
+            return { id: 'v1' };
+          },
+        },
+        chapter: {
+          async findMany() { return [{ id: 'c1', chapterNo: 1, status: 'planned' }]; },
+          async aggregate() { return { _max: { chapterNo: 50 } }; },
+          async create() { throw new Error('single chapter persist should update the existing planned chapter'); },
+          async update(args: { where: { id: string }; data: Record<string, unknown> }) {
+            updatedChapters.push({ id: args.where.id, ...args.data });
+            return { id: args.where.id, chapterNo: 1, ...args.data };
+          },
+        },
+        foreshadowTrack: {
+          async deleteMany() { return { count: 0 }; },
+          async createMany(args: { data: Array<Record<string, unknown>> }) {
+            createdForeshadowTracks.push(...args.data);
+            return { count: args.data.length };
+          },
+        },
+      });
+    },
+  };
+  const preview = createVccOutlinePreview(50, {
+    chapters: [createOutlineChapter(1, 1, {
+      title: '第一章新细纲',
+      objective: '更新第一章执行目标',
+      outline: '林澈进入旧闸棚，确认账册被替换，并把半页证据带出现场。',
+    })],
+  }) as OutlinePreviewOutput & { chapter: OutlinePreviewOutput['chapters'][number] };
+  preview.chapter = preview.chapters[0];
+  const tool = new PersistOutlineTool(prisma as never);
+
+  const result = await tool.run(
+    { preview },
+    { agentRunId: 'run-single-chapter-outline', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+  );
+
+  assert.equal(result.createdCount, 0);
+  assert.equal(result.updatedCount, 1);
+  assert.equal(result.skippedCount, 0);
+  assert.equal(result.chapterCount, 1);
+  assert.equal(upsertedVolumes.length, 0);
+  assert.equal(updatedChapters[0].id, 'c1');
+  assert.equal(updatedChapters[0].title, '第一章新细纲');
+  assert.equal((updatedChapters[0].craftBrief as Record<string, unknown>).visibleGoal, '更新第一章执行目标');
+  assert.equal(createdForeshadowTracks.every((track) => track.source === 'chapter_outline'), true);
+});
+
+test('PersistOutlineTool updates the requested single chapter for later-volume global chapter numbers', async () => {
+  const upsertedVolumes: Array<Record<string, unknown>> = [];
+  const updatedChapters: Array<Record<string, unknown>> = [];
+  const prisma = {
+    character: { async findMany() { return [{ name: '\u6797\u6f88', alias: [] }, { name: '\u6c88\u6816', alias: [] }]; } },
+    async $transaction(callback: (tx: Record<string, unknown>) => Promise<unknown>) {
+      return callback({
+        volume: {
+          async findUnique() { return { id: 'v2', chapterCount: 5 }; },
+          async upsert(args: Record<string, unknown>) {
+            upsertedVolumes.push(args);
+            return { id: 'v2' };
+          },
+        },
+        chapter: {
+          async findMany() {
+            return [
+              { id: 'global-c51', chapterNo: 51, status: 'planned' },
+              { id: 'global-c52', chapterNo: 52, status: 'planned' },
+              { id: 'global-c53', chapterNo: 53, status: 'planned' },
+              { id: 'global-c54', chapterNo: 54, status: 'planned' },
+              { id: 'global-c55', chapterNo: 55, status: 'planned' },
+            ];
+          },
+          async aggregate() { return { _max: { chapterNo: 55 } }; },
+          async create() { throw new Error('single chapter persist should update the existing planned chapter'); },
+          async update(args: { where: { id: string }; data: Record<string, unknown> }) {
+            updatedChapters.push({ id: args.where.id, ...args.data });
+            return { id: args.where.id, chapterNo: 53, ...args.data };
+          },
+        },
+        foreshadowTrack: {
+          async deleteMany() { return { count: 0 }; },
+          async createMany(args: { data: Array<Record<string, unknown>> }) { return { count: args.data.length }; },
+        },
+      });
+    },
+  };
+  const preview = createVccOutlinePreview(5, {
+    volume: { volumeNo: 2, title: 'v2', chapterCount: 5, narrativePlan: createVccNarrativePlanForChapterCount(5) },
+    chapters: [createOutlineChapter(3, 2, { title: 'third chapter outline', objective: 'third chapter objective' })],
+  }) as OutlinePreviewOutput & { chapter: OutlinePreviewOutput['chapters'][number] };
+  preview.chapter = preview.chapters[0];
+  const tool = new PersistOutlineTool(prisma as never);
+
+  const result = await tool.run(
+    { preview },
+    { agentRunId: 'run-single-chapter-outline-global-numbering', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+  );
+
+  assert.equal(result.createdCount, 0);
+  assert.equal(result.updatedCount, 1);
+  assert.equal(upsertedVolumes.length, 0);
+  assert.equal(updatedChapters[0].id, 'global-c53');
+  assert.equal(updatedChapters[0].title, 'third chapter outline');
+  assert.equal((updatedChapters[0].craftBrief as Record<string, unknown>).visibleGoal, 'third chapter objective');
+});
+
+test('PersistOutlineTool rejects single-chapter outline when persisted volume chapterCount differs', async () => {
+  const prisma = {
+    character: { async findMany() { return [{ name: '\u6797\u6f88', alias: [] }, { name: '\u6c88\u6816', alias: [] }]; } },
+    async $transaction(callback: (tx: Record<string, unknown>) => Promise<unknown>) {
+      return callback({
+        volume: {
+          async findUnique() { return { id: 'v1', chapterCount: 49 }; },
+          async upsert() { throw new Error('single chapter persist should not rewrite mismatched volume metadata'); },
+        },
+      });
+    },
+  };
+  const preview = createVccOutlinePreview(50, {
+    chapters: [createOutlineChapter(1, 1)],
+  }) as OutlinePreviewOutput & { chapter: OutlinePreviewOutput['chapters'][number] };
+  preview.chapter = preview.chapters[0];
+  const tool = new PersistOutlineTool(prisma as never);
+
+  await assert.rejects(
+    () => tool.run(
+      { preview },
+      { agentRunId: 'run-single-chapter-outline-chapter-count-mismatch', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+    ),
+    /single chapter preview chapterCount 50 does not match existing volume chapterCount 49/,
+  );
+});
+
+test('PersistOutlineTool still rejects incomplete full-volume chapter arrays', async () => {
+  const prisma = {
+    character: { async findMany() { return [{ name: '林澈', alias: [] }, { name: '沈栖', alias: [] }]; } },
+    async $transaction() {
+      throw new Error('incomplete outline should fail before writing');
+    },
+  };
+  const preview = createVccOutlinePreview(3, {
+    chapters: [createOutlineChapter(1, 1)],
+  });
+  const tool = new PersistOutlineTool(prisma as never);
+
+  await assert.rejects(
+    () => tool.run(
+      { preview },
+      { agentRunId: 'run-incomplete-outline', projectId: 'p1', mode: 'act', approved: true, outputs: {}, policy: {} },
+    ),
+    /partial chapter previews|incomplete full-volume previews/,
+  );
+});
+
 test('PersistOutlineTool 拒绝旧 outline_preview 缺 craftBrief', async () => {
   const updatedChapters: Array<Record<string, unknown>> = [];
   const prisma = {

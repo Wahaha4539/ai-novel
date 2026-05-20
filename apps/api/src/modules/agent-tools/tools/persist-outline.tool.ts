@@ -9,14 +9,22 @@ import { OutlinePreviewOutput } from './generate-outline-preview.tool';
 import { assertChapterCharacterExecution, VolumeCharacterPlan } from './outline-character-contracts';
 import { assertVolumeNarrativePlan } from './outline-narrative-contracts';
 
+type PersistOutlinePreview = OutlinePreviewOutput & { chapter?: OutlinePreviewOutput['chapters'][number] };
+type PersistOutlineWriteScope = 'full_volume' | 'single_chapter';
+
 interface PersistOutlineInput {
-  preview?: OutlinePreviewOutput;
+  preview?: PersistOutlinePreview;
   validation?: { valid?: boolean };
 }
 
 interface CharacterCatalog {
   existingCharacterNames: string[];
   existingCharacterAliases: Record<string, string[]>;
+}
+
+interface PersistOutlineSafety {
+  volumeChapterCount: number;
+  writeScope: PersistOutlineWriteScope;
 }
 
 /**
@@ -55,7 +63,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     }
     const preview = args.preview;
     const characterCatalog = await this.loadCharacterCatalog(context.projectId);
-    this.assertSafePreview(preview, characterCatalog);
+    const safety = this.assertSafePreview(preview, characterCatalog);
 
     const result = await this.prisma.$transaction(async (tx) => {
       const narrativePlan = this.asInputJsonObject(preview.volume.narrativePlan);
@@ -63,10 +71,21 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
         title: preview.volume.title,
         synopsis: preview.volume.synopsis,
         objective: preview.volume.objective,
-        chapterCount: preview.volume.chapterCount,
+        chapterCount: safety.volumeChapterCount,
         ...(narrativePlan ? { narrativePlan } : {}),
       };
-      const volume = await tx.volume.upsert({
+      const existingVolume = safety.writeScope === 'single_chapter'
+        ? await this.findExistingVolume(tx, context.projectId, preview.volume.volumeNo)
+        : undefined;
+      if (safety.writeScope === 'single_chapter') {
+        const existingChapterCount = this.positiveInt(existingVolume?.chapterCount);
+        if (existingChapterCount && existingChapterCount !== safety.volumeChapterCount) {
+          throw new BadRequestException(
+            `persist_outline blocked: single chapter preview chapterCount ${safety.volumeChapterCount} does not match existing volume chapterCount ${existingChapterCount}.`,
+          );
+        }
+      }
+      const volume = existingVolume ?? await tx.volume.upsert({
         where: { projectId_volumeNo: { projectId: context.projectId, volumeNo: preview.volume.volumeNo } },
         update: volumeData,
         create: { projectId: context.projectId, volumeNo: preview.volume.volumeNo, ...volumeData },
@@ -77,7 +96,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
         orderBy: { chapterNo: 'asc' },
       });
       const existingByChapterNo = new Map(existingChapters.map((chapter) => [chapter.chapterNo, chapter]));
-      const usesGlobalChapterNo = existingChapters.some((chapter) => chapter.chapterNo > preview.volume.chapterCount);
+      const usesGlobalChapterNo = existingChapters.some((chapter) => chapter.chapterNo > safety.volumeChapterCount);
       const maxChapter = await tx.chapter.aggregate({
         where: { projectId: context.projectId },
         _max: { chapterNo: true },
@@ -88,9 +107,9 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
       let updatedCount = 0;
       let skippedCount = 0;
       const persistedChapters: Array<{ id: string; chapterNo: number; volumeNo?: number | null; craftBrief?: unknown }> = [];
-      for (const [index, chapter] of preview.chapters.entries()) {
+      for (const chapter of preview.chapters) {
         const existing = usesGlobalChapterNo
-          ? existingChapters[index]
+          ? existingChapters[chapter.chapterNo - 1]
           : existingByChapterNo.get(chapter.chapterNo);
         const craftBrief = this.asInputJsonObject(chapter.craftBrief);
         const data = {
@@ -117,15 +136,16 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
         }
       }
 
-      const chapterNoByLocalNo = await this.buildChapterNoByLocalNo(tx, context.projectId, volume.id, preview.volume.chapterCount);
-      const volumeForeshadows = await replaceVolumeOutlineForeshadowTracks(tx, {
-        projectId: context.projectId,
-        volumeId: volume.id,
-        volumeNo: preview.volume.volumeNo,
-        chapterCount: preview.volume.chapterCount,
-        narrativePlan,
-        chapterNoByLocalNo,
-      });
+      const volumeForeshadows = safety.writeScope === 'full_volume'
+        ? await replaceVolumeOutlineForeshadowTracks(tx, {
+          projectId: context.projectId,
+          volumeId: volume.id,
+          volumeNo: preview.volume.volumeNo,
+          chapterCount: safety.volumeChapterCount,
+          narrativePlan,
+          chapterNoByLocalNo: await this.buildChapterNoByLocalNo(tx, context.projectId, volume.id, safety.volumeChapterCount),
+        })
+        : { deletedCount: 0, createdCount: 0 };
       const chapterForeshadows = await replaceChapterOutlineForeshadowTracks(tx, {
         projectId: context.projectId,
         chapters: persistedChapters,
@@ -149,19 +169,37 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
   }
 
   /** 写入前做一次确定性保护，防止重复编号或结构不完整的预览进入持久化。 */
-  private assertSafePreview(preview: OutlinePreviewOutput, characterCatalog: CharacterCatalog) {
+  private assertSafePreview(preview: PersistOutlinePreview, characterCatalog: CharacterCatalog): PersistOutlineSafety {
     const chapterNos = preview.chapters.map((chapter) => Number(chapter.chapterNo));
     if (!Number.isFinite(Number(preview.volume.volumeNo)) || Number(preview.volume.volumeNo) <= 0) throw new BadRequestException('卷号必须是正数');
+    const volumeChapterCount = this.positiveInt(preview.volume.chapterCount);
+    if (!volumeChapterCount) throw new BadRequestException('volume.chapterCount must be a positive integer.');
     if (chapterNos.some((chapterNo) => !Number.isFinite(chapterNo) || chapterNo <= 0)) throw new BadRequestException('章节编号必须是正数');
     const duplicated = chapterNos.filter((chapterNo, index) => chapterNos.indexOf(chapterNo) !== index);
     if (duplicated.length) throw new BadRequestException(`章节编号重复，已阻止写入：${[...new Set(duplicated)].join(', ')}`);
-    if (Number(preview.volume.chapterCount) !== preview.chapters.length) {
-      throw new BadRequestException('persist_outline blocked: volume.chapterCount must equal preview chapter count.');
+    const outOfRange = chapterNos.filter((chapterNo) => chapterNo > volumeChapterCount);
+    if (outOfRange.length) throw new BadRequestException(`persist_outline blocked: chapterNo exceeds volume.chapterCount: ${[...new Set(outOfRange)].join(', ')}.`);
+
+    const isFullVolumePreview = preview.chapters.length === volumeChapterCount;
+    const isSingleChapterPreview = this.isSingleChapterPreview(preview);
+    if (preview.chapters.length > volumeChapterCount) {
+      throw new BadRequestException('persist_outline blocked: preview chapter count exceeds volume.chapterCount.');
+    }
+    if (isFullVolumePreview) {
+      const missingChapterNos = Array.from({ length: volumeChapterCount }, (_, index) => index + 1)
+        .filter((chapterNo) => !chapterNos.includes(chapterNo));
+      if (missingChapterNos.length) {
+        throw new BadRequestException(`persist_outline blocked: full outline preview has missing chapterNos: ${missingChapterNos.join(', ')}.`);
+      }
+    } else if (!isSingleChapterPreview) {
+      throw new BadRequestException(
+        'persist_outline blocked: partial chapter previews must come from generate_chapter_outline_preview with a matching top-level chapter; incomplete full-volume previews are not writable.',
+      );
     }
 
     try {
       const narrativePlan = assertVolumeNarrativePlan(preview.volume.narrativePlan, {
-        chapterCount: Number(preview.volume.chapterCount),
+        chapterCount: volumeChapterCount,
         existingCharacterNames: characterCatalog.existingCharacterNames,
         existingCharacterAliases: characterCatalog.existingCharacterAliases,
         label: 'volume.narrativePlan',
@@ -171,6 +209,7 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     } catch (error) {
       throw new BadRequestException(`persist_outline blocked by narrative planning validation: ${this.errorMessage(error)}`);
     }
+    return { volumeChapterCount, writeScope: isFullVolumePreview ? 'full_volume' : 'single_chapter' };
   }
 
   private assertChapterCharacterExecutions(preview: OutlinePreviewOutput, characterPlan: VolumeCharacterPlan, characterCatalog: CharacterCatalog): void {
@@ -215,6 +254,22 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     };
   }
 
+  private async findExistingVolume(
+    client: unknown,
+    projectId: string,
+    volumeNo: number,
+  ): Promise<{ id: string; chapterCount?: number | null } | undefined> {
+    const volumeClient = (client as {
+      volume?: {
+        findUnique?: (args: unknown) => Promise<{ id: string; chapterCount?: number | null } | null>;
+      };
+    })?.volume;
+    return (await volumeClient?.findUnique?.({
+      where: { projectId_volumeNo: { projectId, volumeNo } },
+      select: { id: true, chapterCount: true },
+    })) ?? undefined;
+  }
+
   private async buildChapterNoByLocalNo(
     client: unknown,
     projectId: string,
@@ -249,6 +304,37 @@ export class PersistOutlineTool implements BaseTool<PersistOutlineInput, Record<
     return Array.isArray(value)
       ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean)
       : [];
+  }
+
+  private positiveInt(value: unknown): number | undefined {
+    const numeric = Number(value);
+    return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
+  }
+
+  private isSingleChapterPreview(preview: PersistOutlinePreview): boolean {
+    if (preview.chapters.length !== 1) return false;
+    const topLevelChapter = this.asRecord(preview.chapter);
+    if (!Object.keys(topLevelChapter).length) return false;
+    const chapter = preview.chapters[0];
+    return this.sameJsonValue(
+      { ...topLevelChapter, volumeNo: topLevelChapter.volumeNo ?? preview.volume.volumeNo },
+      { ...chapter, volumeNo: chapter.volumeNo ?? preview.volume.volumeNo },
+    );
+  }
+
+  private sameJsonValue(left: unknown, right: unknown): boolean {
+    if (left === right) return true;
+    if (Array.isArray(left) || Array.isArray(right)) {
+      if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+      return left.every((item, index) => this.sameJsonValue(item, right[index]));
+    }
+    if (!left || typeof left !== 'object' || !right || typeof right !== 'object') return false;
+    const leftRecord = this.asRecord(left);
+    const rightRecord = this.asRecord(right);
+    const leftKeys = Object.keys(leftRecord).sort();
+    const rightKeys = Object.keys(rightRecord).sort();
+    if (leftKeys.length !== rightKeys.length) return false;
+    return leftKeys.every((key, index) => key === rightKeys[index] && this.sameJsonValue(leftRecord[key], rightRecord[key]));
   }
 
   private text(value: unknown): string {
