@@ -942,6 +942,7 @@ export class PlanValidatorService {
     const steps = record.steps.map((item, index) => {
       const step = this.asRecord(item);
       return {
+        id: typeof step.id === 'string' && step.id.trim() ? step.id.trim() : undefined,
         stepNo: index + 1,
         name: typeof step.name === 'string' ? step.name : `raw step ${index + 1}`,
         tool: typeof step.tool === 'string' ? step.tool : '',

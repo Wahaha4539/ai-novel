@@ -108,6 +108,42 @@ assert.doesNotThrow(
 );
 
 assert.doesNotThrow(
+  () => validator.validateRaw({
+    route: storyMaterialRoute,
+    context,
+    data: {
+      taskType: 'story_material_development',
+      summary: 'raw mdsm plan with stable step id references',
+      steps: [
+        {
+          id: 'generate_plot_unit_story_material_preview',
+          tool: 'generate_story_material_preview',
+          args: {
+            deconstructionNoteIds: ['{{context.session.selectedDeconstructionNoteId}}'],
+            targetCount: 1,
+            materialTypes: ['plot_unit'],
+          },
+        },
+        {
+          id: 'validate_plot_unit_story_material',
+          tool: 'validate_story_material',
+          args: { preview: '{{steps.generate_plot_unit_story_material_preview.output}}' },
+        },
+        {
+          id: 'persist_validated_story_material',
+          tool: 'persist_story_material',
+          requiresApproval: true,
+          args: {
+            validation: '{{steps.validate_plot_unit_story_material.output}}',
+            preview: '{{steps.generate_plot_unit_story_material_preview.output}}',
+          },
+        },
+      ],
+    },
+  }),
+);
+
+assert.doesNotThrow(
   () => validator.validate({
     route: storyMaterialRoute,
     plan: plan([
