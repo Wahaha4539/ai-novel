@@ -60,6 +60,7 @@ import { ScoreChapterCraftBriefTool } from './tools/score-chapter-craft-brief.to
 import { SelectPlotMechanismsTool } from './tools/select-plot-mechanisms.tool';
 import { ValidateGuidedStepPreviewTool } from './tools/validate-guided-step-preview.tool';
 import { ValidateImportedAssetsTool } from './tools/validate-imported-assets.tool';
+import { ValidateDeconstructionNoteTool } from './tools/validate-deconstruction-note.tool';
 import { ValidateOutlineTool } from './tools/validate-outline.tool';
 import { ValidatePowerSystemPreviewTool } from './tools/validate-power-system-preview.tool';
 import { ValidatePropSystemPreviewTool } from './tools/validate-prop-system-preview.tool';
@@ -148,6 +149,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly readSourceDocumentTool: ReadSourceDocumentTool,
     private readonly analyzeSourceTextTool: AnalyzeSourceTextTool,
     private readonly generateDeconstructionNotePreviewTool: GenerateDeconstructionNotePreviewTool,
+    private readonly validateDeconstructionNoteTool: ValidateDeconstructionNoteTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -234,6 +236,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.readSourceDocumentTool);
     this.register(this.analyzeSourceTextTool);
     this.register(this.generateDeconstructionNotePreviewTool);
+    this.register(this.validateDeconstructionNoteTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);
