@@ -23,6 +23,8 @@ interface GenerateVolumeOutlinePreviewInput {
   volumeNo?: number;
   chapterCount?: number;
   platformPlanningProfileKey?: string;
+  storyMaterialCandidates?: unknown[];
+  storyMaterialSourceTrace?: unknown;
 }
 
 export interface VolumeOutlinePreviewOutput {
@@ -43,6 +45,8 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       volumeNo: { type: 'number' as const },
       chapterCount: { type: 'number' as const },
       platformPlanningProfileKey: { type: 'string' as const },
+      storyMaterialCandidates: { type: 'array' as const, items: { type: 'object' as const } },
+      storyMaterialSourceTrace: { type: 'array' as const, items: { type: 'object' as const } },
     },
   };
   outputSchema = {
@@ -79,6 +83,8 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       volumeNo: { source: 'user_message', description: '目标卷号。' },
       chapterCount: { source: 'user_message', description: '目标全卷章节数；只用于校验卷级角色/伏笔章节节点，不在本工具内固定单元故事范围。' },
       platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
+      storyMaterialCandidates: { source: 'previous_step', description: 'Optional selected StoryMaterial candidates from select_story_materials.output.selectedMaterials. Use as adaptation context only; do not copy source prose.' },
+      storyMaterialSourceTrace: { source: 'previous_step', description: 'Optional sourceTrace from select_story_materials.output.sourceTrace; preserved as planning metadata when materials are supplied.' },
     },
     examples: [
       {
@@ -137,6 +143,7 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
     };
     const startedAt = Date.now();
     const characterCatalog = this.extractCharacterCatalog(args.context);
+    const storyMaterialRefs = this.storyMaterialRefs(args.storyMaterialCandidates, args.storyMaterialSourceTrace);
     const onStreamProgress = buildToolStreamProgressHeartbeat({
       context,
       logger: this.logger,
@@ -176,7 +183,7 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
         llm: this.llm,
         context,
         data: response.data,
-        normalize: (data) => this.normalize(data, volumeNo, chapterCount, characterCatalog),
+        normalize: (data) => this.normalize(data, volumeNo, chapterCount, characterCatalog, storyMaterialRefs),
         shouldRepair: ({ error, data }) => this.shouldRepairVolumeOutlineOutput(data, error),
         buildRepairMessages: ({ invalidOutput, validationError }) =>
           this.buildRepairMessages(invalidOutput, validationError, volumeNo, chapterCount, characterCatalog),
@@ -368,7 +375,13 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
     ];
   }
 
-  private normalize(data: unknown, volumeNo: number, chapterCount: number, characterCatalog: CharacterReferenceCatalog = {}): VolumeOutlinePreviewOutput {
+  private normalize(
+    data: unknown,
+    volumeNo: number,
+    chapterCount: number,
+    characterCatalog: CharacterReferenceCatalog = {},
+    storyMaterialRefs: Array<Record<string, unknown>> = [],
+  ): VolumeOutlinePreviewOutput {
     const output = this.asRecord(data);
     const volumeRecord = this.asRecord(output.volume);
     if (!Object.keys(volumeRecord).length) {
@@ -387,6 +400,12 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       ...characterCatalog,
       label: 'volume.narrativePlan',
     });
+    const narrativePlanWithMaterialRefs = storyMaterialRefs.length
+      ? {
+        ...narrativePlan,
+        materialRefs: this.mergeMaterialRefs(narrativePlan.materialRefs, storyMaterialRefs),
+      }
+      : narrativePlan;
     return {
       volume: {
         volumeNo,
@@ -394,7 +413,7 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
         synopsis: this.requiredText(volumeRecord.synopsis, 'volume.synopsis'),
         objective: this.requiredText(volumeRecord.objective, 'volume.objective'),
         chapterCount,
-        narrativePlan,
+        narrativePlan: narrativePlanWithMaterialRefs,
       },
       risks: this.stringArray(output.risks),
     };
@@ -451,6 +470,8 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       name,
       aliases: existingCharacterAliases[name] ?? [],
     }));
+    const storyMaterialCandidates = this.compactStoryMaterialCandidates(args.storyMaterialCandidates);
+    const storyMaterialSourceTrace = this.sourceTraceArray(args.storyMaterialSourceTrace);
     return [
       `用户目标：${args.instruction ?? '生成卷大纲'}`,
       `目标卷：第 ${volumeNo} 卷`,
@@ -474,6 +495,10 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       '现有目标卷信息（只作定位和承接；若用户要求重写，应重新生成完整卷纲）：',
       this.safeJson({ volumeNo, title: targetVolume.title, synopsis: targetVolume.synopsis, objective: targetVolume.objective, chapterCount: targetVolume.chapterCount, narrativePlan: targetVolume.narrativePlan }, 4000),
       '',
+      storyMaterialCandidates.length ? 'Selected StoryMaterial candidates (adapt structurally into volume.narrativePlan, storyUnitPlan guidance, and characterPlan; do not copy source prose or preserve competitor-specific names):' : '',
+      storyMaterialCandidates.length ? this.safeJson({ candidates: storyMaterialCandidates, sourceTrace: storyMaterialSourceTrace }, 5000) : '',
+      storyMaterialCandidates.length ? 'For every material you use, include its id in volume.narrativePlan.materialRefs with role/usage. If no material fits, explain the risk instead of forcing it.' : '',
+      storyMaterialCandidates.length ? '' : '',
       '已有角色摘要（名称、别名、scope、状态和关系锚点；优先规划既有角色，不要重复造人）：',
       this.safeJson(characters, 4000),
       '',
@@ -491,6 +516,67 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
       '',
       '请严格只返回 volume 和 risks；不要返回 chapters 或 chapter。',
     ].filter(Boolean).join('\n');
+  }
+
+  private compactStoryMaterialCandidates(value: unknown): Array<Record<string, unknown>> {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw new Error('generate_volume_outline_preview storyMaterialCandidates must be an array.');
+    return value.map((item, index) => {
+      const record = this.asRecord(item);
+      if (!Object.keys(record).length) {
+        throw new Error(`generate_volume_outline_preview storyMaterialCandidates[${index}] must be an object.`);
+      }
+      const id = this.materialId(record);
+      if (!id) throw new Error(`generate_volume_outline_preview storyMaterialCandidates[${index}] missing id.`);
+      return {
+        id,
+        materialType: this.text(record.materialType),
+        title: this.text(record.title),
+        summary: this.truncateText(record.summary, 900),
+        structure: record.structure ?? {},
+        fitCriteria: record.fitCriteria ?? {},
+        risks: record.risks ?? [],
+        usage: this.text(record.usage),
+        reason: this.text(record.reason),
+        sourceNoteIds: record.sourceNoteIds ?? [],
+        sourceTrace: record.sourceTrace ?? {},
+      };
+    });
+  }
+
+  private storyMaterialRefs(value: unknown, sourceTraceValue: unknown): Array<Record<string, unknown>> {
+    return this.compactStoryMaterialCandidates(value).map((candidate) => ({
+      storyMaterialId: candidate.id,
+      materialType: candidate.materialType,
+      title: candidate.title,
+      usage: candidate.usage,
+      reason: candidate.reason,
+      sourceTrace: candidate.sourceTrace,
+      selectionSourceTrace: this.sourceTraceArray(sourceTraceValue),
+    }));
+  }
+
+  private mergeMaterialRefs(existingValue: unknown, storyMaterialRefs: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+    const merged = new Map<string, Record<string, unknown>>();
+    for (const record of this.asRecordArray(existingValue)) {
+      const id = this.text(record.storyMaterialId) || this.text(record.id);
+      if (id) merged.set(id, record);
+    }
+    for (const record of storyMaterialRefs) {
+      const id = this.text(record.storyMaterialId) || this.text(record.id);
+      if (id) merged.set(id, { ...this.asRecord(merged.get(id)), ...record });
+    }
+    return [...merged.values()];
+  }
+
+  private sourceTraceArray(value: unknown): Array<Record<string, unknown>> {
+    const record = this.asRecord(value);
+    if (Object.keys(record).length) return [record];
+    return this.asRecordArray(value);
+  }
+
+  private materialId(record: Record<string, unknown>): string {
+    return this.text(record.id) || this.text(record.storyMaterialId);
   }
 
   private requiredText(value: unknown, label: string): string {
@@ -533,6 +619,10 @@ export class GenerateVolumeOutlinePreviewTool implements BaseTool<GenerateVolume
 
   private asRecord(value: unknown): Record<string, unknown> {
     return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  }
+
+  private asRecordArray(value: unknown): Array<Record<string, unknown>> {
+    return Array.isArray(value) ? value.map((item) => this.asRecord(item)).filter((item) => Object.keys(item).length > 0) : [];
   }
 
   private safeJson(value: unknown, limit: number): string {
