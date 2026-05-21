@@ -102,6 +102,7 @@ const constructorToolNames = [
   'validate_deconstruction_note',
   'persist_deconstruction_note',
   'generate_story_material_preview',
+  'validate_story_material',
   'build_import_brief',
   'build_import_preview',
   'generate_import_project_profile_preview',
@@ -129,9 +130,10 @@ assert.equal(registry.get('generate_deconstruction_note_preview')?.name, 'genera
 assert.equal(registry.get('validate_deconstruction_note')?.name, 'validate_deconstruction_note');
 assert.equal(registry.get('persist_deconstruction_note')?.name, 'persist_deconstruction_note');
 assert.equal(registry.get('generate_story_material_preview')?.name, 'generate_story_material_preview');
+assert.equal(registry.get('validate_story_material')?.name, 'validate_story_material');
 
-const manifests = registry.listManifestsForPlanner(['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview', 'generate_deconstruction_note_preview', 'validate_deconstruction_note', 'persist_deconstruction_note', 'generate_story_material_preview']);
-assert.deepEqual(manifests.map((manifest) => manifest.name), ['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview', 'generate_deconstruction_note_preview', 'validate_deconstruction_note', 'persist_deconstruction_note', 'generate_story_material_preview']);
+const manifests = registry.listManifestsForPlanner(['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview', 'generate_deconstruction_note_preview', 'validate_deconstruction_note', 'persist_deconstruction_note', 'generate_story_material_preview', 'validate_story_material']);
+assert.deepEqual(manifests.map((manifest) => manifest.name), ['generate_power_system_preview', 'validate_power_system_preview', 'generate_prop_system_preview', 'validate_prop_system_preview', 'generate_deconstruction_note_preview', 'validate_deconstruction_note', 'persist_deconstruction_note', 'generate_story_material_preview', 'validate_story_material']);
 assert.equal(manifests[0].requiresApproval, false);
 assert.equal(manifests[1].requiresApproval, false);
 assert.equal(manifests[2].requiresApproval, false);
@@ -140,5 +142,6 @@ assert.equal(manifests[4].requiresApproval, false);
 assert.equal(manifests[5].requiresApproval, false);
 assert.equal(manifests[6].requiresApproval, true);
 assert.equal(manifests[7].requiresApproval, false);
+assert.equal(manifests[8].requiresApproval, false);
 
 console.log('power system tool registry: ok');

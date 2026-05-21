@@ -67,6 +67,7 @@ import { ValidateOutlineTool } from './tools/validate-outline.tool';
 import { ValidatePowerSystemPreviewTool } from './tools/validate-power-system-preview.tool';
 import { ValidatePropSystemPreviewTool } from './tools/validate-prop-system-preview.tool';
 import { ValidateStoryBibleTool } from './tools/validate-story-bible.tool';
+import { ValidateStoryMaterialTool } from './tools/validate-story-material.tool';
 import { ValidateTimelinePreviewTool } from './tools/validate-timeline-preview.tool';
 import { ValidateWorldbuildingTool } from './tools/validate-worldbuilding.tool';
 import { WriteChapterTool } from './tools/write-chapter.tool';
@@ -154,6 +155,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly validateDeconstructionNoteTool: ValidateDeconstructionNoteTool,
     private readonly persistDeconstructionNoteTool: PersistDeconstructionNoteTool,
     private readonly generateStoryMaterialPreviewTool: GenerateStoryMaterialPreviewTool,
+    private readonly validateStoryMaterialTool: ValidateStoryMaterialTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -243,6 +245,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.validateDeconstructionNoteTool);
     this.register(this.persistDeconstructionNoteTool);
     this.register(this.generateStoryMaterialPreviewTool);
+    this.register(this.validateStoryMaterialTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);
