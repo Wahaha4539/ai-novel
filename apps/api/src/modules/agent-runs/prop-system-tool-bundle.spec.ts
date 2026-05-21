@@ -84,6 +84,7 @@ const constructorToolNames = [
   'persist_volume_outline',
   'persist_volume_character_candidates',
   'select_plot_mechanisms',
+  'select_story_materials',
   'generate_chapter_craft_brief_preview',
   'validate_chapter_craft_brief',
   'persist_chapter_craft_brief',

@@ -61,6 +61,7 @@ import { RewriteChapterTool } from './tools/rewrite-chapter.tool';
 import { GenerateSceneCardsPreviewTool, ListSceneCardsTool, PersistSceneCardsTool, UpdateSceneCardTool, ValidateSceneCardsTool } from './tools/scene-card-tools.tool';
 import { ScoreChapterCraftBriefTool } from './tools/score-chapter-craft-brief.tool';
 import { SelectPlotMechanismsTool } from './tools/select-plot-mechanisms.tool';
+import { SelectStoryMaterialsTool } from './tools/select-story-materials.tool';
 import { ValidateGuidedStepPreviewTool } from './tools/validate-guided-step-preview.tool';
 import { ValidateImportedAssetsTool } from './tools/validate-imported-assets.tool';
 import { ValidateDeconstructionNoteTool } from './tools/validate-deconstruction-note.tool';
@@ -136,6 +137,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly persistVolumeOutlineTool: PersistVolumeOutlineTool,
     private readonly persistVolumeCharacterCandidatesTool: PersistVolumeCharacterCandidatesTool,
     private readonly selectPlotMechanismsTool: SelectPlotMechanismsTool,
+    private readonly selectStoryMaterialsTool: SelectStoryMaterialsTool,
     private readonly generateChapterCraftBriefPreviewTool: GenerateChapterCraftBriefPreviewTool,
     private readonly validateChapterCraftBriefTool: ValidateChapterCraftBriefTool,
     private readonly persistChapterCraftBriefTool: PersistChapterCraftBriefTool,
@@ -227,6 +229,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.persistVolumeOutlineTool);
     this.register(this.persistVolumeCharacterCandidatesTool);
     this.register(this.selectPlotMechanismsTool);
+    this.register(this.selectStoryMaterialsTool);
     this.register(this.generateChapterCraftBriefPreviewTool);
     this.register(this.validateChapterCraftBriefTool);
     this.register(this.persistChapterCraftBriefTool);
