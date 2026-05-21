@@ -133,6 +133,7 @@ test('generate_story_material_preview reads source notes by project and returns 
   assert.equal(output.writePlan.requiresApprovalBeforePersist, true);
   assert.equal(llm.calls[0].options.appStep, 'generate_story_material_preview');
   assert.match(llm.calls[0].messages[0].content, /Do not generate chapter prose/);
+  assert.match(llm.calls[0].messages[0].content, /stateDelta must be a JSON object, never a string/);
 });
 
 test('generate_story_material_preview accepts inline deconstructionNotes', async () => {
@@ -173,6 +174,17 @@ test('generate_story_material_preview fails when plot_unit escalationBeats are m
   await assert.rejects(
     () => tool.run({ deconstructionNotes: [sourceNote()], materialTypes: ['plot_unit'] }, toolContext),
     /structure\.escalationBeats must be a non-empty array/,
+  );
+});
+
+test('generate_story_material_preview fails when plot_unit stateDelta is a string', async () => {
+  const { tool } = createTool(validLlmOutput({
+    candidates: [candidate({ structure: plotUnitStructure({ stateDelta: 'risk increases later' }) })],
+  }));
+
+  await assert.rejects(
+    () => tool.run({ deconstructionNotes: [sourceNote()], materialTypes: ['plot_unit'] }, toolContext),
+    /structure\.stateDelta must be an object/,
   );
 });
 
