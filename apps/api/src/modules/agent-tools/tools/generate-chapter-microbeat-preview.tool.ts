@@ -120,7 +120,8 @@ export class GenerateChapterMicrobeatPreviewTool implements BaseTool<GenerateCha
         user: '把第 3 章细化成 20 个情节点。',
         plan: [
           { tool: 'resolve_chapter', args: { chapterNo: 3 } },
-          { tool: 'generate_chapter_microbeat_preview', args: { craftBrief: '{{steps.resolve_chapter.output.chapter.craftBrief}}', chapterNo: 3, targetCount: 20 } },
+          { tool: 'collect_chapter_context', args: { chapterId: '{{steps.resolve_chapter.output.chapterId}}' } },
+          { tool: 'generate_chapter_microbeat_preview', args: { craftBrief: '{{steps.collect_chapter_context.output.chapter.craftBrief}}', chapterNo: 3, targetCount: 20 } },
           { tool: 'validate_chapter_microbeats', args: { preview: '{{steps.generate_chapter_microbeat_preview.output}}' } },
         ],
       },
@@ -163,7 +164,8 @@ export class GenerateChapterMicrobeatPreviewTool implements BaseTool<GenerateCha
             'stateDelta must contain at least one changed information, relationship, resource, risk, or position item.',
             'proseFunction must be one of: action, dialogue, reveal, payoff, transition, hook.',
             'Do not fill missing craftBrief content. If the input cannot support the requested targetCount, return fewer beats; the backend will fail instead of filling placeholders.',
-            'If StoryMaterial candidates are supplied and used, include their ids in materialRefs. Do not copy source prose, names, dialogue, or scenes.',
+            'If storyMaterialCandidates is non-empty, materialRefs is mandatory and must include at least one supplied storyMaterialId with role and usage. Do not omit materialRefs.',
+            'Do not copy source prose, names, dialogue, or scenes. Adapt only abstract structure into the current project craftBrief.',
           ].join('\n'),
         },
         {
@@ -174,6 +176,10 @@ export class GenerateChapterMicrobeatPreviewTool implements BaseTool<GenerateCha
             craftBrief,
             sceneCards: sceneCards.map((card) => this.compactSceneCard(card)),
             storyMaterialCandidates: storyMaterials,
+            requiredMaterialRefIds: storyMaterials.map((material) => this.text(material.id)).filter(Boolean),
+            materialRefsContract: storyMaterials.length
+              ? 'Return materialRefs with at least one object: {storyMaterialId: one of requiredMaterialRefIds, materialType, role, usage}.'
+              : 'Return materialRefs as an empty array.',
           }),
         },
       ],

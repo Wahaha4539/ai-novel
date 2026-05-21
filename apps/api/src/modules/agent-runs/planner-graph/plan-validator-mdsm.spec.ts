@@ -3,6 +3,7 @@ import type { AgentContextV2 } from '../agent-context-builder.service';
 import type { AgentPlanSpec } from '../agent-planner.service';
 import { PlanValidatorService } from './plan-validator.service';
 import type { RouteDecision } from './planner-graph.state';
+import { mdsmToolBundles } from './tool-bundles/mdsm.tool-bundle';
 
 function plan(steps: Array<{ tool: string; args?: Record<string, unknown>; requiresApproval?: boolean }>): AgentPlanSpec {
   return {
@@ -186,5 +187,10 @@ assert.doesNotThrow(
     },
   }),
 );
+
+const microbeatBundle = mdsmToolBundles.find((bundle) => bundle.name === 'mdsm.chapter_microbeats');
+assert.ok(microbeatBundle);
+assert.match(microbeatBundle.plannerGuidance.join('\n'), /collect_chapter_context\.output\.chapter\.craftBrief/);
+assert.match(microbeatBundle.plannerGuidance.join('\n'), /select_story_materials/);
 
 console.log('plan validator mdsm: ok');

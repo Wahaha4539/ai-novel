@@ -40,7 +40,8 @@ export const mdsmToolBundles: ToolBundleDefinition[] = [
     plannerGuidance: [
       'Use this bundle when the user wants to refine an existing Chapter.craftBrief into microBeats or save microBeats after approval.',
       'Resolve the target chapter unless context.session.currentChapterId is already explicit, then collect chapter context focused on craftBrief, sceneCards, and story materials.',
-      'generate_chapter_microbeat_preview must receive a real craftBrief from context or a previous step; do not invent missing craftBrief content.',
+      'generate_chapter_microbeat_preview must receive a real craftBrief from collect_chapter_context.output.chapter.craftBrief or another structured previous step; do not invent missing craftBrief content.',
+      'When selected StoryMaterial ids are present, use select_story_materials first and pass selectedMaterials into generate_chapter_microbeat_preview.storyMaterialCandidates so the preview can return materialRefs.',
       'validate_chapter_microbeats must run before approval-gated persist_chapter_microbeats.',
       'This bundle plans execution beats only. It must not write chapter prose.',
     ],

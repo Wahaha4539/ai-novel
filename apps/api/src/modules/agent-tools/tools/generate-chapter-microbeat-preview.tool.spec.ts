@@ -179,6 +179,10 @@ test('generate_chapter_microbeat_preview returns preview-only microBeats and mat
   assert.equal(output.diagnostics.storyMaterialCandidateCount, 1);
   assert.equal(llm.calls[0].options.appStep, 'generate_chapter_microbeat_preview');
   assert.match(llm.calls[0].messages[0].content, /Do not generate prose/);
+  assert.match(llm.calls[0].messages[0].content, /materialRefs is mandatory/);
+  const payload = JSON.parse(llm.calls[0].messages[1].content) as Record<string, unknown>;
+  assert.deepEqual(payload.requiredMaterialRefIds, ['material-1']);
+  assert.match(String(payload.materialRefsContract), /storyMaterialId/);
 });
 
 test('generate_chapter_microbeat_preview fails before LLM when craftBrief is missing', async () => {
@@ -255,6 +259,7 @@ test('generate_chapter_microbeat_preview manifest exposes preview-only boundarie
   assert.equal(tool.manifest?.requiresApproval, false);
   assert.deepEqual(tool.manifest?.sideEffects, []);
   assert.equal(tool.outputSchema?.required?.includes('writePlan'), true);
+  assert.match(JSON.stringify(tool.manifest?.examples), /collect_chapter_context/);
 });
 
 async function main() {
