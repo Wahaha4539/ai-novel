@@ -2,6 +2,7 @@
 
 import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentImportAssetType, AgentImportPreviewMode, AgentPlanPayload, AgentRunStepRecord, ReplanClarificationChoice } from '../../hooks/useAgentRun';
+import { groupAgentGuidePrompts, type AgentGuidePrompt } from '../../lib/agentGuidePrompts';
 import { CREATIVE_DOCUMENT_ACCEPT } from '../../lib/uploadCreativeDocument';
 import type { AgentCreativeDocumentAttachment, AgentCreativeDocumentExtension } from '../../types/agent-attachment';
 import type { PendingAgentClarification } from './agentClarification';
@@ -97,8 +98,11 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
   const charCount = useMemo(() => goal.length, [goal]);
   const showCounter = charCount >= CHAR_COUNT_THRESHOLD;
   const planSteps = useMemo(() => plan?.steps ?? [], [plan]);
+  const guidePromptGroups = useMemo(() => groupAgentGuidePrompts(), []);
   const [selectedTargetIds, setSelectedTargetIds] = useState<AgentTargetProductId[]>([]);
   const [importPreviewMode, setImportPreviewMode] = useState<AgentImportPreviewMode>('auto');
+  const [promptLibraryOpen, setPromptLibraryOpen] = useState(false);
+  const [promptCopyFeedback, setPromptCopyFeedback] = useState<{ id: string; label: string } | null>(null);
   const lastTargetPromptRef = useRef('');
   const inputPlaceholder = canAct ? '可以用自然语言回复是否执行当前计划；我会先让 LLM 判断你的意图…' : '例如：帮我写第 2 卷第一章内容，目标 5000 字…';
   const isExecutingSteps = loading && Boolean(planSteps.length) && (
@@ -179,6 +183,37 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
   const handleImportPreviewModeChange = (mode: AgentImportPreviewMode) => {
     if (loading) return;
     setImportPreviewMode(mode);
+  };
+
+  const handleCopyGuidePrompt = async (prompt: AgentGuidePrompt) => {
+    let copied = false;
+
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(prompt.prompt);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      copied = copyTextWithFallback(prompt.prompt);
+    }
+
+    setPromptCopyFeedback({ id: prompt.id, label: copied ? '已复制' : '复制失败' });
+    window.setTimeout(() => {
+      setPromptCopyFeedback((current) => (current?.id === prompt.id ? null : current));
+    }, 1600);
+  };
+
+  const handleUseGuidePrompt = (prompt: AgentGuidePrompt) => {
+    const currentGoal = goal.trim();
+    onGoalChange(currentGoal ? `${currentGoal}\n\n${prompt.prompt}` : prompt.prompt);
+    setPromptCopyFeedback({ id: prompt.id, label: '已填入' });
+    window.setTimeout(() => {
+      setPromptCopyFeedback((current) => (current?.id === prompt.id ? null : current));
+    }, 1600);
   };
 
   return (
@@ -309,6 +344,15 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
                 ))}
               </div>
             )}
+            <AgentPromptLibrary
+              groups={guidePromptGroups}
+              isOpen={promptLibraryOpen}
+              loading={loading}
+              feedback={promptCopyFeedback}
+              onToggle={() => setPromptLibraryOpen((current) => !current)}
+              onCopy={handleCopyGuidePrompt}
+              onUse={handleUseGuidePrompt}
+            />
             <div className="agent-target-products" aria-label="目标产物">
               <div className="agent-target-products__head">
                 <span>目标产物</span>
@@ -422,6 +466,75 @@ export function AgentInputBox({ goal, loading, canReplan, hasCurrentRun, canAct 
 type AgentChatPlanStep = NonNullable<AgentPlanPayload['steps']>[number];
 type AgentChatStepState = 'pending' | 'active' | 'done' | 'failed' | 'review';
 
+function AgentPromptLibrary({
+  groups,
+  isOpen,
+  loading,
+  feedback,
+  onToggle,
+  onCopy,
+  onUse,
+}: {
+  groups: Array<{ category: string; items: AgentGuidePrompt[] }>;
+  isOpen: boolean;
+  loading: boolean;
+  feedback: { id: string; label: string } | null;
+  onToggle: () => void;
+  onCopy: (prompt: AgentGuidePrompt) => void | Promise<void>;
+  onUse: (prompt: AgentGuidePrompt) => void;
+}) {
+  const promptCount = groups.reduce((sum, group) => sum + group.items.length, 0);
+
+  return (
+    <section className={`agent-prompt-library ${isOpen ? 'agent-prompt-library--open' : ''}`} aria-label="Agent 提示词库">
+      <button
+        type="button"
+        className="agent-prompt-library__toggle"
+        aria-expanded={isOpen}
+        onClick={onToggle}
+      >
+        <span className="agent-prompt-library__title">提示词库</span>
+        <span className="agent-prompt-library__meta">{promptCount} 条常用指令 · 默认折叠</span>
+        <span className="agent-prompt-library__chevron" aria-hidden="true">{isOpen ? '收起' : '展开'}</span>
+      </button>
+
+      {isOpen && (
+        <div className="agent-prompt-library__body">
+          {groups.map((group) => (
+            <section key={group.category} className="agent-prompt-library__group">
+              <div className="agent-prompt-library__category">{group.category}</div>
+              <div className="agent-prompt-library__cards">
+                {group.items.map((item) => {
+                  const feedbackLabel = feedback?.id === item.id ? feedback.label : undefined;
+                  return (
+                    <article key={item.id} className="agent-prompt-card">
+                      <div className="agent-prompt-card__head">
+                        <div>
+                          <h4>{item.title}</h4>
+                          <p>{item.intent}</p>
+                        </div>
+                        <div className="agent-prompt-card__actions">
+                          <button type="button" disabled={loading} onClick={() => void onCopy(item)}>
+                            {feedbackLabel === '已复制' || feedbackLabel === '复制失败' ? feedbackLabel : '复制'}
+                          </button>
+                          <button type="button" disabled={loading} onClick={() => onUse(item)}>
+                            {feedbackLabel === '已填入' ? feedbackLabel : '填入'}
+                          </button>
+                        </div>
+                      </div>
+                      <blockquote>{item.prompt}</blockquote>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function findChatStepRecord(records: AgentRunStepRecord[], stepNo: number, planVersion: number) {
   const matching = records.filter((item) => item.stepNo === stepNo && (item.planVersion ?? 1) === planVersion);
   return matching.find((item) => item.mode === 'act') ?? matching.find((item) => item.mode === 'plan') ?? matching[0];
@@ -524,6 +637,26 @@ function AgentChatStepList({
 function formatTime(timestamp: number): string {
   const date = new Date(timestamp);
   return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+}
+
+function copyTextWithFallback(text: string) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', 'true');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+
+  try {
+    return document.execCommand('copy');
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }
 
 function formatFileSize(size?: number) {
