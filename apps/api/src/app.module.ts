@@ -12,6 +12,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { LlmProvidersModule } from './modules/llm-providers/llm-providers.module';
 import { LlmModule } from './modules/llm/llm.module';
 import { LorebookModule } from './modules/lorebook/lorebook.module';
+import { MarketResearchModule } from './modules/market-research/market-research.module';
 import { MemoryModule } from './modules/memory/memory.module';
 import { PacingBeatsModule } from './modules/pacing-beats/pacing-beats.module';
 import { PlotMechanismsModule } from './modules/plot-mechanisms/plot-mechanisms.module';
@@ -21,6 +22,7 @@ import { QualityReportsModule } from './modules/quality-reports/quality-reports.
 import { RelationshipsModule } from './modules/relationships/relationships.module';
 import { ScenesModule } from './modules/scenes/scenes.module';
 import { ScoringModule } from './modules/scoring/scoring.module';
+import { StoryMaterialsModule } from './modules/story-materials/story-materials.module';
 import { TimelineEventsModule } from './modules/timeline-events/timeline-events.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { ValidationModule } from './modules/validation/validation.module';
@@ -45,12 +47,14 @@ import { PrismaModule } from './prisma/prisma.module';
     GuidedModule,
     LlmProvidersModule,
     LlmModule,
+    MarketResearchModule,
     PromptTemplatesModule,
     QualityReportsModule,
     WritingRulesModule,
     RelationshipsModule,
     ScenesModule,
     ScoringModule,
+    StoryMaterialsModule,
     PacingBeatsModule,
     PlotMechanismsModule,
     TimelineEventsModule,
