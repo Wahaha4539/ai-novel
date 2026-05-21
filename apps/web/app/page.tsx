@@ -22,6 +22,7 @@ import { TimelinePanel } from '../components/TimelinePanel';
 import { CharacterStatePanel } from '../components/CharacterStatePanel';
 import { SceneBankPanel } from '../components/SceneBankPanel';
 import { PacingPanel } from '../components/PacingPanel';
+import { MarketStoryMaterialPanel } from '../components/MarketStoryMaterialPanel';
 import { PlotMechanismPanel } from '../components/PlotMechanismPanel';
 import { QualityReportPanel } from '../components/QualityReportPanel';
 import { ScoringCenterPanel } from '../components/ScoringCenterPanel';
@@ -31,10 +32,10 @@ import { AgentWorkspace } from '../components/agent/AgentWorkspace';
 import { AgentPageContext } from '../hooks/useAgentRun';
 import type { PassageAgentContext } from '../components/editor/passageSelection';
 
-type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config' | 'guide';
+type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'market-materials' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config' | 'guide';
 
 const WORKSPACE_STATE_STORAGE_KEY = 'ai-novel:workspace-state';
-const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'creative-profile', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config', 'guide'];
+const ACTIVE_VIEWS: ActiveView[] = ['editor', 'outline', 'lore', 'story-bible', 'writing-rules', 'scene-bank', 'pacing', 'market-materials', 'chapter-patterns', 'quality-reports', 'scoring-center', 'relationships', 'timeline', 'character-state', 'creative-profile', 'generation-config', 'projects', 'volumes', 'prompts', 'foreshadow', 'generate', 'agent', 'llm-config', 'guide'];
 
 type WorkspaceState = {
   activeView: ActiveView;
@@ -199,6 +200,10 @@ export default function HomePage() {
     setActiveView('pacing');
   }, []);
 
+  const handleNavigateToMarketMaterials = useCallback(() => {
+    setActiveView('market-materials');
+  }, []);
+
   const handleNavigateToChapterPatterns = useCallback(() => {
     setActiveView('chapter-patterns');
   }, []);
@@ -336,6 +341,7 @@ export default function HomePage() {
         onNavigateToWritingRules={handleNavigateToWritingRules}
         onNavigateToSceneBank={handleNavigateToSceneBank}
         onNavigateToPacing={handleNavigateToPacing}
+        onNavigateToMarketMaterials={handleNavigateToMarketMaterials}
         onNavigateToChapterPatterns={handleNavigateToChapterPatterns}
         onNavigateToQualityReports={handleNavigateToQualityReports}
         onNavigateToScoringCenter={handleNavigateToScoringCenter}
@@ -388,6 +394,8 @@ export default function HomePage() {
           <SceneBankPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} volumes={data.volumes} chapters={chapters} />
         ) : activeView === 'pacing' ? (
           <PacingPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} volumes={data.volumes} chapters={chapters} />
+        ) : activeView === 'market-materials' ? (
+          <MarketStoryMaterialPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} />
         ) : activeView === 'chapter-patterns' ? (
           <PlotMechanismPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} chapters={chapters} selectedChapterId={data.selectedChapterId} />
         ) : activeView === 'quality-reports' ? (

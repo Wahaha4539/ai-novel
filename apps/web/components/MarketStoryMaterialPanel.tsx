@@ -1,0 +1,666 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type { ComparableWork, DeconstructionNote, MarketSnapshot, ProjectSummary, StoryMaterial } from '../types/dashboard';
+import { useMarketStoryMaterialActions } from '../hooks/useMarketStoryMaterialActions';
+import {
+  buildComparableWorkPayload,
+  buildDeconstructionNotePayload,
+  buildMarketSnapshotPayload,
+  buildStoryMaterialPayload,
+  formatJson,
+} from '../lib/marketStoryMaterialPanelModel';
+
+type TabId = 'market' | 'notes' | 'materials';
+
+interface Props {
+  selectedProject?: ProjectSummary;
+  selectedProjectId: string;
+}
+
+const TAB_ITEMS: Array<{ id: TabId; label: string; accent: string }> = [
+  { id: 'market', label: '市场观察', accent: '#38bdf8' },
+  { id: 'notes', label: '拆文笔记', accent: '#f59e0b' },
+  { id: 'materials', label: '故事素材库', accent: '#22c55e' },
+];
+
+const INITIAL_MARKET_FORM = {
+  platformTarget: '',
+  genreTagsText: '',
+  queryScopeText: '{}',
+  summary: '',
+  status: 'active',
+};
+
+const INITIAL_WORK_FORM = {
+  marketSnapshotId: '',
+  title: '',
+  authorName: '',
+  platform: '',
+  genreTagsText: '',
+  wordCountRange: '',
+  heatSignalsText: '{}',
+  userNotes: '',
+  status: 'active',
+};
+
+const INITIAL_NOTE_FORM = {
+  comparableWorkId: '',
+  title: '',
+  noteType: 'plot_unit',
+  chapterRangeText: '{}',
+  content: '',
+  extractedSignalsText: '{}',
+  status: 'draft',
+};
+
+const INITIAL_MATERIAL_FORM = {
+  materialType: 'plot_unit',
+  title: '',
+  platformTarget: '',
+  genreTagsText: '',
+  summary: '',
+  structureText: '{}',
+  fitCriteriaText: '{}',
+  risksText: '[]',
+  sourceNoteIdsText: '',
+  status: 'active',
+};
+
+export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }: Props) {
+  const [activeTab, setActiveTab] = useState<TabId>('market');
+  const [marketForm, setMarketForm] = useState(INITIAL_MARKET_FORM);
+  const [workForm, setWorkForm] = useState(INITIAL_WORK_FORM);
+  const [noteForm, setNoteForm] = useState(INITIAL_NOTE_FORM);
+  const [materialForm, setMaterialForm] = useState(INITIAL_MATERIAL_FORM);
+  const [localError, setLocalError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [searchText, setSearchText] = useState('');
+
+  const actions = useMarketStoryMaterialActions(selectedProjectId);
+  const loading = actions.marketSnapshots.loading || actions.comparableWorks.loading || actions.deconstructionNotes.loading || actions.storyMaterials.loading;
+  const formLoading = actions.marketSnapshots.formLoading || actions.comparableWorks.formLoading || actions.deconstructionNotes.formLoading || actions.storyMaterials.formLoading;
+  const error = actions.marketSnapshots.error || actions.comparableWorks.error || actions.deconstructionNotes.error || actions.storyMaterials.error;
+
+  useEffect(() => {
+    if (selectedProjectId) {
+      void actions.loadAll();
+    }
+    // loadAll is composed from resource hooks and intentionally runs when the project changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProjectId]);
+
+  const workById = useMemo(() => new Map(actions.comparableWorks.items.map((work) => [work.id, work])), [actions.comparableWorks.items]);
+  const snapshotById = useMemo(() => new Map(actions.marketSnapshots.items.map((snapshot) => [snapshot.id, snapshot])), [actions.marketSnapshots.items]);
+  const noteById = useMemo(() => new Map(actions.deconstructionNotes.items.map((note) => [note.id, note])), [actions.deconstructionNotes.items]);
+
+  const visibleSnapshots = useMemo(() => filterRows(actions.marketSnapshots.items, searchText, (item) => [
+    item.platformTarget,
+    item.summary,
+    ...asStringArray(item.genreTags),
+  ]), [actions.marketSnapshots.items, searchText]);
+
+  const visibleWorks = useMemo(() => filterRows(actions.comparableWorks.items, searchText, (item) => [
+    item.title,
+    item.authorName,
+    item.platform,
+    item.userNotes,
+    ...asStringArray(item.genreTags),
+  ]), [actions.comparableWorks.items, searchText]);
+
+  const visibleNotes = useMemo(() => filterRows(actions.deconstructionNotes.items, searchText, (item) => [
+    item.title,
+    item.noteType,
+    item.content,
+  ]), [actions.deconstructionNotes.items, searchText]);
+
+  const visibleMaterials = useMemo(() => filterRows(actions.storyMaterials.items, searchText, (item) => [
+    item.title,
+    item.materialType,
+    item.platformTarget,
+    item.summary,
+    ...asStringArray(item.genreTags),
+  ]), [actions.storyMaterials.items, searchText]);
+
+  const clearMessages = () => {
+    setLocalError('');
+    setSuccessMessage('');
+  };
+
+  const handleCreateMarketSnapshot = async () => {
+    clearMessages();
+    try {
+      const ok = await actions.marketSnapshots.create(buildMarketSnapshotPayload(marketForm));
+      if (!ok) return;
+      setMarketForm(INITIAL_MARKET_FORM);
+      await actions.marketSnapshots.load();
+      setSuccessMessage('市场观察已保存。');
+    } catch (formError) {
+      setLocalError(formError instanceof Error ? formError.message : '市场观察表单错误。');
+    }
+  };
+
+  const handleCreateComparableWork = async () => {
+    clearMessages();
+    try {
+      const ok = await actions.comparableWorks.create(buildComparableWorkPayload(workForm));
+      if (!ok) return;
+      setWorkForm(INITIAL_WORK_FORM);
+      await actions.comparableWorks.load();
+      setSuccessMessage('竞品元信息已保存。');
+    } catch (formError) {
+      setLocalError(formError instanceof Error ? formError.message : '竞品元信息表单错误。');
+    }
+  };
+
+  const handleCreateDeconstructionNote = async () => {
+    clearMessages();
+    try {
+      const ok = await actions.deconstructionNotes.create(buildDeconstructionNotePayload(noteForm));
+      if (!ok) return;
+      setNoteForm(INITIAL_NOTE_FORM);
+      await actions.deconstructionNotes.load();
+      setSuccessMessage('拆文笔记已保存。');
+    } catch (formError) {
+      setLocalError(formError instanceof Error ? formError.message : '拆文笔记表单错误。');
+    }
+  };
+
+  const handleCreateStoryMaterial = async () => {
+    clearMessages();
+    try {
+      const ok = await actions.storyMaterials.create(buildStoryMaterialPayload(materialForm));
+      if (!ok) return;
+      setMaterialForm(INITIAL_MATERIAL_FORM);
+      await actions.storyMaterials.load();
+      setSuccessMessage('故事素材已保存。');
+    } catch (formError) {
+      setLocalError(formError instanceof Error ? formError.message : '故事素材表单错误。');
+    }
+  };
+
+  return (
+    <article className="flex flex-col h-full" style={{ background: 'var(--bg-deep)' }}>
+      <header className="flex items-center justify-between shrink-0" style={{ height: '3.5rem', background: 'var(--bg-editor-header)', padding: '0 2rem', borderBottom: '1px solid var(--border-light)', backdropFilter: 'blur(12px)', zIndex: 10 }}>
+        <div className="flex items-center gap-3">
+          <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', boxShadow: '0 0 10px rgba(56,189,248,0.45)' }} />
+          <h1 className="text-lg font-bold text-heading">市场拆文素材</h1>
+          <span className="badge" style={{ background: 'rgba(56,189,248,0.12)', color: '#7dd3fc', border: 'none' }}>手工录入</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-xs font-medium" style={{ color: 'var(--text-dim)' }}>{selectedProject?.title ?? '未选择项目'}</div>
+          <button type="button" className="btn-secondary" onClick={actions.loadAll} disabled={loading || formLoading} style={{ fontSize: '0.75rem' }}>刷新</button>
+        </div>
+      </header>
+
+      <div className="shrink-0" style={{ padding: '0.85rem 1.5rem', borderBottom: '1px solid var(--border-dim)', background: 'var(--bg-card)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {TAB_ITEMS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  clearMessages();
+                }}
+                style={{
+                  borderColor: activeTab === tab.id ? tab.accent : 'var(--border-dim)',
+                  background: activeTab === tab.id ? `${tab.accent}22` : 'transparent',
+                  color: activeTab === tab.id ? tab.accent : 'var(--text-muted)',
+                  fontSize: '0.76rem',
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <input
+            className="input-field"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder="搜索平台、作品、笔记或素材"
+            style={{ width: 'min(22rem, 100%)', fontSize: '0.75rem', padding: '0.45rem 0.75rem' }}
+          />
+        </div>
+        <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>
+          首版只保存用户手工录入的观察、元信息、拆文笔记和抽象结构，不保存竞品完整正文，也不自动抓取第三方榜单。
+        </p>
+      </div>
+
+      {(localError || error || successMessage) ? (
+        <div className="shrink-0" style={{ padding: '0.7rem 1.5rem', borderBottom: '1px solid var(--border-dim)' }}>
+          {localError || error ? (
+            <div className="text-xs" style={{ color: 'var(--status-err)', background: 'var(--status-err-bg)', borderRadius: '0.5rem', padding: '0.6rem' }}>{localError || error}</div>
+          ) : (
+            <div className="text-xs" style={{ color: '#34d399', background: 'rgba(16,185,129,0.1)', borderRadius: '0.5rem', padding: '0.6rem' }}>{successMessage}</div>
+          )}
+        </div>
+      ) : null}
+
+      <div className="flex-1 min-h-0" style={{ overflow: 'auto', padding: '1.25rem 1.5rem' }}>
+        {activeTab === 'market' ? (
+          <MarketTab
+            snapshots={visibleSnapshots}
+            works={visibleWorks}
+            marketForm={marketForm}
+            workForm={workForm}
+            setMarketForm={setMarketForm}
+            setWorkForm={setWorkForm}
+            onCreateMarketSnapshot={handleCreateMarketSnapshot}
+            onCreateComparableWork={handleCreateComparableWork}
+            onArchiveSnapshot={async (id) => {
+              clearMessages();
+              const ok = await actions.marketSnapshots.archive(id);
+              if (ok) {
+                await actions.marketSnapshots.load();
+                setSuccessMessage('市场观察已归档。');
+              }
+            }}
+            onArchiveWork={async (id) => {
+              clearMessages();
+              const ok = await actions.comparableWorks.archive(id);
+              if (ok) {
+                await actions.comparableWorks.load();
+                setSuccessMessage('竞品元信息已归档。');
+              }
+            }}
+            loading={formLoading}
+          />
+        ) : activeTab === 'notes' ? (
+          <NotesTab
+            notes={visibleNotes}
+            works={actions.comparableWorks.items}
+            workById={workById}
+            form={noteForm}
+            setForm={setNoteForm}
+            onCreate={handleCreateDeconstructionNote}
+            onArchive={async (id) => {
+              clearMessages();
+              const ok = await actions.deconstructionNotes.archive(id);
+              if (ok) {
+                await actions.deconstructionNotes.load();
+                setSuccessMessage('拆文笔记已归档。');
+              }
+            }}
+            loading={formLoading}
+          />
+        ) : (
+          <MaterialsTab
+            materials={visibleMaterials}
+            notes={actions.deconstructionNotes.items}
+            noteById={noteById}
+            form={materialForm}
+            setForm={setMaterialForm}
+            onCreate={handleCreateStoryMaterial}
+            onArchive={async (id) => {
+              clearMessages();
+              const ok = await actions.storyMaterials.archive(id);
+              if (ok) {
+                await actions.storyMaterials.load();
+                setSuccessMessage('故事素材已归档。');
+              }
+            }}
+            loading={formLoading}
+          />
+        )}
+      </div>
+    </article>
+  );
+}
+
+function MarketTab({
+  snapshots,
+  works,
+  marketForm,
+  workForm,
+  setMarketForm,
+  setWorkForm,
+  onCreateMarketSnapshot,
+  onCreateComparableWork,
+  onArchiveSnapshot,
+  onArchiveWork,
+  loading,
+}: {
+  snapshots: MarketSnapshot[];
+  works: ComparableWork[];
+  marketForm: typeof INITIAL_MARKET_FORM;
+  workForm: typeof INITIAL_WORK_FORM;
+  setMarketForm: React.Dispatch<React.SetStateAction<typeof INITIAL_MARKET_FORM>>;
+  setWorkForm: React.Dispatch<React.SetStateAction<typeof INITIAL_WORK_FORM>>;
+  onCreateMarketSnapshot: () => void;
+  onCreateComparableWork: () => void;
+  onArchiveSnapshot: (id: string) => void | Promise<void>;
+  onArchiveWork: (id: string) => void | Promise<void>;
+  loading: boolean;
+}) {
+  return (
+    <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.95fr) minmax(24rem, 1.25fr)', gap: '1rem', alignItems: 'start' }}>
+      <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
+        <h2 className="text-base font-bold text-heading">录入市场观察</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>保存平台、题材、字数范围和观察摘要，不保存榜单页面或正文。</p>
+        <div className="mt-4 space-y-3">
+          <Field label="平台目标">
+            <input className="input-field" value={marketForm.platformTarget} onChange={(event) => setMarketForm((current) => ({ ...current, platformTarget: event.target.value }))} placeholder="起点 / 番茄 / 七猫" />
+          </Field>
+          <Field label="题材标签">
+            <input className="input-field" value={marketForm.genreTagsText} onChange={(event) => setMarketForm((current) => ({ ...current, genreTagsText: event.target.value }))} placeholder="玄幻, 升级, 群像" />
+          </Field>
+          <Field label="观察条件 JSON">
+            <textarea className="input-field font-mono" value={marketForm.queryScopeText} onChange={(event) => setMarketForm((current) => ({ ...current, queryScopeText: event.target.value }))} style={{ minHeight: '5.5rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <Field label="观察摘要">
+            <textarea className="input-field" value={marketForm.summary} onChange={(event) => setMarketForm((current) => ({ ...current, summary: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
+          </Field>
+          <button className="btn" onClick={onCreateMarketSnapshot} disabled={loading}>保存市场观察</button>
+        </div>
+
+        <div className="mt-5" style={{ borderTop: '1px solid var(--border-dim)', paddingTop: '1rem' }}>
+          <h2 className="text-base font-bold text-heading">录入竞品元信息</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>只记录书名、公开元信息和用户笔记。</p>
+          <div className="mt-4 space-y-3">
+            <Field label="挂载市场观察">
+              <select className="input-field" value={workForm.marketSnapshotId} onChange={(event) => setWorkForm((current) => ({ ...current, marketSnapshotId: event.target.value }))}>
+                <option value="">不挂载</option>
+                {snapshots.map((snapshot) => (
+                  <option key={snapshot.id} value={snapshot.id}>{snapshot.platformTarget} · {snapshot.summary?.slice(0, 24) || snapshot.id}</option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <Field label="作品标题">
+                <input className="input-field" value={workForm.title} onChange={(event) => setWorkForm((current) => ({ ...current, title: event.target.value }))} />
+              </Field>
+              <Field label="作者">
+                <input className="input-field" value={workForm.authorName} onChange={(event) => setWorkForm((current) => ({ ...current, authorName: event.target.value }))} />
+              </Field>
+            </div>
+            <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <Field label="平台">
+                <input className="input-field" value={workForm.platform} onChange={(event) => setWorkForm((current) => ({ ...current, platform: event.target.value }))} />
+              </Field>
+              <Field label="字数区间">
+                <input className="input-field" value={workForm.wordCountRange} onChange={(event) => setWorkForm((current) => ({ ...current, wordCountRange: event.target.value }))} />
+              </Field>
+            </div>
+            <Field label="题材标签">
+              <input className="input-field" value={workForm.genreTagsText} onChange={(event) => setWorkForm((current) => ({ ...current, genreTagsText: event.target.value }))} />
+            </Field>
+            <Field label="热度信号 JSON">
+              <textarea className="input-field font-mono" value={workForm.heatSignalsText} onChange={(event) => setWorkForm((current) => ({ ...current, heatSignalsText: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical', fontSize: '0.76rem' }} />
+            </Field>
+            <Field label="用户笔记">
+              <textarea className="input-field" value={workForm.userNotes} onChange={(event) => setWorkForm((current) => ({ ...current, userNotes: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
+            </Field>
+            <button className="btn" onClick={onCreateComparableWork} disabled={loading}>保存竞品元信息</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid" style={{ gap: '1rem' }}>
+        <ResourceList
+          title="市场观察"
+          count={snapshots.length}
+          emptyText="暂无市场观察"
+          rows={snapshots}
+          render={(snapshot) => (
+            <ResourceCard key={snapshot.id} title={snapshot.platformTarget} status={snapshot.status} onArchive={snapshot.status !== 'archived' ? () => onArchiveSnapshot(snapshot.id) : undefined}>
+              <ChipRow values={asStringArray(snapshot.genreTags)} />
+              {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{snapshot.summary}</p> : null}
+              <JsonBlock title="观察条件" value={snapshot.queryScope} />
+            </ResourceCard>
+          )}
+        />
+        <ResourceList
+          title="竞品元信息"
+          count={works.length}
+          emptyText="暂无竞品元信息"
+          rows={works}
+          render={(work) => (
+            <ResourceCard key={work.id} title={work.title} status={work.status} onArchive={work.status !== 'archived' ? () => onArchiveWork(work.id) : undefined}>
+              <ChipRow values={[work.platform, work.wordCountRange, ...asStringArray(work.genreTags)].filter((item): item is string => Boolean(item))} />
+              {work.userNotes ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{work.userNotes}</p> : null}
+              <JsonBlock title="热度信号" value={work.heatSignals} />
+            </ResourceCard>
+          )}
+        />
+      </section>
+    </div>
+  );
+}
+
+function NotesTab({
+  notes,
+  works,
+  workById,
+  form,
+  setForm,
+  onCreate,
+  onArchive,
+  loading,
+}: {
+  notes: DeconstructionNote[];
+  works: ComparableWork[];
+  workById: Map<string, ComparableWork>;
+  form: typeof INITIAL_NOTE_FORM;
+  setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_NOTE_FORM>>;
+  onCreate: () => void;
+  onArchive: (id: string) => void | Promise<void>;
+  loading: boolean;
+}) {
+  return (
+    <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
+      <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
+        <h2 className="text-base font-bold text-heading">录入拆文笔记</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>这里保存用户自己的拆解、摘要和结构观察，不直接进入正文生成。</p>
+        <div className="mt-4 space-y-3">
+          <Field label="关联竞品">
+            <select className="input-field" value={form.comparableWorkId} onChange={(event) => setForm((current) => ({ ...current, comparableWorkId: event.target.value }))}>
+              <option value="">不关联</option>
+              {works.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}
+            </select>
+          </Field>
+          <div className="grid" style={{ gridTemplateColumns: '1fr 10rem', gap: '0.75rem' }}>
+            <Field label="标题">
+              <input className="input-field" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
+            </Field>
+            <Field label="类型">
+              <input className="input-field" value={form.noteType} onChange={(event) => setForm((current) => ({ ...current, noteType: event.target.value }))} />
+            </Field>
+          </div>
+          <Field label="章节范围 JSON">
+            <textarea className="input-field font-mono" value={form.chapterRangeText} onChange={(event) => setForm((current) => ({ ...current, chapterRangeText: event.target.value }))} style={{ minHeight: '4.5rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <Field label="原始笔记">
+            <textarea className="input-field" value={form.content} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} style={{ minHeight: '9rem', resize: 'vertical' }} />
+          </Field>
+          <Field label="结构化摘录 JSON">
+            <textarea className="input-field font-mono" value={form.extractedSignalsText} onChange={(event) => setForm((current) => ({ ...current, extractedSignalsText: event.target.value }))} style={{ minHeight: '7rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <button className="btn" onClick={onCreate} disabled={loading}>保存拆文笔记</button>
+        </div>
+      </section>
+
+      <ResourceList
+        title="拆文笔记"
+        count={notes.length}
+        emptyText="暂无拆文笔记"
+        rows={notes}
+        render={(note) => (
+          <ResourceCard key={note.id} title={note.title} status={note.status} onArchive={note.status !== 'archived' ? () => onArchive(note.id) : undefined}>
+            <ChipRow values={[note.noteType, note.comparableWorkId ? workById.get(note.comparableWorkId)?.title : undefined].filter((item): item is string => Boolean(item))} />
+            <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
+              <PanelSlice title="原始笔记" text={note.content} />
+              <JsonBlock title="结构化摘录" value={note.extractedSignals} />
+            </div>
+          </ResourceCard>
+        )}
+      />
+    </div>
+  );
+}
+
+function MaterialsTab({
+  materials,
+  notes,
+  noteById,
+  form,
+  setForm,
+  onCreate,
+  onArchive,
+  loading,
+}: {
+  materials: StoryMaterial[];
+  notes: DeconstructionNote[];
+  noteById: Map<string, DeconstructionNote>;
+  form: typeof INITIAL_MATERIAL_FORM;
+  setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_MATERIAL_FORM>>;
+  onCreate: () => void;
+  onArchive: (id: string) => void | Promise<void>;
+  loading: boolean;
+}) {
+  return (
+    <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
+      <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
+        <h2 className="text-base font-bold text-heading">录入故事素材</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>素材必须是抽象结构；不要录入可直接改名写正文的桥段。</p>
+        <div className="mt-4 space-y-3">
+          <div className="grid" style={{ gridTemplateColumns: '10rem 1fr', gap: '0.75rem' }}>
+            <Field label="素材类型">
+              <input className="input-field" value={form.materialType} onChange={(event) => setForm((current) => ({ ...current, materialType: event.target.value }))} />
+            </Field>
+            <Field label="标题">
+              <input className="input-field" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
+            </Field>
+          </div>
+          <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <Field label="平台目标">
+              <input className="input-field" value={form.platformTarget} onChange={(event) => setForm((current) => ({ ...current, platformTarget: event.target.value }))} />
+            </Field>
+            <Field label="题材标签">
+              <input className="input-field" value={form.genreTagsText} onChange={(event) => setForm((current) => ({ ...current, genreTagsText: event.target.value }))} />
+            </Field>
+          </div>
+          <Field label="来源拆文笔记 ID">
+            <input className="input-field" value={form.sourceNoteIdsText} onChange={(event) => setForm((current) => ({ ...current, sourceNoteIdsText: event.target.value }))} placeholder={notes[0]?.id ?? '可留空，或用逗号分隔多个 note id'} />
+          </Field>
+          <Field label="素材摘要">
+            <textarea className="input-field" value={form.summary} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} style={{ minHeight: '4.75rem', resize: 'vertical' }} />
+          </Field>
+          <Field label="抽象结构 JSON">
+            <textarea className="input-field font-mono" value={form.structureText} onChange={(event) => setForm((current) => ({ ...current, structureText: event.target.value }))} style={{ minHeight: '10rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <Field label="适用条件 JSON">
+            <textarea className="input-field font-mono" value={form.fitCriteriaText} onChange={(event) => setForm((current) => ({ ...current, fitCriteriaText: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <Field label="风险列表 JSON">
+            <textarea className="input-field font-mono" value={form.risksText} onChange={(event) => setForm((current) => ({ ...current, risksText: event.target.value }))} style={{ minHeight: '4rem', resize: 'vertical', fontSize: '0.76rem' }} />
+          </Field>
+          <button className="btn" onClick={onCreate} disabled={loading}>保存故事素材</button>
+        </div>
+      </section>
+
+      <ResourceList
+        title="故事素材库"
+        count={materials.length}
+        emptyText="暂无故事素材"
+        rows={materials}
+        render={(material) => (
+          <ResourceCard key={material.id} title={material.title} status={material.status} onArchive={material.status !== 'archived' ? () => onArchive(material.id) : undefined}>
+            <ChipRow values={[material.materialType, material.platformTarget, ...asStringArray(material.genreTags)].filter((item): item is string => Boolean(item))} />
+            <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{material.summary}</p>
+            <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
+              <JsonBlock title="抽象结构" value={material.structure} />
+              <JsonBlock title="适用条件" value={material.fitCriteria} />
+              {material.sourceNoteIds.length ? (
+                <div className="flex flex-wrap gap-1">
+                  {material.sourceNoteIds.map((id) => (
+                    <span key={id} className="badge" title={noteById.get(id)?.title ?? id} style={{ fontSize: '0.62rem' }}>
+                      note:{id.slice(0, 8)}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </ResourceCard>
+        )}
+      />
+    </div>
+  );
+}
+
+function ResourceList<T>({ title, count, emptyText, rows, render }: { title: string; count: number; emptyText: string; rows: T[]; render: (row: T) => React.ReactNode }) {
+  return (
+    <section className="panel" style={{ borderRadius: '0.5rem', overflow: 'hidden' }}>
+      <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--border-dim)' }}>
+        <h2 className="text-base font-bold text-heading">{title}</h2>
+        <span className="badge" style={{ fontSize: '0.64rem' }}>{count} 条</span>
+      </div>
+      <div className="p-3 space-y-2">
+        {rows.length ? rows.map(render) : <div className="text-sm p-3" style={{ color: 'var(--text-dim)' }}>{emptyText}</div>}
+      </div>
+    </section>
+  );
+}
+
+function ResourceCard({ title, status, children, onArchive }: { title: string; status: string; children: React.ReactNode; onArchive?: () => void | Promise<void> }) {
+  return (
+    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', background: 'var(--bg-card)', padding: '0.9rem' }}>
+      <div className="flex items-start justify-between gap-3">
+        <strong className="text-sm" style={{ color: 'var(--text-main)', lineHeight: 1.35 }}>{title}</strong>
+        <div className="flex items-center gap-2">
+          <span className="badge" style={{ fontSize: '0.62rem' }}>{status}</span>
+          {onArchive ? <button type="button" className="btn-secondary" onClick={onArchive} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>归档</button> : null}
+        </div>
+      </div>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function ChipRow({ values }: { values: string[] }) {
+  if (!values.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {values.slice(0, 8).map((value) => (
+        <span key={value} className="badge" style={{ fontSize: '0.62rem' }}>{value}</span>
+      ))}
+    </div>
+  );
+}
+
+function PanelSlice({ title, text }: { title: string; text: string }) {
+  return (
+    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
+      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{title}</div>
+      <p className="text-xs mt-1" style={{ color: 'var(--text-main)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{text}</p>
+    </div>
+  );
+}
+
+function JsonBlock({ title, value }: { title: string; value: unknown }) {
+  return (
+    <details style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
+      <summary className="text-xs font-bold" style={{ color: 'var(--text-muted)', cursor: 'pointer' }}>{title}</summary>
+      <pre className="mt-2 text-xs" style={{ color: 'var(--text-main)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.55 }}>{formatJson(value)}</pre>
+    </details>
+  );
+}
+
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
+}
+
+function filterRows<T>(rows: T[], query: string, picker: (row: T) => Array<string | null | undefined>) {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return rows;
+  return rows.filter((row) => picker(row).some((value) => value?.toLowerCase().includes(normalized)));
+}

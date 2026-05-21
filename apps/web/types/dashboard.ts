@@ -271,6 +271,72 @@ export type PacingBeat = {
   updatedAt: string;
 };
 
+export type MarketSnapshot = {
+  id: string;
+  projectId: string;
+  platformTarget: string;
+  genreTags: string[];
+  queryScope: Record<string, unknown>;
+  summary?: string | null;
+  sourceType: string;
+  sourceTrace: Record<string, unknown>;
+  status: string;
+  capturedAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ComparableWork = {
+  id: string;
+  projectId: string;
+  marketSnapshotId?: string | null;
+  title: string;
+  authorName?: string | null;
+  platform?: string | null;
+  genreTags: string[];
+  wordCountRange?: string | null;
+  heatSignals: Record<string, unknown>;
+  userNotes?: string | null;
+  sourceType: string;
+  sourceTrace: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DeconstructionNote = {
+  id: string;
+  projectId: string;
+  comparableWorkId?: string | null;
+  title: string;
+  noteType: string;
+  chapterRange: Record<string, unknown>;
+  content: string;
+  extractedSignals: Record<string, unknown>;
+  sourceTrace: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StoryMaterial = {
+  id: string;
+  projectId: string;
+  materialType: string;
+  title: string;
+  platformTarget?: string | null;
+  genreTags: string[];
+  summary: string;
+  structure: Record<string, unknown>;
+  fitCriteria: Record<string, unknown>;
+  risks: unknown[];
+  sourceNoteIds: string[];
+  sourceTrace: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type QualityReport = {
   id: string;
   projectId: string;
