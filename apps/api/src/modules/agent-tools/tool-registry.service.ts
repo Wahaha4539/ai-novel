@@ -37,6 +37,7 @@ import { GenerateWorldbuildingPreviewTool } from './tools/generate-worldbuilding
 import { InspectProjectContextTool } from './tools/inspect-project-context.tool';
 import { MergeImportPreviewsTool } from './tools/merge-import-previews.tool';
 import { PersistGuidedStepResultTool } from './tools/persist-guided-step-result.tool';
+import { PersistDeconstructionNoteTool } from './tools/persist-deconstruction-note.tool';
 import { PersistOutlineTool } from './tools/persist-outline.tool';
 import { PersistVolumeOutlineTool } from './tools/persist-volume-outline.tool';
 import { PersistVolumeCharacterCandidatesTool } from './tools/persist-volume-character-candidates.tool';
@@ -150,6 +151,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly analyzeSourceTextTool: AnalyzeSourceTextTool,
     private readonly generateDeconstructionNotePreviewTool: GenerateDeconstructionNotePreviewTool,
     private readonly validateDeconstructionNoteTool: ValidateDeconstructionNoteTool,
+    private readonly persistDeconstructionNoteTool: PersistDeconstructionNoteTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -237,6 +239,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.analyzeSourceTextTool);
     this.register(this.generateDeconstructionNotePreviewTool);
     this.register(this.validateDeconstructionNoteTool);
+    this.register(this.persistDeconstructionNoteTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);
