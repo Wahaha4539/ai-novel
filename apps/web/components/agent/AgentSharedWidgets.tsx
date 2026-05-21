@@ -156,6 +156,7 @@ const WRITE_TOOL_LABELS: Record<string, string> = {
   persist_timeline_events: '计划时间线',
   persist_guided_step_result: 'Agent 结构化结果',
   persist_volume_character_candidates: '卷级角色候选',
+  persist_character_enrichment: '角色丰富',
 };
 
 export interface AgentToolUiExplanation {
@@ -330,6 +331,30 @@ const AGENT_TOOL_UI_EXPLANATIONS: Record<string, AgentToolUiExplanation> = {
     artifactTypes: ['volume_character_candidates_persist_result'],
     usesLlm: false,
   },
+  generate_character_enrichment_preview: {
+    label: '生成角色丰富预览',
+    purpose: '读取现有 Character 行，让 LLM 为过薄角色补足性格、动机、语风、背景和成长弧等可复用资料。',
+    output: '角色丰富候选 diff',
+    frontendSurface: 'Agent 产物预览 / 角色与人设面板',
+    artifactTypes: ['character_enrichment_preview'],
+    usesLlm: true,
+  },
+  validate_character_enrichment_preview: {
+    label: '校验角色丰富',
+    purpose: '只读校验角色 ID、字段白名单、sourceTrace 和写入前资料完整性。',
+    output: '角色丰富校验报告',
+    frontendSurface: 'Agent 产物预览 / 写入前 Diff',
+    artifactTypes: ['character_enrichment_validation_report'],
+    usesLlm: false,
+  },
+  persist_character_enrichment: {
+    label: '写入角色丰富',
+    purpose: '用户审批后，把校验通过的角色丰富 diff 写入现有 Character 行。',
+    output: '角色丰富写入结果',
+    frontendSurface: '角色与人设面板 / 后续生成上下文',
+    artifactTypes: ['character_enrichment_persist_result'],
+    usesLlm: false,
+  },
   generate_timeline_preview: {
     label: '生成计划时间线',
     purpose: '从全书大纲、卷大纲、章节细纲或 Chapter.craftBrief 生成 planned 时间线候选，不写库。',
@@ -494,6 +519,9 @@ export function approvalRiskSummary(plan: AgentPlanPayload | undefined, approved
   }
   if (requiredTools.includes('persist_volume_character_candidates')) {
     summaries.push('角色候选写入：确认后会把已审批的卷级角色候选写入正式角色表，可同时创建关系边；章节临时角色不会写入。');
+  }
+  if (requiredTools.includes('persist_character_enrichment')) {
+    summaries.push('角色丰富写入：确认后会更新现有 Character 的人设字段，不会创建新角色或改写正文。');
   }
   if (requiredTools.includes('persist_timeline_events')) summaries.push('时间线写入：确认后会把已校验的 planned/changed TimelineEvent 候选写入当前项目。');
   return summaries;

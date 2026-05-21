@@ -15520,6 +15520,62 @@ test('Executor 将自然语言 chapterId 的 ID Policy 失败包装为可修复 
   assert.equal(observation.error.retryable, true);
 });
 
+test('Executor allows clarification choice ids in tool context metadata', async () => {
+  const failed: unknown[] = [];
+  let receivedArgs: Record<string, unknown> | undefined;
+  const prisma = {
+    agentRun: {
+      async findUnique(args: { select?: { status?: boolean } }) {
+        return args.select?.status ? { status: 'acting' } : { id: 'run1', projectId: 'p1', chapterId: null, status: 'acting' };
+      },
+    },
+  };
+  const tools = {
+    get: () => createTool({
+      name: 'generate_character_enrichment_preview',
+      requiresApproval: false,
+      riskLevel: 'low',
+      sideEffects: [],
+      inputSchema: { type: 'object', required: ['context'], properties: { context: { type: 'object' } } },
+      manifest: { idPolicy: { allowedSources: ['context.currentProjectId'] } } as never,
+      async run(args: Record<string, unknown>) {
+        receivedArgs = args;
+        return { ok: true };
+      },
+    }),
+  };
+  const policy = { assertPlanExecutable() {}, assertAllowed() {} };
+  const trace = { startStep() {}, finishStep() {}, failStep(_runId: string, _stepNo: number, error: unknown) { failed.push(error); } };
+  const executor = new AgentExecutorService(prisma as never, tools as never, policy as never, trace as never);
+
+  await executor.execute(
+    'run1',
+    [{
+      stepNo: 1,
+      id: 'preview',
+      name: 'Preview',
+      tool: 'generate_character_enrichment_preview',
+      mode: 'act',
+      requiresApproval: false,
+      args: {
+        context: {
+          clarificationChoice: {
+            id: 'enrich_existing_character',
+            label: 'Enrich existing character',
+            payload: { characterId: 'char_1', intent: 'character_enrichment' },
+          },
+        },
+      },
+    }],
+    { mode: 'act', approved: true },
+  );
+
+  assert.equal(failed.length, 0);
+  const context = receivedArgs?.context as { clarificationChoice?: { id?: string; payload?: { characterId?: string } } } | undefined;
+  assert.equal(context?.clarificationChoice?.id, 'enrich_existing_character');
+  assert.equal(context?.clarificationChoice?.payload?.characterId, 'char_1');
+});
+
 test('Executor 将润色缺少草稿识别为业务对象缺失而非内部错误', async () => {
   const failed: unknown[] = [];
   const prisma = {

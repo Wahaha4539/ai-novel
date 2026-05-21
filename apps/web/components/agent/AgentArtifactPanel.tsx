@@ -200,6 +200,9 @@ function artifactSourceInfo(artifactType: string | undefined, targetSources: Pro
   if (artifactType === 'story_units_persist_result') return { label: '单元故事计划', tool: 'persist_story_units', verb: '写入', scope: 'Volume.narrativePlan.storyUnitPlan' };
   if (artifactType === 'volume_character_candidates_preview') return { label: '卷级角色候选', tool: 'generate_volume_outline_preview', verb: '生成', scope: 'persist_volume_character_candidates 写入前过滤' };
   if (artifactType === 'volume_character_candidates_persist_result') return { label: '卷级角色候选', tool: 'persist_volume_character_candidates', verb: '写入', scope: 'Character / RelationshipEdge' };
+  if (artifactType === 'character_enrichment_preview') return { label: '角色丰富', tool: 'generate_character_enrichment_preview', verb: '生成', scope: 'Character field diff' };
+  if (artifactType === 'character_enrichment_validation_report') return { label: '角色丰富校验', tool: 'validate_character_enrichment_preview', verb: '校验', scope: '写入前 diff' };
+  if (artifactType === 'character_enrichment_persist_result') return { label: '角色丰富写入', tool: 'persist_character_enrichment', verb: '写入', scope: 'Character' };
   return undefined;
 }
 
@@ -241,6 +244,12 @@ function artifactToolCandidates(artifactType: string | undefined): string[] {
       return ['generate_import_project_profile_preview'];
     case 'characters_preview':
       return ['generate_import_characters_preview'];
+    case 'character_enrichment_preview':
+      return ['generate_character_enrichment_preview'];
+    case 'character_enrichment_validation_report':
+      return ['validate_character_enrichment_preview'];
+    case 'character_enrichment_persist_result':
+      return ['persist_character_enrichment'];
     case 'lorebook_preview':
       return ['generate_import_worldbuilding_preview'];
     case 'writing_rules_preview':
@@ -498,6 +507,9 @@ function TypedArtifactPreview({
   if (artifactType === 'outline_validation_report' || artifactType === 'import_validation_report' || artifactType === 'fact_validation_report' || artifactType === 'worldbuilding_validation_report') return <ValidationSummary content={content} />;
   if (artifactType === 'project_profile_preview') return <ProjectProfileSummary content={content} />;
   if (artifactType === 'characters_preview') return <ArraySummary content={content} label="角色" primaryKey="name" secondaryKey="roleType" />;
+  if (artifactType === 'character_enrichment_preview') return <CharacterEnrichmentPreviewSummary content={content} />;
+  if (artifactType === 'character_enrichment_validation_report') return <CharacterEnrichmentValidationSummary content={content} />;
+  if (artifactType === 'character_enrichment_persist_result') return <CharacterEnrichmentPersistSummary content={content} />;
   if (artifactType === 'lorebook_preview') return <ArraySummary content={content} label="设定" primaryKey="title" secondaryKey="entryType" />;
   if (artifactType === 'writing_rules_preview') return <ArraySummary content={content} label="写作规则" primaryKey="title" secondaryKey="ruleType" />;
   if (artifactType === 'worldbuilding_preview') return <WorldbuildingPreviewSummary content={content} onRequestPersistSelection={onRequestWorldbuildingPersistSelection} actionDisabled={actionDisabled} />;
@@ -2241,6 +2253,118 @@ function ArraySummary({ content, label, primaryKey, secondaryKey }: { content: u
           return <span key={index} className="px-2 py-1 text-xs" style={{ borderRadius: '999px', border: '1px solid var(--border-dim)', color: 'var(--text-muted)' }}>{textValue(record?.[primaryKey], `${label}${index + 1}`)}{record?.[secondaryKey] ? ` · ${textValue(record[secondaryKey])}` : ''}</span>;
         })}
       </div>
+    </div>
+  );
+}
+
+function CharacterEnrichmentPreviewSummary({ content }: { content: unknown }) {
+  const data = asRecord(content) ?? {};
+  const candidates = recordList(data?.candidates);
+  const risks = stringList(data?.risks);
+  const fieldCount = candidates.reduce((total, candidate) => total + Object.keys(asRecord(candidate.fieldDiff) ?? {}).length, 0);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-4">
+        <Metric label="候选角色" value={candidates.length} tone={candidates.length ? 'ok' : 'warn'} />
+        <Metric label="字段变更" value={fieldCount} tone={fieldCount ? 'ok' : 'warn'} />
+        <Metric label="风险" value={risks.length} tone={risks.length ? 'warn' : 'ok'} />
+        <Metric label="写入要求" value="审批后" tone="warn" />
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {candidates.slice(0, 8).map((item, index) => {
+          const before = asRecord(item.before) ?? {};
+          const after = asRecord(item.after) ?? {};
+          const diff = asRecord(item.fieldDiff) ?? {};
+          const changedFields = Object.keys(diff);
+          return (
+            <div key={textValue(item.candidateId, `candidate-${index}`)} className="space-y-2 rounded-lg border p-3" style={{ borderColor: 'var(--border-dim)', background: 'rgba(15,23,42,0.18)' }}>
+              <div className="text-xs font-semibold" style={{ color: 'var(--text-main)' }}>{textValue(item.name, `角色${index + 1}`)}</div>
+              <div className="text-xs leading-5" style={{ color: 'var(--text-muted)' }}>{textValue(item.rationale, '暂无生成说明')}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {changedFields.map((field) => (
+                  <span key={field} className="px-2 py-1 text-[11px]" style={{ borderRadius: '999px', border: '1px solid var(--border-dim)', color: '#5eead4' }}>{field}</span>
+                ))}
+              </div>
+              <div className="grid gap-2">
+                <CharacterFieldLine label="性格" before={before.personalityCore} after={after.personalityCore} />
+                <CharacterFieldLine label="动机" before={before.motivation} after={after.motivation} />
+                <CharacterFieldLine label="语风" before={before.speechStyle} after={after.speechStyle} />
+                <CharacterFieldLine label="成长弧" before={before.growthArc} after={after.growthArc} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {risks.length > 0 && (
+        <div className="space-y-1">
+          {risks.slice(0, 4).map((risk, index) => <div key={index} className="text-xs leading-5" style={{ color: '#fbbf24' }}>风险：{risk}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CharacterFieldLine({ label, before, after }: { label: string; before: unknown; after: unknown }) {
+  const beforeText = textValue(before, '未填写');
+  const afterText = textValue(after, '未填写');
+  const changed = beforeText !== afterText;
+  return (
+    <div className="text-xs leading-5" style={{ color: changed ? 'var(--text-muted)' : 'var(--text-dim)' }}>
+      <span style={{ color: changed ? '#fbbf24' : 'var(--text-dim)' }}>{label}</span>
+      <span>：{afterText}</span>
+    </div>
+  );
+}
+
+function CharacterEnrichmentValidationSummary({ content }: { content: unknown }) {
+  const data = asRecord(content) ?? {};
+  const accepted = asArray(data?.accepted);
+  const rejected = asArray(data?.rejected);
+  const warnings = stringList(data?.warnings);
+  const entries = recordList(asRecord(data?.writePreview)?.entries);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-4">
+        <Metric label="校验" value={data?.valid === true ? '通过' : '未通过'} tone={data?.valid === true ? 'ok' : 'danger'} />
+        <Metric label="可写入" value={accepted.length} tone={accepted.length ? 'ok' : 'warn'} />
+        <Metric label="被拒绝" value={rejected.length} tone={rejected.length ? 'danger' : 'ok'} />
+        <Metric label="警告" value={warnings.length} tone={warnings.length ? 'warn' : 'ok'} />
+      </div>
+      <div className="space-y-2">
+        {entries.slice(0, 6).map((entry, index) => {
+          const diff = asRecord(entry.fieldDiff) ?? {};
+          return (
+            <div key={textValue(entry.candidateId, `entry-${index}`)} className="text-xs leading-5" style={{ color: 'var(--text-muted)' }}>
+              <b style={{ color: 'var(--text-main)' }}>{textValue(entry.name, `角色${index + 1}`)}</b>：{Object.keys(diff).join(' / ') || '暂无字段变更'}
+            </div>
+          );
+        })}
+        {rejected.slice(0, 4).map((item, index) => {
+          const rejectedItem = asRecord(item) ?? {};
+          return <div key={`rejected-${index}`} className="text-xs leading-5" style={{ color: '#fb7185' }}>{textValue(rejectedItem.name, '角色')}：{stringList(rejectedItem.reasons).join('；') || '校验失败'}</div>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CharacterEnrichmentPersistSummary({ content }: { content: unknown }) {
+  const data = asRecord(content) ?? {};
+  const updatedCharacters = recordList(data?.updatedCharacters);
+  const skipped = asArray(data?.skippedUnselectedCandidates);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-3">
+        <Metric label="已更新" value={numberValue(data?.updatedCount, updatedCharacters.length)} tone={updatedCharacters.length ? 'ok' : 'warn'} />
+        <Metric label="未选择" value={numberValue(data?.skippedUnselectedCount, skipped.length)} />
+        <Metric label="审批" value={asRecord(data?.approval)?.approved === true ? '已确认' : '未确认'} tone={asRecord(data?.approval)?.approved === true ? 'ok' : 'warn'} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {updatedCharacters.slice(0, 12).map((item, index) => (
+          <span key={textValue(item.characterId, `updated-${index}`)} className="px-2 py-1 text-xs" style={{ borderRadius: '999px', border: '1px solid var(--border-dim)', color: 'var(--text-muted)' }}>{textValue(item.name, `角色${index + 1}`)}</span>
+        ))}
+      </div>
+      <div className="text-xs leading-5" style={{ color: 'var(--text-muted)' }}>{textValue(data?.approvalMessage, '角色丰富已按审批结果写入。')}</div>
     </div>
   );
 }

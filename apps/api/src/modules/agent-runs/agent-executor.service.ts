@@ -616,6 +616,7 @@ export class AgentExecutorService {
 
   private collectIdEntries(value: unknown, path: string[] = []): Array<{ path: string[]; value: unknown }> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+    if (this.isClarificationMetadataPath(path)) return [];
     return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => {
       const childPath = [...path, key];
       const isIdField = /(^id$|Id$)/.test(key);
@@ -624,6 +625,10 @@ export class AgentExecutorService {
         ...this.collectIdEntries(child, childPath),
       ];
     });
+  }
+
+  private isClarificationMetadataPath(path: string[]) {
+    return path.includes('clarificationChoice') || path.includes('clarificationChoices') || path.includes('clarificationState');
   }
 
   private isAllowedIdSource(rawValue: unknown, allowedSources: string[], agentContext?: AgentContextV2) {

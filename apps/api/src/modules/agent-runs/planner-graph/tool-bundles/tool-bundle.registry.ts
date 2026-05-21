@@ -6,6 +6,7 @@ import type { RouteDecision, SelectedToolBundle } from '../planner-graph.state';
 import { guidedToolBundles } from './guided.tool-bundle';
 import { importToolBundles, selectImportProjectAssetsStrictTools } from './import.tool-bundle';
 import { outlineToolBundles } from './outline.tool-bundle';
+import { projectOpsToolBundles } from './project-ops.tool-bundle';
 import { qualityToolBundles } from './quality.tool-bundle';
 import { revisionToolBundles } from './revision.tool-bundle';
 import { selectTimelinePlanStrictTools, timelineToolBundles } from './timeline.tool-bundle';
@@ -22,6 +23,7 @@ export const TOOL_BUNDLE_DEFINITIONS: ToolBundleDefinition[] = [
   ...timelineToolBundles,
   ...qualityToolBundles,
   ...worldbuildingToolBundles,
+  ...projectOpsToolBundles,
 ];
 
 const GENERAL_TOOL_BUNDLE_NAME = 'general.toolbox';

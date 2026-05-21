@@ -213,10 +213,53 @@ function durationText(startedAt?: string, finishedAt?: string, status?: string) 
 function resultRows(output: unknown) {
   const record = asRecord(output);
   if (!record) return [];
+  const characterRows = characterEnrichmentResultRows(record);
+  if (characterRows.length) return characterRows;
   return Object.entries(record)
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .slice(0, 6)
     .map(([key, value]) => ({ key, value: displayValue(value) }));
+}
+
+function shortId(value: unknown) {
+  const text = typeof value === 'string' ? value : '';
+  return text.length > 8 ? `${text.slice(0, 8)}…` : text;
+}
+
+function characterNameList(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item, index) => {
+      const record = asRecord(item);
+      if (!record) return '';
+      const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : `角色${index + 1}`;
+      const id = shortId(record.characterId);
+      return id ? `${name} (${id})` : name;
+    })
+    .filter(Boolean);
+}
+
+function characterUpdatedFieldList(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  const fields = value.flatMap((item) => {
+    const record = asRecord(item);
+    const fieldRecord = asRecord(record?.fields);
+    return fieldRecord ? Object.keys(fieldRecord).filter((key) => key !== 'metadata') : [];
+  });
+  return [...new Set(fields)];
+}
+
+function characterEnrichmentResultRows(record: Record<string, unknown>) {
+  if (!Array.isArray(record.updatedCharacters)) return [];
+  const names = characterNameList(record.updatedCharacters);
+  const fields = characterUpdatedFieldList(record.updatedCharacters);
+  const approval = asRecord(record.approval);
+  return [
+    { key: '写入结果', value: `已更新 ${typeof record.updatedCount === 'number' ? record.updatedCount : names.length} 个现有角色` },
+    { key: '实际角色', value: names.length ? names.join('、') : '无' },
+    { key: '更新字段', value: fields.length ? fields.join('、') : '未记录字段' },
+    { key: '审批状态', value: approval?.approved === true ? '已确认' : '未确认' },
+  ];
 }
 
 function latestArtifactTitle(run: AgentRun | null) {
@@ -513,17 +556,21 @@ export function AgentMissionWindow({
 }: AgentMissionWindowProps) {
   const planSteps = plan?.steps ?? [];
   const runSteps = currentRun?.steps ?? [];
+  const visibleRunSteps = useMemo(
+    () => runSteps.filter((step) => (step.planVersion ?? 1) === activePlanVersion),
+    [activePlanVersion, runSteps],
+  );
   const artifacts = currentRun?.artifacts ?? [];
   const phaseStates = buildPhaseStates(currentRun, plan);
   const progress = progressPercent(currentRun, plan, activePlanVersion);
-  const completedSteps = planSteps.filter((step) => isFinishedStatus(findStepRecord(runSteps, step.stepNo, activePlanVersion)?.status)).length;
+  const completedSteps = planSteps.filter((step) => isFinishedStatus(findStepRecord(visibleRunSteps, step.stepNo, activePlanVersion)?.status)).length;
   const missionChapterProgress = useMemo(
-    () => outlineChapterProgress(planSteps, runSteps, activePlanVersion),
-    [activePlanVersion, planSteps, runSteps],
+    () => outlineChapterProgress(planSteps, visibleRunSteps, activePlanVersion),
+    [activePlanVersion, planSteps, visibleRunSteps],
   );
-  const failedStepRecord = findLatestFailedStepRecord(runSteps, activePlanVersion);
+  const failedStepRecord = findLatestFailedStepRecord(visibleRunSteps, activePlanVersion);
   const failedStep = planSteps.find((step) => step.stepNo === failedStepRecord?.stepNo)
-    ?? planSteps.find((step) => isFailedStatus(findStepRecord(runSteps, step.stepNo, activePlanVersion)?.status));
+    ?? planSteps.find((step) => isFailedStatus(findStepRecord(visibleRunSteps, step.stepNo, activePlanVersion)?.status));
   const failedStepLabel = failedStep ? `步骤 ${failedStep.stepNo}: ${failedStep.name ?? failedStep.tool ?? '未命名步骤'}` : undefined;
   const outputRows = resultRows(currentRun?.output);
   const status = currentRun?.status ?? 'idle';
@@ -563,7 +610,7 @@ export function AgentMissionWindow({
       <AgentTodoListPanel
         key={`${currentRun?.id ?? 'empty'}-${activePlanVersion}`}
         planSteps={planSteps}
-        runSteps={runSteps}
+        runSteps={visibleRunSteps}
         activePlanVersion={activePlanVersion}
         runStatus={currentRun?.status}
         approvedStepNos={approvedStepNos}
@@ -618,11 +665,11 @@ export function AgentMissionWindow({
         <article className="agent-mission-card agent-mission-card--execute">
           <div className="agent-mission-card__head">
             <span>执行进度</span>
-            <strong>{completedSteps}/{planSteps.length || runSteps.length || 0}</strong>
+            <strong>{completedSteps}/{planSteps.length || visibleRunSteps.length || 0}</strong>
           </div>
-          {runSteps.length ? (
+          {visibleRunSteps.length ? (
             <div className="agent-mission-runlog">
-              {runSteps
+              {visibleRunSteps
                 .filter((step) => step.stepNo > 0)
                 .slice(0, 8)
                 .map((step) => {
@@ -733,13 +780,13 @@ export function AgentMissionWindow({
           ) : (
             <div className="agent-mission-summary-empty">
               <strong>{statusLabel(status)}</strong>
-              <span>{currentRun ? `${currentRun.artifacts?.length ?? 0} 个产物，${runSteps.length} 条工具记录` : '尚未开始'}</span>
+              <span>{currentRun ? `${currentRun.artifacts?.length ?? 0} 个产物，${visibleRunSteps.length} 条工具记录` : '尚未开始'}</span>
             </div>
           )}
         </article>
       </div>
 
-      <ToolCallsPanel steps={runSteps} artifacts={artifacts} />
+      <ToolCallsPanel steps={visibleRunSteps} artifacts={artifacts} />
 
       <AgentObservationPanel run={currentRun} loading={loading} onAnswerClarification={onAnswerClarification} />
 

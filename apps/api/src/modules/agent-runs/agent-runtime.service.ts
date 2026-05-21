@@ -1157,6 +1157,15 @@ export class AgentRuntimeService {
       return this.buildProjectImportArtifacts(preview, validation);
     }
 
+    if (taskType === 'character_enrichment') {
+      const preview = this.latestOutputByTools(outputs, steps, ['generate_character_enrichment_preview']);
+      const validation = this.latestOutputByTools(outputs, steps, ['validate_character_enrichment_preview']);
+      return [
+        ...(preview ? [{ artifactType: 'character_enrichment_preview', title: '角色丰富预览', content: preview }] : []),
+        ...(validation ? [{ artifactType: 'character_enrichment_validation_report', title: '角色丰富校验报告', content: validation }] : []),
+      ];
+    }
+
     if (taskType === 'chapter_write' || taskType === 'chapter_polish') {
       return outputs[2] ? [{ artifactType: 'chapter_context_preview', title: '章节上下文与写入预览', content: outputs[2] }] : [];
     }
@@ -1468,6 +1477,17 @@ export class AgentRuntimeService {
       const validation = this.latestOutputByTools(outputs, steps, ['validate_imported_assets']);
       const persist = this.latestOutputByTools(outputs, steps, ['persist_project_assets']);
       return this.buildProjectImportArtifacts(preview, validation, persist);
+    }
+
+    if (taskType === 'character_enrichment') {
+      const preview = this.latestOutputByTools(outputs, steps, ['generate_character_enrichment_preview']);
+      const validation = this.latestOutputByTools(outputs, steps, ['validate_character_enrichment_preview']);
+      const persist = this.latestOutputByTools(outputs, steps, ['persist_character_enrichment']);
+      return [
+        ...(preview ? [{ artifactType: 'character_enrichment_preview', title: '角色丰富预览', content: preview }] : []),
+        ...(validation ? [{ artifactType: 'character_enrichment_validation_report', title: '角色丰富校验报告', content: validation }] : []),
+        ...(persist ? [{ artifactType: 'character_enrichment_persist_result', title: '角色丰富写入结果', content: persist }] : []),
+      ];
     }
 
     if (taskType === 'worldbuilding_expand') {
