@@ -16,6 +16,7 @@ import { EchoReportTool } from './tools/echo-report.tool';
 import { ExtractChapterFactsTool } from './tools/extract-chapter-facts.tool';
 import { FactValidationTool } from './tools/fact-validation.tool';
 import { GenerateTimelinePreviewTool } from './tools/generate-timeline-preview.tool';
+import { GenerateDeconstructionNotePreviewTool } from './tools/generate-deconstruction-note-preview.tool';
 import { GenerateGuidedStepPreviewTool } from './tools/generate-guided-step-preview.tool';
 import { GenerateChapterCraftBriefPreviewTool, PersistChapterCraftBriefTool, ValidateChapterCraftBriefTool } from './tools/chapter-craft-brief-tools.tool';
 import { GenerateChapterOutlineBatchPreviewTool, MergeChapterOutlineBatchPreviewsTool, SegmentChapterOutlineBatchesTool } from './tools/chapter-outline-batch-tools.tool';
@@ -146,6 +147,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly scoreChapterCraftBriefTool: ScoreChapterCraftBriefTool,
     private readonly readSourceDocumentTool: ReadSourceDocumentTool,
     private readonly analyzeSourceTextTool: AnalyzeSourceTextTool,
+    private readonly generateDeconstructionNotePreviewTool: GenerateDeconstructionNotePreviewTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -231,6 +233,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.scoreChapterCraftBriefTool);
     this.register(this.readSourceDocumentTool);
     this.register(this.analyzeSourceTextTool);
+    this.register(this.generateDeconstructionNotePreviewTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);

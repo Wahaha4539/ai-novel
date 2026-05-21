@@ -100,6 +100,7 @@ const constructorToolNames = [
   'score_chapter_craft_brief',
   'read_source_document',
   'analyze_source_text',
+  'generate_deconstruction_note_preview',
   'build_import_brief',
   'build_import_preview',
   'generate_import_project_profile_preview',
