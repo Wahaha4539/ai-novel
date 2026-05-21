@@ -27,6 +27,7 @@ import { GenerateImportCharactersPreviewTool } from './tools/generate-import-cha
 import { GenerateImportProjectProfilePreviewTool } from './tools/generate-import-project-profile-preview.tool';
 import { GenerateImportWorldbuildingPreviewTool } from './tools/generate-import-worldbuilding-preview.tool';
 import { GenerateImportWritingRulesPreviewTool } from './tools/generate-import-writing-rules-preview.tool';
+import { GenerateChapterMicrobeatPreviewTool } from './tools/generate-chapter-microbeat-preview.tool';
 import { GenerateOutlinePreviewTool } from './tools/generate-outline-preview.tool';
 import { GeneratePowerSystemPreviewTool } from './tools/generate-power-system-preview.tool';
 import { GeneratePropSystemPreviewTool } from './tools/generate-prop-system-preview.tool';
@@ -141,6 +142,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly generateChapterCraftBriefPreviewTool: GenerateChapterCraftBriefPreviewTool,
     private readonly validateChapterCraftBriefTool: ValidateChapterCraftBriefTool,
     private readonly persistChapterCraftBriefTool: PersistChapterCraftBriefTool,
+    private readonly generateChapterMicrobeatPreviewTool: GenerateChapterMicrobeatPreviewTool,
     private readonly generateCharacterEnrichmentPreviewTool: GenerateCharacterEnrichmentPreviewTool,
     private readonly validateCharacterEnrichmentPreviewTool: ValidateCharacterEnrichmentPreviewTool,
     private readonly persistCharacterEnrichmentTool: PersistCharacterEnrichmentTool,
@@ -233,6 +235,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.generateChapterCraftBriefPreviewTool);
     this.register(this.validateChapterCraftBriefTool);
     this.register(this.persistChapterCraftBriefTool);
+    this.register(this.generateChapterMicrobeatPreviewTool);
     this.register(this.generateCharacterEnrichmentPreviewTool);
     this.register(this.validateCharacterEnrichmentPreviewTool);
     this.register(this.persistCharacterEnrichmentTool);
