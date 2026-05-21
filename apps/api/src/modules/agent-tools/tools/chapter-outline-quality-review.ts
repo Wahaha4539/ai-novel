@@ -17,6 +17,7 @@ export interface ChapterOutlineQualityReviewOptions {
   target: Record<string, unknown>;
   output: unknown;
   plotMechanismCandidates?: unknown;
+  storyMaterialCandidates?: unknown;
   volumeSummary: unknown;
   storyUnitSlice: unknown;
   characterSourceWhitelist: unknown;
@@ -104,6 +105,7 @@ export function buildChapterOutlineQualityReviewMessages(options: ChapterOutline
           disclaimer: options.platformPlanningProfile.disclaimer,
         } : null,
         plotMechanismCandidates: options.plotMechanismCandidates ?? [],
+        storyMaterialCandidates: options.storyMaterialCandidates ?? [],
         storyUnitSlice: options.storyUnitSlice,
         characterSourceWhitelist: options.characterSourceWhitelist,
         outlineOutput: options.output,

@@ -44,6 +44,9 @@ interface GenerateChapterOutlinePreviewInput {
   previousChapter?: Record<string, unknown>;
   previousUnitChapters?: unknown[];
   plotMechanismCandidates?: unknown[];
+  storyMaterialCandidates?: unknown[];
+  storyMaterialSourceTrace?: unknown;
+  requireStoryMaterialCandidates?: boolean;
   platformPlanningProfileKey?: string;
 }
 
@@ -82,6 +85,9 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       previousChapter: { type: 'object' as const },
       previousUnitChapters: { type: 'array' as const, items: { type: 'object' as const } },
       plotMechanismCandidates: { type: 'array' as const, items: { type: 'object' as const } },
+      storyMaterialCandidates: { type: 'array' as const, items: { type: 'object' as const } },
+      storyMaterialSourceTrace: { type: 'array' as const, items: { type: 'object' as const } },
+      requireStoryMaterialCandidates: { type: 'boolean' as const },
       platformPlanningProfileKey: { type: 'string' as const },
     },
   };
@@ -127,6 +133,9 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       chapterCount: { source: 'user_message', description: '目标全卷总章节数，用于 volume.chapterCount 和单元故事范围。' },
       previousChapter: { source: 'previous_step', description: '上一章 generate_chapter_outline_preview.output.chapter，用于接力连续性。' },
       previousUnitChapters: { source: 'runtime', description: '可选；同一 storyUnit 中已生成的前序单章细纲。工具也会从 ToolContext.outputs 自动收集并过滤同单元章节。' },
+      storyMaterialCandidates: { source: 'previous_step', description: 'Optional selected StoryMaterial candidates from select_story_materials.output.selectedMaterials. Adapt into this chapter outline/craftBrief only; do not copy source prose.' },
+      storyMaterialSourceTrace: { source: 'previous_step', description: 'Optional select_story_materials.output.sourceTrace, preserved as material reference trace.' },
+      requireStoryMaterialCandidates: { source: 'literal', description: 'Set true only when upstream structured planning explicitly requires material-library based chapter planning; missing candidates fail before LLM.' },
       platformPlanningProfileKey: { source: 'user_message', description: '可选平台规划画像 key；显式传入时优先于项目创作档案默认值。' },
     },
     examples: [
@@ -170,9 +179,14 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     });
     const previousUnitChapters = this.collectPreviousUnitChapters(args, context, volumeNo, chapterNo, chapterCount);
     const plotMechanismCandidates = await this.resolvePlotMechanismCandidates(args, context.projectId);
+    const storyMaterialCandidates = this.compactStoryMaterialCandidates(args.storyMaterialCandidates);
+    if (args.requireStoryMaterialCandidates === true && !storyMaterialCandidates.length) {
+      throw new Error('generate_chapter_outline_preview requires storyMaterialCandidates because material-based planning was explicitly requested.');
+    }
+    const storyMaterialRefs = this.storyMaterialRefs(storyMaterialCandidates, args.storyMaterialSourceTrace);
     const messages = [
       { role: 'system' as const, content: this.buildSystemPrompt() },
-      { role: 'user' as const, content: this.buildUserPrompt(args, volumeNo, chapterNo, chapterCount, previousUnitChapters, plotMechanismCandidates) },
+      { role: 'user' as const, content: this.buildUserPrompt(args, volumeNo, chapterNo, chapterCount, previousUnitChapters, plotMechanismCandidates, storyMaterialCandidates) },
     ];
     const maxTokens = chapterOutlinePreviewOutputTokenBudget();
     const jsonSchema = this.buildResponseJsonSchema();
@@ -232,7 +246,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
         llm: this.llm,
         context,
         data: response.data,
-        normalize: (data) => this.normalize(data, volumeNo, chapterNo, chapterCount, args.context, args.volumeOutline, args.storyUnitPlan, characterCatalog),
+        normalize: (data) => this.normalize(data, volumeNo, chapterNo, chapterCount, args.context, args.volumeOutline, args.storyUnitPlan, characterCatalog, storyMaterialRefs),
         shouldRepair: ({ error, data }) => this.shouldRepairChapterOutlineOutput(data, error),
         buildRepairMessages: ({ invalidOutput, validationError }) =>
           this.buildRepairMessages(invalidOutput, validationError, args, volumeNo, chapterNo, chapterCount, characterCatalog, previousUnitChapters),
@@ -264,7 +278,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
         logger: this.logger,
       });
       let regeneratedForQuality = false;
-      let qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates);
+      let qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates, storyMaterialCandidates);
       if (!qualityReview.valid) {
         regeneratedForQuality = true;
         await context.updateProgress?.({
@@ -285,6 +299,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
             characterCatalog,
             previousUnitChapters,
             plotMechanismCandidates,
+            storyMaterialCandidates,
           });
         const regenerationResponse = await this.chatChapterOutlineJson(
           regenerationMessages,
@@ -318,7 +333,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
           llm: this.llm,
           context,
           data: regenerationResponse.data,
-          normalize: (data) => this.normalize(data, volumeNo, chapterNo, chapterCount, args.context, args.volumeOutline, args.storyUnitPlan, characterCatalog),
+          normalize: (data) => this.normalize(data, volumeNo, chapterNo, chapterCount, args.context, args.volumeOutline, args.storyUnitPlan, characterCatalog, storyMaterialRefs),
           shouldRepair: ({ error, data }) => this.shouldRepairChapterOutlineOutput(data, error),
           buildRepairMessages: ({ invalidOutput, validationError }) =>
             this.buildRepairMessages(invalidOutput, validationError, args, volumeNo, chapterNo, chapterCount, characterCatalog, previousUnitChapters),
@@ -349,7 +364,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
           initialModel: regenerationResponse.result.model,
           logger: this.logger,
         });
-        qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates);
+        qualityReview = await this.reviewChapterQuality(normalized, args, volumeNo, chapterNo, chapterCount, characterCatalog, context, plotMechanismCandidates, storyMaterialCandidates);
         if (!qualityReview.valid) {
           throw new Error(`generate_chapter_outline_preview LLM quality validation failed after retry: ${formatChapterOutlineQualityIssues(qualityReview)}`);
         }
@@ -473,12 +488,14 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     characterCatalog: CharacterReferenceCatalog,
     context: ToolContext,
     plotMechanismCandidates: PlotMechanismCandidate[] = [],
+    storyMaterialCandidates: Array<Record<string, unknown>> = [],
   ): Promise<ChapterOutlineBatchQualityReview> {
     return reviewChapterOutlineQuality(this.llm, context, {
       task: 'Review this generated single chapter outline before it can enter approval/write or downstream drafting flow.',
       target: { volumeNo, chapterCount, chapterNo, chapterRange: { start: chapterNo, end: chapterNo } },
       output: this.compactQualityReviewOutput(output),
       plotMechanismCandidates: this.compactPlotMechanismCandidates(plotMechanismCandidates),
+      storyMaterialCandidates,
       volumeSummary: this.compactVolumeForPrompt(output.volume),
       storyUnitSlice: output.chapter.craftBrief?.storyUnit ?? args.storyUnitPlan ?? {},
       characterSourceWhitelist: {
@@ -497,6 +514,10 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       usageStep: 'outline_chapter_quality_review',
       schemaName: 'chapter_outline_quality_review',
       schemaDescription: 'LLM semantic quality review for a generated single chapter outline.',
+      platformRubricAdditions: storyMaterialCandidates.length ? [
+        'Story materials: when storyMaterialCandidates are provided, check that used materials are adapted into current project causality and cause concrete state changes in actionBeats, sceneBeats, concreteClues, irreversibleConsequence, continuityState, or handoffToNextChapter.',
+        'Story materials: return an error if the chapter merely lists materialRefs but the outline/craftBrief does not show the material creating visible action, obstacle, result, or state delta. Do not judge this with keyword matching.',
+      ] : undefined,
     });
   }
 
@@ -620,6 +641,19 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
               closedLoops: stringArraySchema,
               handoffToNextChapter: { type: 'string' },
               continuityState: { $ref: '#/$defs/continuityState' },
+              materialRefs: { type: 'array', items: { $ref: '#/$defs/materialRef' } },
+            },
+          },
+          materialRef: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['storyMaterialId', 'role', 'usage'],
+            properties: {
+              storyMaterialId: { type: 'string' },
+              materialType: { type: 'string' },
+              role: { type: 'string' },
+              usage: { type: 'string' },
+              sourceTrace: { type: 'object' },
             },
           },
           storyUnit: {
@@ -776,6 +810,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     characterCatalog: CharacterReferenceCatalog;
     previousUnitChapters: unknown[];
     plotMechanismCandidates: PlotMechanismCandidate[];
+    storyMaterialCandidates: Array<Record<string, unknown>>;
   }): Array<{ role: 'system' | 'user'; content: string }> {
     return [
       {
@@ -795,10 +830,14 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
           target: { volumeNo: input.volumeNo, chapterNo: input.chapterNo, chapterCount: input.chapterCount },
           qualityRubric: buildChapterOutlineQualityRubric({
             platformPlanningProfile: this.resolvePlatformPlanningProfile(input.args),
+            platformRubricAdditions: input.storyMaterialCandidates.length ? [
+              'Story materials must be adapted into current chapter causality and visible state changes, not pasted or listed decoratively.',
+            ] : undefined,
           }),
           platformPlanningProfile: this.compactPlatformPlanningProfile(this.resolvePlatformPlanningProfile(input.args)),
           qualityIssuesToFix: input.qualityReview.issues.filter((issue) => issue.severity === 'error'),
           plotMechanismCandidates: this.compactPlotMechanismCandidates(input.plotMechanismCandidates),
+          storyMaterialCandidates: input.storyMaterialCandidates,
           rejectedOutput: this.compactQualityReviewOutput(input.rejectedOutput),
           volume: this.compactVolumeForPrompt(input.rejectedOutput.volume),
           storyUnit: input.rejectedOutput.chapter.craftBrief?.storyUnit ?? input.args.storyUnitPlan ?? null,
@@ -815,6 +854,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
             'Every craftBrief.actionBeats item must be a concrete executable beat with actor, visible action, object/target, obstacle or result.',
             'Every sceneBeats.visibleAction must describe a visible action that can be drafted directly into prose.',
             'If using plot mechanisms, rewrite 1-3 candidates into outline/craftBrief causality; do not paste mechanism source text. If none fit, leave them unused and say why in risks.',
+            'If storyMaterialCandidates are provided, adapt them into outline, actionBeats, sceneBeats, concreteClues, irreversibleConsequence, handoffToNextChapter, and craftBrief.materialRefs; do not paste source prose.',
             'Maintain entryState, exitState, handoffToNextChapter, openLoops, closedLoops, and continuityState so adjacent chapters can continue.',
           ],
           requiredJsonShape: { volume: this.compactVolumeForPrompt(input.rejectedOutput.volume), chapter: input.rejectedOutput.chapter, risks: [] },
@@ -883,7 +923,17 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     ];
   }
 
-  private normalize(data: unknown, volumeNo: number, chapterNo: number, chapterCount: number, contextInput?: Record<string, unknown>, volumeOutline?: Record<string, unknown>, storyUnitPlanInput?: Record<string, unknown>, characterCatalog: CharacterReferenceCatalog = {}): ChapterOutlinePreviewOutput {
+  private normalize(
+    data: unknown,
+    volumeNo: number,
+    chapterNo: number,
+    chapterCount: number,
+    contextInput?: Record<string, unknown>,
+    volumeOutline?: Record<string, unknown>,
+    storyUnitPlanInput?: Record<string, unknown>,
+    characterCatalog: CharacterReferenceCatalog = {},
+    storyMaterialRefs: Array<Record<string, unknown>> = [],
+  ): ChapterOutlinePreviewOutput {
     const output = this.asRecord(data);
     const topLevelChapter = this.asRecord(output.chapter);
     const rawChapters = Object.keys(topLevelChapter).length ? [topLevelChapter] : (Array.isArray(output.chapters) ? output.chapters : []);
@@ -943,7 +993,7 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       hook: this.requiredText(chapterRecord.hook, `第 ${chapterNo} 章 hook`),
       outline: this.requiredText(chapterRecord.outline, `第 ${chapterNo} 章 outline`),
       expectedWordCount,
-      craftBrief: this.normalizeCraftBrief(chapterRecord.craftBrief, `第 ${chapterNo} 章`, { ...characterCatalog, volumeCandidateNames }),
+      craftBrief: this.normalizeCraftBrief(chapterRecord.craftBrief, `第 ${chapterNo} 章`, { ...characterCatalog, volumeCandidateNames }, storyMaterialRefs),
     };
     if (requiredStoryUnit) {
       this.assertChapterUsesProvidedStoryUnit(chapter.craftBrief.storyUnit, requiredStoryUnit, chapterNo);
@@ -980,6 +1030,8 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       'outline、actionBeats、sceneBeats 必须呈现递进链：开场处境或目标 -> 触发冲突 -> 阻力升级或权威/代价显形 -> 转折/发现/失控 -> 不可逆结果和下一章压力；可按题材调整，但不能是并列流水账。',
       '候选剧情机制是只读计划资产，不是正文模板，也不是 LLM 失败后的补剧情 fallback。若用户提示中提供候选机制，每章最多选择 1-3 个，必须改写进本章 outline、craftBrief.actionBeats、sceneBeats、concreteClues、characterShift、irreversibleConsequence、handoffToNextChapter 等现有字段；不得新增 craftBrief 字段。',
       '如果候选剧情机制都不适合当前章，可以不用，并在 risks 中说明原因；不得为了使用机制牺牲人物一致性，不得硬贴机制原文。',
+      'StoryMaterial candidates are abstract planning assets, not prose templates. If storyMaterialCandidates are provided, adapt them into this chapter outline, craftBrief.actionBeats, sceneBeats, concreteClues, irreversibleConsequence, continuityState, and handoffToNextChapter, and include craftBrief.materialRefs for every used StoryMaterial id.',
+      'Do not copy competitor-specific names, dialogue, locations, or prose from StoryMaterial sourceTrace. If no StoryMaterial fits, leave it unused and explain the risk instead of forcing it.',
       'visibleGoal 写主角眼前可执行目标；hiddenEmotion 写更深层恐惧、渴望、自我怀疑或认知裂缝；coreConflict 和 sceneBeats.obstacle 写清阻碍如何逼迫选择。',
       'craftBrief 必须包含 visibleGoal、hiddenEmotion、coreConflict、mainlineTask、subplotTasks、storyUnit、actionBeats、sceneBeats、concreteClues、dialogueSubtext、characterShift、irreversibleConsequence、progressTypes、entryState、exitState、openLoops、closedLoops、handoffToNextChapter、continuityState。',
       'craftBrief 必须包含 characterExecution：povCharacter、cast、relationshipBeats、newMinorCharacters。',
@@ -1002,7 +1054,15 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     ].join('\n');
   }
 
-  private buildUserPrompt(args: GenerateChapterOutlinePreviewInput, volumeNo: number, chapterNo: number, chapterCount: number, previousUnitChapters: unknown[] = [], plotMechanismCandidates: PlotMechanismCandidate[] = []): string {
+  private buildUserPrompt(
+    args: GenerateChapterOutlinePreviewInput,
+    volumeNo: number,
+    chapterNo: number,
+    chapterCount: number,
+    previousUnitChapters: unknown[] = [],
+    plotMechanismCandidates: PlotMechanismCandidate[] = [],
+    storyMaterialCandidates: Array<Record<string, unknown>> = [],
+  ): string {
     const context = this.asRecord(args.context);
     const platformPlanningProfile = resolveToolPlatformPlanningProfile({
       explicitKey: args.platformPlanningProfileKey,
@@ -1090,6 +1150,13 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       '- 不得牺牲人物一致性，不得把机制原文复制成正文式段落。',
       '- 如果没有合适机制，可以不使用，并在 risks 中说明。',
       '',
+      storyMaterialCandidates.length ? 'Selected StoryMaterial candidates (abstract planning assets; adapt into this chapter only, never copy source prose):' : '',
+      storyMaterialCandidates.length ? this.safeJson({ candidates: storyMaterialCandidates, sourceTrace: this.sourceTraceArray(args.storyMaterialSourceTrace) }, 8000) : '',
+      storyMaterialCandidates.length ? 'StoryMaterial use requirements:' : '',
+      storyMaterialCandidates.length ? '- If a material is used, include craftBrief.materialRefs with storyMaterialId, role, and usage.' : '',
+      storyMaterialCandidates.length ? '- The material must change outline, actionBeats, sceneBeats, concreteClues, irreversibleConsequence, continuityState, or handoffToNextChapter; do not add decorative references.' : '',
+      storyMaterialCandidates.length ? '- If no material fits this chapter, leave it unused and explain the risk instead of forcing it.' : '',
+      storyMaterialCandidates.length ? '' : '',
       `请严格只返回第 ${chapterNo} 章，不要输出章节数组；chapterNo 必须是 ${chapterNo}，volumeNo 必须是 ${volumeNo}，volume.chapterCount 必须是 ${chapterCount}。`,
       '本章 craftBrief.storyUnit 必须使用上方“本章应承接的单元故事”的 unitId、chapterRange 和主线段服务关系；不要在章节细纲里创造新的单元故事或新的主线段。',
       '若上下文不足，把风险写入 risks，但仍输出完整单章细纲和 craftBrief。',
@@ -1110,6 +1177,71 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       marketPositioning: profile.marketPositioning,
       qualityRubricAdditions: profile.qualityRubricAdditions,
     };
+  }
+
+  private compactStoryMaterialCandidates(value: unknown): Array<Record<string, unknown>> {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw new Error('generate_chapter_outline_preview storyMaterialCandidates must be an array when provided.');
+    if (value.length > 5) throw new Error('generate_chapter_outline_preview storyMaterialCandidates cannot exceed 5 items.');
+    return value.map((item, index) => {
+      const label = `storyMaterialCandidates[${index}]`;
+      const record = this.asRecord(item);
+      if (!Object.keys(record).length) throw new Error(`generate_chapter_outline_preview ${label} must be an object.`);
+      const id = this.materialId(record);
+      if (!id) throw new Error(`generate_chapter_outline_preview ${label}.id is required.`);
+      return {
+        id,
+        materialType: this.text(record.materialType, ''),
+        title: this.text(record.title, ''),
+        summary: this.truncateText(record.summary, 900),
+        structure: record.structure ?? {},
+        fitCriteria: record.fitCriteria ?? {},
+        risks: record.risks ?? [],
+        sourceNoteIds: record.sourceNoteIds ?? [],
+        usage: this.text(record.usage, ''),
+        reason: this.text(record.reason, ''),
+        sourceTrace: record.sourceTrace ?? {},
+      };
+    });
+  }
+
+  private storyMaterialRefs(candidates: Array<Record<string, unknown>>, sourceTraceValue: unknown): Array<Record<string, unknown>> {
+    return candidates.map((candidate) => ({
+      storyMaterialId: candidate.id,
+      materialType: candidate.materialType,
+      role: 'chapter_planning_reference',
+      usage: candidate.usage || candidate.reason || 'Adapt structurally into this chapter plan.',
+      sourceTrace: {
+        material: candidate.sourceTrace ?? {},
+        selection: this.sourceTraceArray(sourceTraceValue),
+      },
+    }));
+  }
+
+  private mergeStoryMaterialRefs(existingValue: unknown, candidateRefs: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+    const allowedIds = new Set(candidateRefs.map((item) => this.text(item.storyMaterialId, '')).filter(Boolean));
+    const merged = new Map<string, Record<string, unknown>>();
+    for (const record of this.asRecordArray(existingValue)) {
+      const id = this.text(record.storyMaterialId, '') || this.text(record.id, '');
+      if (!id) throw new Error('generate_chapter_outline_preview craftBrief.materialRefs item missing storyMaterialId.');
+      if (!allowedIds.has(id)) throw new Error(`generate_chapter_outline_preview craftBrief.materialRefs contains unknown StoryMaterial id: ${id}.`);
+      merged.set(id, record);
+    }
+    for (const record of candidateRefs) {
+      const id = this.text(record.storyMaterialId, '') || this.text(record.id, '');
+      if (id) merged.set(id, { ...this.asRecord(merged.get(id)), ...record });
+    }
+    return [...merged.values()];
+  }
+
+  private sourceTraceArray(value: unknown): Array<Record<string, unknown>> {
+    const record = this.asRecord(value);
+    if (Object.keys(record).length) return [record];
+    return this.asRecordArray(value);
+  }
+
+  private materialId(record: Record<string, unknown>): string {
+    return this.text(record.id, '') || this.text(record.storyMaterialId, '');
   }
 
   private async resolvePlotMechanismCandidates(args: GenerateChapterOutlinePreviewInput, projectId: string): Promise<PlotMechanismCandidate[]> {
@@ -1370,7 +1502,12 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
     return volumes.find((item) => Number(item.volumeNo) === volumeNo) ?? {};
   }
 
-  private normalizeCraftBrief(value: unknown, label: string, characterOptions: CharacterReferenceCatalog & { volumeCandidateNames: string[] }): ChapterCraftBrief {
+  private normalizeCraftBrief(
+    value: unknown,
+    label: string,
+    characterOptions: CharacterReferenceCatalog & { volumeCandidateNames: string[] },
+    storyMaterialRefs: Array<Record<string, unknown>> = [],
+  ): ChapterCraftBrief {
     const record = this.asRecord(value);
     if (!Object.keys(record).length) throw new Error(`generate_chapter_outline_preview ${label} 缺少 craftBrief，未生成完整单章细纲。`);
     const subplotTasks = this.requiredStringArray(record.subplotTasks, `${label}.craftBrief.subplotTasks`);
@@ -1390,6 +1527,9 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       sceneBeats,
       label: `${label}.craftBrief.characterExecution`,
     });
+    if (!storyMaterialRefs.length && this.asRecordArray(record.materialRefs).length) {
+      throw new Error(`generate_chapter_outline_preview ${label}.craftBrief.materialRefs requires upstream storyMaterialCandidates; do not invent StoryMaterial ids.`);
+    }
     const craftBrief = {
       visibleGoal: this.requiredText(record.visibleGoal, `${label}.craftBrief.visibleGoal`),
       hiddenEmotion: this.requiredText(record.hiddenEmotion, `${label}.craftBrief.hiddenEmotion`),
@@ -1411,7 +1551,8 @@ export class GenerateChapterOutlinePreviewTool implements BaseTool<GenerateChapt
       handoffToNextChapter: this.requiredText(record.handoffToNextChapter, `${label}.craftBrief.handoffToNextChapter`),
       continuityState: this.normalizeContinuityState(record.continuityState, label),
       characterExecution,
-    };
+      ...(storyMaterialRefs.length ? { materialRefs: this.mergeStoryMaterialRefs(record.materialRefs, storyMaterialRefs) } : {}),
+    } as ChapterCraftBrief;
     assertCompleteChapterCraftBrief(craftBrief, { label: `generate_chapter_outline_preview ${label}.craftBrief` });
     return craftBrief;
   }

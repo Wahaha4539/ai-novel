@@ -27,6 +27,30 @@ function candidate(index: number, overrides: Partial<PlotMechanismCandidate> = {
   };
 }
 
+function storyMaterialCandidate(index: number, overrides: Record<string, unknown> = {}) {
+  return {
+    id: `material-${index}`,
+    materialType: 'plot_unit',
+    title: `Abstract pressure unit ${index}`,
+    summary: 'Entry state, local goal, obstacle, escalation, turn, payoff, and state delta for adaptation.',
+    structure: {
+      entryState: 'stable but exposed',
+      localGoal: 'secure a public permit',
+      obstacles: ['institutional denial'],
+      escalationBeats: ['proof is challenged', 'ally must take risk'],
+      turningPoint: 'public proof becomes personal liability',
+      payoff: 'the protagonist gains proof but loses safety',
+      stateDelta: 'risk and relationship both change',
+    },
+    fitCriteria: { chapterRole: ['escalation'] },
+    risks: ['Do not copy source names or scenes.'],
+    sourceTrace: { sourceType: 'story_material', sourceId: `material-${index}` },
+    usage: 'Adapt as this chapter irreversible pressure turn.',
+    reason: 'Matches the chapter objective.',
+    ...overrides,
+  };
+}
+
 function createToolHarness(input: {
   candidates?: PlotMechanismCandidate[];
   chapterResponses?: unknown[];
@@ -436,6 +460,56 @@ test('generate_chapter_outline_preview throws when platform quality retry still 
   );
   assert.equal(harness.generationPrompts.length, 2);
   assert.equal(harness.qualityPrompts.length, 2);
+});
+
+test('generate_chapter_outline_preview prompt and quality review include story material candidates', async () => {
+  const harness = createToolHarness({});
+
+  const result = await harness.tool.run({
+    ...outlineArgs(),
+    storyMaterialCandidates: [storyMaterialCandidate(1)],
+    storyMaterialSourceTrace: [{ sourceType: 'story_material', sourceId: 'material-1' }],
+  }, context());
+  const materialRefs = ((result.chapter.craftBrief ?? {}) as Record<string, unknown>).materialRefs as Array<Record<string, unknown>>;
+
+  assert.match(harness.generationPrompts[0], /Selected StoryMaterial candidates/);
+  assert.match(harness.generationPrompts[0], /material-1/);
+  assert.match(harness.generationPrompts[0], /craftBrief\.materialRefs/);
+  assert.match(harness.qualityPrompts[0], /storyMaterialCandidates/);
+  assert.match(harness.qualityPrompts[0], /Story materials/);
+  assert.equal(materialRefs[0].storyMaterialId, 'material-1');
+});
+
+test('generate_chapter_outline_preview keeps old no-material path without material refs', async () => {
+  const harness = createToolHarness({});
+
+  const result = await harness.tool.run(outlineArgs(), context());
+
+  assert.equal(Object.prototype.hasOwnProperty.call(result.chapter.craftBrief ?? {}, 'materialRefs'), false);
+});
+
+test('generate_chapter_outline_preview rejects explicit material mode without candidates', async () => {
+  const harness = createToolHarness({});
+
+  await assert.rejects(
+    () => harness.tool.run({ ...outlineArgs(), requireStoryMaterialCandidates: true, storyMaterialCandidates: [] }, context()),
+    /requires storyMaterialCandidates/,
+  );
+});
+
+test('generate_chapter_outline_preview rejects invented material refs without upstream candidates', async () => {
+  const inventedCraftBrief = {
+    ...createCraftBrief(1),
+    materialRefs: [{ storyMaterialId: 'invented-material', role: 'adapted_plot_unit', usage: 'bad' }],
+  };
+  const harness = createToolHarness({
+    chapterResponses: [{ chapter: createOutlineChapter(1, { craftBrief: inventedCraftBrief }), risks: [] }],
+  });
+
+  await assert.rejects(
+    () => harness.tool.run(outlineArgs(), context()),
+    /materialRefs requires upstream storyMaterialCandidates/,
+  );
 });
 
 test('chapter outline quality rubric keeps plot mechanism checks in LLM rubric', () => {
