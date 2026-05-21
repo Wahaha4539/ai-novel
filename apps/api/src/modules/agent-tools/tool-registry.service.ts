@@ -9,6 +9,7 @@ import { BuildImportBriefTool } from './tools/build-import-brief.tool';
 import { BuildImportPreviewTool } from './tools/build-import-preview.tool';
 import { CharacterConsistencyCheckTool } from './tools/character-consistency-check.tool';
 import { CollectChapterContextTool } from './tools/collect-chapter-context.tool';
+import { CollectStateSliceTool } from './tools/collect-state-slice.tool';
 import { CollectTaskContextTool } from './tools/collect-task-context.tool';
 import { CrossTargetConsistencyCheckTool } from './tools/cross-target-consistency-check.tool';
 import { GenerateContinuityPreviewTool, PersistContinuityChangesTool, ValidateContinuityChangesTool } from './tools/continuity-changes.tool';
@@ -93,6 +94,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly characterConsistencyCheckTool: CharacterConsistencyCheckTool,
     private readonly plotConsistencyCheckTool: PlotConsistencyCheckTool,
     private readonly collectChapterContextTool: CollectChapterContextTool,
+    private readonly collectStateSliceTool: CollectStateSliceTool,
     private readonly collectTaskContextTool: CollectTaskContextTool,
     private readonly generateContinuityPreviewTool: GenerateContinuityPreviewTool,
     private readonly validateContinuityChangesTool: ValidateContinuityChangesTool,
@@ -188,6 +190,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.characterConsistencyCheckTool);
     this.register(this.plotConsistencyCheckTool);
     this.register(this.collectChapterContextTool);
+    this.register(this.collectStateSliceTool);
     this.register(this.collectTaskContextTool);
     this.register(this.generateContinuityPreviewTool);
     this.register(this.validateContinuityChangesTool);

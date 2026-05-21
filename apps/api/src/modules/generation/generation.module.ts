@@ -18,11 +18,12 @@ import { PolishChapterService } from './polish-chapter.service';
 import { PostProcessChapterService } from './postprocess-chapter.service';
 import { PromptBuilderService } from './prompt-builder.service';
 import { RetrievalPlannerService } from './retrieval-planner.service';
+import { StateSliceService } from './state-slice.service';
 
 @Module({
   imports: [PrismaModule, ChaptersModule, JobsModule, LlmModule, MemoryModule, FactsModule, ValidationModule],
-  providers: [GenerationService, PostProcessChapterService, PolishChapterService, PromptBuilderService, GenerateChapterService, ChapterAutoRepairService, ChapterRewriteCleanupService, RetrievalPlannerService, AlignChapterTimelinePreviewTool, ValidateTimelinePreviewTool, PersistTimelineEventsTool],
-  exports: [PostProcessChapterService, PolishChapterService, PromptBuilderService, GenerateChapterService, ChapterAutoRepairService, ChapterRewriteCleanupService, RetrievalPlannerService],
+  providers: [GenerationService, PostProcessChapterService, PolishChapterService, PromptBuilderService, GenerateChapterService, ChapterAutoRepairService, ChapterRewriteCleanupService, RetrievalPlannerService, StateSliceService, AlignChapterTimelinePreviewTool, ValidateTimelinePreviewTool, PersistTimelineEventsTool],
+  exports: [PostProcessChapterService, PolishChapterService, PromptBuilderService, GenerateChapterService, ChapterAutoRepairService, ChapterRewriteCleanupService, RetrievalPlannerService, StateSliceService],
   controllers: [GenerationController],
 })
 export class GenerationModule {}
