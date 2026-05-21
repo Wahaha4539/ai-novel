@@ -4,12 +4,16 @@ import {
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
   buildStoryMaterialPayload,
+  buildStoryMaterialAdaptAgentRequest,
+  buildStoryMaterialFilterOptions,
   buildStoryMaterialPreviewAgentRequest,
   comparableWorkToForm,
   extractDeconstructionReviewState,
+  filterStoryMaterials,
   marketSnapshotToForm,
   parseCsvList,
   parseJsonObject,
+  summarizeStoryMaterialStructure,
 } from './marketStoryMaterialPanelModel';
 
 type TestCase = { name: string; run: () => void };
@@ -172,6 +176,49 @@ test('story material preview agent request carries explicit note context without
     selectedDeconstructionNoteTitle: '三章节奏拆解',
     selectedDeconstructionNoteType: 'pacing',
   });
+});
+
+test('story material filters use structured resource fields', () => {
+  const materials = [
+    { id: 'm1', materialType: 'plot_unit', platformTarget: '起点', genreTags: ['玄幻', '升级'], status: 'active' },
+    { id: 'm2', materialType: 'pacing_pattern', platformTarget: '番茄', genreTags: ['都市'], status: 'archived' },
+  ];
+
+  assert.deepEqual(buildStoryMaterialFilterOptions(materials), {
+    materialTypes: ['pacing_pattern', 'plot_unit'],
+    platformTargets: ['番茄', '起点'],
+    genreTags: ['升级', '玄幻', '都市'],
+    statuses: ['active', 'archived'],
+  });
+  assert.deepEqual(filterStoryMaterials(materials, { materialType: 'plot_unit', genreTag: '升级' }).map((item) => item.id), ['m1']);
+  assert.deepEqual(filterStoryMaterials(materials, { status: 'active', platformTarget: '番茄' }).map((item) => item.id), []);
+});
+
+test('story material cards summarize structure without prose fallback', () => {
+  assert.deepEqual(summarizeStoryMaterialStructure({
+    entryState: '主角被资源限制卡住',
+    localGoal: '拿到进入禁区的凭证',
+    obstacles: ['看守不信任', '竞争者抢先'],
+    stateDelta: { risk: ['暴露身份'], relationship: ['临时同盟成形'] },
+  }), [
+    { label: '入口状态', value: '主角被资源限制卡住' },
+    { label: '局部目标', value: '拿到进入禁区的凭证' },
+    { label: '阻力', value: '看守不信任 / 竞争者抢先' },
+    { label: '状态变化', value: 'risk: 暴露身份；relationship: 临时同盟成形' },
+  ]);
+});
+
+test('story material adapt request is read-only and carries selected material context', () => {
+  const request = buildStoryMaterialAdaptAgentRequest(
+    { id: 'material-1', title: '压迫升级单元', materialType: 'plot_unit' },
+    { volumeId: 'volume-1', volumeNo: 1, chapterId: 'chapter-3', chapterNo: 3, chapterTitle: '暗巷交易' },
+  );
+
+  assert.match(request.message, /只读试配/);
+  assert.match(request.message, /不要写入数据库/);
+  assert.equal(request.pageContext.selectionIntent, 'story_material_readonly_adaptation');
+  assert.deepEqual(request.pageContext.selectedStoryMaterialIds, ['material-1']);
+  assert.equal(request.pageContext.currentChapterId, 'chapter-3');
 });
 
 for (const item of tests) {

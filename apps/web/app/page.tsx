@@ -404,7 +404,15 @@ export default function HomePage() {
         ) : activeView === 'pacing' ? (
           <PacingPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} volumes={data.volumes} chapters={chapters} />
         ) : activeView === 'market-materials' ? (
-          <MarketStoryMaterialPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} onStartAgentRequest={handleStartAgentRequest} />
+          <MarketStoryMaterialPanel
+            selectedProject={selectedProject}
+            selectedProjectId={data.selectedProjectId}
+            volumes={data.volumes}
+            chapters={chapters}
+            selectedVolumeId={selectedVolumeId}
+            selectedChapterId={data.selectedChapterId !== 'all' ? data.selectedChapterId : undefined}
+            onStartAgentRequest={handleStartAgentRequest}
+          />
         ) : activeView === 'chapter-patterns' ? (
           <PlotMechanismPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} chapters={chapters} selectedChapterId={data.selectedChapterId} />
         ) : activeView === 'quality-reports' ? (

@@ -62,6 +62,20 @@ export type DeconstructionReviewState = {
   rejectedCandidates: Array<{ id?: string; title?: string; reason?: string }>;
 };
 
+export type StoryMaterialFilters = {
+  materialType?: string;
+  platformTarget?: string;
+  genreTag?: string;
+  status?: string;
+};
+
+export type StoryMaterialFilterOptions = {
+  materialTypes: string[];
+  platformTargets: string[];
+  genreTags: string[];
+  statuses: string[];
+};
+
 export function parseCsvList(value: string): string[] {
   return Array.from(new Set(value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)));
 }
@@ -304,6 +318,92 @@ export function buildStoryMaterialPreviewAgentRequest(note: {
   };
 }
 
+export function buildStoryMaterialFilterOptions(materials: Array<{
+  materialType?: string | null;
+  platformTarget?: string | null;
+  genreTags?: unknown;
+  status?: string | null;
+}>): StoryMaterialFilterOptions {
+  return {
+    materialTypes: uniqueStrings(materials.map((item) => item.materialType ?? '').filter(Boolean)).sort(),
+    platformTargets: uniqueStrings(materials.map((item) => item.platformTarget ?? '').filter(Boolean)).sort(),
+    genreTags: uniqueStrings(materials.flatMap((item) => arrayOfStrings(item.genreTags))).sort(),
+    statuses: uniqueStrings(materials.map((item) => item.status ?? '').filter(Boolean)).sort(),
+  };
+}
+
+export function filterStoryMaterials<T extends {
+  materialType?: string | null;
+  platformTarget?: string | null;
+  genreTags?: unknown;
+  status?: string | null;
+}>(materials: T[], filters: StoryMaterialFilters): T[] {
+  return materials.filter((material) => {
+    if (filters.materialType && material.materialType !== filters.materialType) return false;
+    if (filters.platformTarget && material.platformTarget !== filters.platformTarget) return false;
+    if (filters.status && material.status !== filters.status) return false;
+    if (filters.genreTag && !arrayOfStrings(material.genreTags).includes(filters.genreTag)) return false;
+    return true;
+  });
+}
+
+export function summarizeStoryMaterialStructure(structure: Record<string, unknown>): Array<{ label: string; value: string }> {
+  const rows = [
+    ['入口状态', structure.entryState],
+    ['局部目标', structure.localGoal],
+    ['阻力', structure.obstacles],
+    ['升级链', structure.escalationBeats],
+    ['转折', structure.turningPoint],
+    ['回收', structure.payoff],
+    ['状态变化', structure.stateDelta],
+    ['情节点', structure.microBeats ?? structure.beats],
+  ] as const;
+  return rows.flatMap(([label, value]) => {
+    const text = summarizeStructureValue(value);
+    return text ? [{ label, value: text }] : [];
+  });
+}
+
+export function buildStoryMaterialAdaptAgentRequest(material: {
+  id: string;
+  title: string;
+  materialType: string;
+}, scope: {
+  volumeId?: string;
+  volumeNo?: number;
+  volumeTitle?: string | null;
+  chapterId?: string;
+  chapterNo?: number;
+  chapterTitle?: string | null;
+}) {
+  const targetText = scope.chapterId
+    ? `当前章节 chapterId=${scope.chapterId}${scope.chapterNo ? `，chapterNo=${scope.chapterNo}` : ''}`
+    : scope.volumeId
+      ? `当前卷 volumeId=${scope.volumeId}${scope.volumeNo ? `，volumeNo=${scope.volumeNo}` : ''}`
+      : '当前项目范围';
+  return {
+    message: [
+      `请只读试配故事素材「${material.title}」到${targetText}。`,
+      `结构化上下文 selectedStoryMaterialIds=["${material.id}"]，materialType=${material.materialType}。`,
+      '请输出素材选择结果和卷纲/章节细纲预览建议，不要写入数据库。',
+      '如素材不适配，请返回 diagnostics 和风险，不要编造替代素材。',
+    ].join('\n'),
+    pageContext: {
+      sourcePage: 'market_materials',
+      selectionIntent: 'story_material_readonly_adaptation',
+      selectedStoryMaterialIds: [material.id],
+      selectedStoryMaterialTitle: material.title,
+      selectedStoryMaterialType: material.materialType,
+      currentVolumeId: scope.volumeId,
+      currentVolumeNo: scope.volumeNo,
+      currentVolumeTitle: scope.volumeTitle ?? undefined,
+      currentChapterId: scope.chapterId,
+      currentChapterNo: scope.chapterNo,
+      currentChapterTitle: scope.chapterTitle ?? undefined,
+    },
+  };
+}
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -332,6 +432,10 @@ function readIssueList(value: unknown): StructuredRubricIssue[] {
 }
 
 function readStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
+}
+
+function arrayOfStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
 }
 
@@ -369,4 +473,22 @@ function readRejectedCandidates(source: Record<string, unknown>) {
           : undefined,
     }];
   }));
+}
+
+function summarizeStructureValue(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    const parts = value.map((item) => summarizeStructureValue(item)).filter(Boolean);
+    return parts.length ? parts.slice(0, 3).join(' / ') + (parts.length > 3 ? ` 等 ${parts.length} 项` : '') : '';
+  }
+  if (isPlainRecord(value)) {
+    const entries = Object.entries(value)
+      .flatMap(([key, nestedValue]) => {
+        const nested = summarizeStructureValue(nestedValue);
+        return nested ? [`${key}: ${nested}`] : [];
+      });
+    return entries.length ? entries.slice(0, 3).join('；') + (entries.length > 3 ? ` 等 ${entries.length} 项` : '') : '';
+  }
+  return '';
 }

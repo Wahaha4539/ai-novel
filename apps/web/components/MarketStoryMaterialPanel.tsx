@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { ComparableWork, DeconstructionNote, MarketSnapshot, ProjectSummary, StoryMaterial } from '../types/dashboard';
+import type { ChapterSummary, ComparableWork, DeconstructionNote, MarketSnapshot, ProjectSummary, StoryMaterial, VolumeSummary } from '../types/dashboard';
 import { useMarketStoryMaterialActions } from '../hooks/useMarketStoryMaterialActions';
 import type { AgentPageContext } from '../hooks/useAgentRun';
 import {
+  buildStoryMaterialAdaptAgentRequest,
+  buildStoryMaterialFilterOptions,
   buildStoryMaterialPreviewAgentRequest,
   buildComparableWorkPayload,
   buildDeconstructionNotePayload,
@@ -10,8 +12,11 @@ import {
   buildStoryMaterialPayload,
   comparableWorkToForm,
   extractDeconstructionReviewState,
+  filterStoryMaterials,
   formatJson,
   marketSnapshotToForm,
+  summarizeStoryMaterialStructure,
+  type StoryMaterialFilters,
 } from '../lib/marketStoryMaterialPanelModel';
 
 type TabId = 'market' | 'notes' | 'materials';
@@ -19,6 +24,10 @@ type TabId = 'market' | 'notes' | 'materials';
 interface Props {
   selectedProject?: ProjectSummary;
   selectedProjectId: string;
+  volumes?: VolumeSummary[];
+  chapters?: ChapterSummary[];
+  selectedVolumeId?: string;
+  selectedChapterId?: string;
   onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext }) => void;
 }
 
@@ -71,7 +80,7 @@ const INITIAL_MATERIAL_FORM = {
   status: 'active',
 };
 
-export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, onStartAgentRequest }: Props) {
+export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, volumes = [], chapters = [], selectedVolumeId = '', selectedChapterId = '', onStartAgentRequest }: Props) {
   const [activeTab, setActiveTab] = useState<TabId>('market');
   const [marketForm, setMarketForm] = useState(INITIAL_MARKET_FORM);
   const [workForm, setWorkForm] = useState(INITIAL_WORK_FORM);
@@ -106,6 +115,14 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, o
   const selectedSnapshotWorks = useMemo(
     () => selectedMarketSnapshot ? actions.comparableWorks.items.filter((work) => work.marketSnapshotId === selectedMarketSnapshot.id) : [],
     [actions.comparableWorks.items, selectedMarketSnapshot],
+  );
+  const selectedChapter = useMemo(
+    () => chapters.find((chapter) => chapter.id === selectedChapterId),
+    [chapters, selectedChapterId],
+  );
+  const selectedVolume = useMemo(
+    () => volumes.find((volume) => volume.id === (selectedVolumeId || selectedChapter?.volumeId || '')),
+    [selectedChapter?.volumeId, selectedVolumeId, volumes],
   );
 
   useEffect(() => {
@@ -350,9 +367,19 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, o
             materials={visibleMaterials}
             notes={actions.deconstructionNotes.items}
             noteById={noteById}
+            selectedVolume={selectedVolume}
+            selectedChapter={selectedChapter}
             form={materialForm}
             setForm={setMaterialForm}
             onCreate={handleCreateStoryMaterial}
+            onStartMaterialAdapt={(material) => onStartAgentRequest?.(buildStoryMaterialAdaptAgentRequest(material, {
+              volumeId: selectedVolume?.id,
+              volumeNo: selectedVolume?.volumeNo,
+              volumeTitle: selectedVolume?.title,
+              chapterId: selectedChapter?.id,
+              chapterNo: selectedChapter?.chapterNo,
+              chapterTitle: selectedChapter?.title,
+            }))}
             onArchive={async (id) => {
               clearMessages();
               const ok = await actions.storyMaterials.archive(id);
@@ -689,21 +716,32 @@ function MaterialsTab({
   materials,
   notes,
   noteById,
+  selectedVolume,
+  selectedChapter,
   form,
   setForm,
   onCreate,
+  onStartMaterialAdapt,
   onArchive,
   loading,
 }: {
   materials: StoryMaterial[];
   notes: DeconstructionNote[];
   noteById: Map<string, DeconstructionNote>;
+  selectedVolume?: VolumeSummary;
+  selectedChapter?: ChapterSummary;
   form: typeof INITIAL_MATERIAL_FORM;
   setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_MATERIAL_FORM>>;
   onCreate: () => void;
+  onStartMaterialAdapt?: (material: StoryMaterial) => void;
   onArchive: (id: string) => void | Promise<void>;
   loading: boolean;
 }) {
+  const [filters, setFilters] = useState<StoryMaterialFilters>({});
+  const filterOptions = useMemo(() => buildStoryMaterialFilterOptions(materials), [materials]);
+  const filteredMaterials = useMemo(() => filterStoryMaterials(materials, filters), [filters, materials]);
+  const hasAdaptTarget = !!selectedChapter || !!selectedVolume;
+
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
@@ -745,31 +783,141 @@ function MaterialsTab({
         </div>
       </section>
 
-      <ResourceList
-        title="故事素材库"
-        count={materials.length}
-        emptyText="暂无故事素材"
-        rows={materials}
-        render={(material) => (
-          <ResourceCard key={material.id} title={material.title} status={material.status} onArchive={material.status !== 'archived' ? () => onArchive(material.id) : undefined}>
-            <ChipRow values={[material.materialType, material.platformTarget, ...asStringArray(material.genreTags)].filter((item): item is string => Boolean(item))} />
-            <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{material.summary}</p>
-            <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
-              <JsonBlock title="抽象结构" value={material.structure} />
-              <JsonBlock title="适用条件" value={material.fitCriteria} />
-              {material.sourceNoteIds.length ? (
-                <div className="flex flex-wrap gap-1">
-                  {material.sourceNoteIds.map((id) => (
-                    <span key={id} className="badge" title={noteById.get(id)?.title ?? id} style={{ fontSize: '0.62rem' }}>
-                      note:{id.slice(0, 8)}
-                    </span>
-                  ))}
+      <section className="grid" style={{ gap: '1rem' }}>
+        <MaterialFilterBar
+          filters={filters}
+          options={filterOptions}
+          selectedVolume={selectedVolume}
+          selectedChapter={selectedChapter}
+          onChange={setFilters}
+        />
+        <ResourceList
+          title="故事素材库"
+          count={filteredMaterials.length}
+          emptyText="暂无匹配的故事素材"
+          rows={filteredMaterials}
+          render={(material) => {
+            const structureSummary = summarizeStoryMaterialStructure(material.structure);
+            return (
+              <ResourceCard key={material.id} title={material.title} status={material.status} onArchive={material.status !== 'archived' ? () => onArchive(material.id) : undefined}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ChipRow values={[material.materialType, material.platformTarget, ...asStringArray(material.genreTags)].filter((item): item is string => Boolean(item))} />
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => onStartMaterialAdapt?.(material)}
+                    disabled={!onStartMaterialAdapt || !hasAdaptTarget || material.status === 'archived'}
+                    title={hasAdaptTarget ? '进入 Agent 工作台，只读试配到当前卷或章节' : '请先在左侧目录选择一个卷或章节'}
+                    style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem' }}
+                  >
+                    只读试配
+                  </button>
                 </div>
-              ) : null}
+                <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{material.summary}</p>
+                <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
+                  <StructureSummaryBlock rows={structureSummary} />
+                  <JsonBlock title="适用条件" value={material.fitCriteria} />
+                  <RiskList risks={material.risks} />
+                  {material.sourceNoteIds.length ? (
+                    <div className="flex flex-wrap gap-1">
+                      {material.sourceNoteIds.map((id) => (
+                        <span key={id} className="badge" title={noteById.get(id)?.title ?? id} style={{ fontSize: '0.62rem' }}>
+                          note:{id.slice(0, 8)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </ResourceCard>
+            );
+          }}
+        />
+      </section>
+    </div>
+  );
+}
+
+function MaterialFilterBar({
+  filters,
+  options,
+  selectedVolume,
+  selectedChapter,
+  onChange,
+}: {
+  filters: StoryMaterialFilters;
+  options: ReturnType<typeof buildStoryMaterialFilterOptions>;
+  selectedVolume?: VolumeSummary;
+  selectedChapter?: ChapterSummary;
+  onChange: React.Dispatch<React.SetStateAction<StoryMaterialFilters>>;
+}) {
+  const targetText = selectedChapter
+    ? `当前章节：第 ${selectedChapter.chapterNo} 章${selectedChapter.title ? ` · ${selectedChapter.title}` : ''}`
+    : selectedVolume
+      ? `当前卷：第 ${selectedVolume.volumeNo} 卷${selectedVolume.title ? ` · ${selectedVolume.title}` : ''}`
+      : '未选择卷或章节';
+  return (
+    <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-heading">素材筛选</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>{targetText}</p>
+        </div>
+        <button type="button" className="btn-secondary" onClick={() => onChange({})} style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem' }}>清空筛选</button>
+      </div>
+      <div className="mt-3 grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.65rem' }}>
+        <SelectField label="类型" value={filters.materialType ?? ''} options={options.materialTypes} onChange={(value) => onChange((current) => ({ ...current, materialType: value || undefined }))} />
+        <SelectField label="平台" value={filters.platformTarget ?? ''} options={options.platformTargets} onChange={(value) => onChange((current) => ({ ...current, platformTarget: value || undefined }))} />
+        <SelectField label="题材" value={filters.genreTag ?? ''} options={options.genreTags} onChange={(value) => onChange((current) => ({ ...current, genreTag: value || undefined }))} />
+        <SelectField label="状态" value={filters.status ?? ''} options={options.statuses} onChange={(value) => onChange((current) => ({ ...current, status: value || undefined }))} />
+      </div>
+    </section>
+  );
+}
+
+function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>{label}</span>
+      <select className="input-field" value={value} onChange={(event) => onChange(event.target.value)} style={{ fontSize: '0.72rem', padding: '0.42rem 0.55rem' }}>
+        <option value="">全部</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function StructureSummaryBlock({ rows }: { rows: Array<{ label: string; value: string }> }) {
+  return (
+    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
+      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>结构摘要</div>
+      {rows.length ? (
+        <div className="mt-2 grid" style={{ gap: '0.42rem' }}>
+          {rows.map((row) => (
+            <div key={row.label} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>
+              <strong>{row.label}</strong>: {row.value}
             </div>
-          </ResourceCard>
-        )}
-      />
+          ))}
+        </div>
+      ) : (
+        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>暂无可摘要的结构字段。</div>
+      )}
+    </div>
+  );
+}
+
+function RiskList({ risks }: { risks: unknown[] }) {
+  return (
+    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
+      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>风险</div>
+      {risks.length ? (
+        <div className="mt-2 grid" style={{ gap: '0.35rem' }}>
+          {risks.map((risk, index) => (
+            <div key={`${index}-${formatRisk(risk)}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{formatRisk(risk)}</div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>暂无结构化风险。</div>
+      )}
     </div>
   );
 }
@@ -897,6 +1045,12 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
 
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
+}
+
+function formatRisk(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') return formatJson(value);
+  return String(value ?? '');
 }
 
 function filterRows<T>(rows: T[], query: string, picker: (row: T) => Array<string | null | undefined>) {
