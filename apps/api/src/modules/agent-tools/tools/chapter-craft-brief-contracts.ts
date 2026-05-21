@@ -4,6 +4,33 @@ export interface AssertCompleteChapterCraftBriefOptions {
   label: string;
 }
 
+export type ChapterMicroBeatProseFunction = 'action' | 'dialogue' | 'reveal' | 'payoff' | 'transition' | 'hook';
+
+export interface ChapterMicroBeat {
+  beatNo: number;
+  participants: string[];
+  visibleAction: string;
+  obstacle: string;
+  immediateResult: string;
+  stateDelta: {
+    information?: string[];
+    relationship?: string[];
+    resource?: string[];
+    risk?: string[];
+    position?: string[];
+  };
+  proseFunction: ChapterMicroBeatProseFunction;
+}
+
+export interface AssertChapterMicroBeatsOptions {
+  label: string;
+  required?: boolean;
+  minItems?: number;
+  requireStateDelta?: boolean;
+}
+
+const MICRO_BEAT_PROSE_FUNCTIONS = new Set<ChapterMicroBeatProseFunction>(['action', 'dialogue', 'reveal', 'payoff', 'transition', 'hook']);
+
 const REQUIRED_TEXT_FIELDS = [
   'visibleGoal',
   'hiddenEmotion',
@@ -46,11 +73,80 @@ export function assertCompleteChapterCraftBrief(value: unknown, options: AssertC
     assertConcreteClues(craftBrief.concreteClues, `${label}.concreteClues`);
     assertContinuityState(craftBrief.continuityState, `${label}.continuityState`);
     assertCharacterExecutionShape(craftBrief.characterExecution, `${label}.characterExecution`);
+    if (craftBrief.microBeats !== undefined) {
+      assertChapterMicroBeats(craftBrief.microBeats, { label: `${label}.microBeats`, minItems: 1 });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('craftBrief 不完整')) throw error;
     throw new Error(`${label} craftBrief 不完整：${message}`);
   }
+}
+
+export function assertChapterMicroBeats(value: unknown, options: AssertChapterMicroBeatsOptions): ChapterMicroBeat[] {
+  const required = options.required === true;
+  if (value === undefined || value === null) {
+    if (required) throw new Error(`${options.label} is required.`);
+    return [];
+  }
+  if (!Array.isArray(value)) throw new Error(`${options.label} must be an array.`);
+  const minItems = options.minItems ?? (required ? 1 : 0);
+  if (value.length < minItems) throw new Error(`${options.label} requires at least ${minItems} item(s).`);
+  if (!required && value.length === 0) return [];
+
+  return value.map((item, index) => {
+    const beat = asRecord(item);
+    if (!Object.keys(beat).length) throw new Error(`${options.label}[${index}] must be an object.`);
+    const beatNo = positiveInt(beat.beatNo);
+    if (!beatNo) throw new Error(`${options.label}[${index}].beatNo must be a positive integer.`);
+    const proseFunction = text(beat.proseFunction) as ChapterMicroBeatProseFunction;
+    if (!MICRO_BEAT_PROSE_FUNCTIONS.has(proseFunction)) {
+      throw new Error(`${options.label}[${index}].proseFunction must be one of ${[...MICRO_BEAT_PROSE_FUNCTIONS].join(', ')}.`);
+    }
+    return {
+      beatNo,
+      participants: requiredStringArray(beat.participants, `${options.label}[${index}].participants`),
+      visibleAction: requiredText(beat.visibleAction, `${options.label}[${index}].visibleAction`),
+      obstacle: requiredText(beat.obstacle, `${options.label}[${index}].obstacle`),
+      immediateResult: requiredText(beat.immediateResult, `${options.label}[${index}].immediateResult`),
+      stateDelta: normalizeMicroBeatStateDelta(beat.stateDelta, `${options.label}[${index}].stateDelta`, options.requireStateDelta !== false),
+      proseFunction,
+    };
+  });
+}
+
+function normalizeMicroBeatStateDelta(value: unknown, label: string, required: boolean): ChapterMicroBeat['stateDelta'] {
+  if (value === undefined || value === null) {
+    if (required) throw new Error(`${label} is required.`);
+    return {};
+  }
+  const record = asRecord(value);
+  if (!Object.keys(record).length) {
+    if (required) throw new Error(`${label} requires at least one state change.`);
+    return {};
+  }
+  const stateDelta = {
+    information: stringArray(record.information),
+    relationship: stringArray(record.relationship),
+    resource: stringArray(record.resource),
+    risk: stringArray(record.risk),
+    position: stringArray(record.position),
+  };
+  const hasDelta = Object.values(stateDelta).some((items) => items.length > 0);
+  if (required && !hasDelta) throw new Error(`${label} requires at least one state change.`);
+  return Object.fromEntries(Object.entries(stateDelta).filter(([, items]) => items.length > 0)) as ChapterMicroBeat['stateDelta'];
+}
+
+function requiredText(value: unknown, label: string): string {
+  const item = text(value);
+  if (!item) throw new Error(`${label} is required.`);
+  return item;
+}
+
+function requiredStringArray(value: unknown, label: string): string[] {
+  const items = stringArray(value);
+  if (!items.length) throw new Error(`${label} is required.`);
+  return items;
 }
 
 function assertStoryUnit(value: unknown, label: string): void {

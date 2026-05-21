@@ -56,6 +56,30 @@ export interface ChapterCraftBrief {
   handoffToNextChapter?: string;
   continuityState?: ChapterContinuityState;
   characterExecution?: ChapterCharacterExecution;
+  microBeats?: ChapterMicroBeat[];
+  materialRefs?: Array<{
+    storyMaterialId: string;
+    materialType?: string;
+    role?: string;
+    usage?: string;
+    sourceTrace?: unknown;
+  }>;
+}
+
+export interface ChapterMicroBeat {
+  beatNo: number;
+  participants: string[];
+  visibleAction: string;
+  obstacle: string;
+  immediateResult: string;
+  stateDelta: {
+    information?: string[];
+    relationship?: string[];
+    resource?: string[];
+    risk?: string[];
+    position?: string[];
+  };
+  proseFunction: 'action' | 'dialogue' | 'reveal' | 'payoff' | 'transition' | 'hook';
 }
 
 export interface ChapterStoryUnit {
