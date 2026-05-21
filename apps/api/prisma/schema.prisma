@@ -73,6 +73,10 @@ model Project {
   promptTemplates       PromptTemplate[]
   guidedSession         GuidedSession?
   agentRuns             AgentRun[]
+  marketSnapshots       MarketSnapshot[]
+  comparableWorks       ComparableWork[]
+  deconstructionNotes   DeconstructionNote[]
+  storyMaterials        StoryMaterial[]
 }
 
 model ProjectCreativeProfile {
@@ -91,6 +95,95 @@ model ProjectCreativeProfile {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model MarketSnapshot {
+  id              String           @id @default(uuid()) @db.Uuid
+  projectId       String           @db.Uuid
+  platformTarget  String           @db.VarChar(80)
+  genreTags       Json             @default("[]")
+  queryScope      Json             @default("{}")
+  summary         String?
+  sourceType      String           @default("manual") @db.VarChar(50)
+  sourceTrace     Json             @default("{}")
+  status          String           @default("active") @db.VarChar(50)
+  capturedAt      DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  comparableWorks ComparableWork[]
+
+  @@index([projectId, status, capturedAt], map: "MarketSnapshot_project_status_captured_idx")
+  @@index([projectId, platformTarget], map: "MarketSnapshot_project_platform_idx")
+}
+
+model ComparableWork {
+  id               String              @id @default(uuid()) @db.Uuid
+  projectId        String              @db.Uuid
+  marketSnapshotId String?             @db.Uuid
+  title            String              @db.VarChar(255)
+  authorName       String?             @db.VarChar(120)
+  platform         String?             @db.VarChar(80)
+  genreTags        Json                @default("[]")
+  wordCountRange   String?             @db.VarChar(80)
+  heatSignals      Json                @default("{}")
+  userNotes        String?
+  sourceType       String              @default("manual") @db.VarChar(50)
+  sourceTrace      Json                @default("{}")
+  status           String              @default("active") @db.VarChar(50)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  marketSnapshot   MarketSnapshot?     @relation(fields: [marketSnapshotId], references: [id], onDelete: SetNull)
+  deconstructionNotes DeconstructionNote[]
+
+  @@index([projectId, status, updatedAt], map: "ComparableWork_project_status_updated_idx")
+  @@index([projectId, marketSnapshotId], map: "ComparableWork_project_market_idx")
+  @@index([projectId, platform], map: "ComparableWork_project_platform_idx")
+}
+
+model DeconstructionNote {
+  id               String          @id @default(uuid()) @db.Uuid
+  projectId        String          @db.Uuid
+  comparableWorkId String?         @db.Uuid
+  title            String          @db.VarChar(255)
+  noteType         String          @db.VarChar(80)
+  chapterRange     Json            @default("{}")
+  content          String
+  extractedSignals Json            @default("{}")
+  sourceTrace      Json            @default("{}")
+  status           String          @default("draft") @db.VarChar(50)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  comparableWork   ComparableWork? @relation(fields: [comparableWorkId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status, updatedAt], map: "DeconstructionNote_project_status_updated_idx")
+  @@index([projectId, noteType, status], map: "DeconstructionNote_project_note_status_idx")
+  @@index([projectId, comparableWorkId], map: "DeconstructionNote_project_work_idx")
+}
+
+model StoryMaterial {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @db.Uuid
+  materialType   String   @db.VarChar(80)
+  title          String   @db.VarChar(255)
+  platformTarget String?  @db.VarChar(80)
+  genreTags      Json     @default("[]")
+  summary        String
+  structure      Json     @default("{}")
+  fitCriteria    Json     @default("{}")
+  risks          Json     @default("[]")
+  sourceNoteIds  Json     @default("[]")
+  sourceTrace    Json     @default("{}")
+  status         String   @default("active") @db.VarChar(50)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, materialType, status], map: "StoryMaterial_project_type_status_idx")
+  @@index([projectId, status, updatedAt], map: "StoryMaterial_project_status_updated_idx")
+  @@index([projectId, platformTarget], map: "StoryMaterial_project_platform_idx")
 }
 
 model GenerationProfile {
