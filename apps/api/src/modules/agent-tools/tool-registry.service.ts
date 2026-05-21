@@ -66,6 +66,7 @@ import { SelectStoryMaterialsTool } from './tools/select-story-materials.tool';
 import { ValidateGuidedStepPreviewTool } from './tools/validate-guided-step-preview.tool';
 import { ValidateImportedAssetsTool } from './tools/validate-imported-assets.tool';
 import { ValidateDeconstructionNoteTool } from './tools/validate-deconstruction-note.tool';
+import { ValidateChapterMicrobeatsTool } from './tools/validate-chapter-microbeats.tool';
 import { ValidateOutlineTool } from './tools/validate-outline.tool';
 import { ValidatePowerSystemPreviewTool } from './tools/validate-power-system-preview.tool';
 import { ValidatePropSystemPreviewTool } from './tools/validate-prop-system-preview.tool';
@@ -143,6 +144,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly validateChapterCraftBriefTool: ValidateChapterCraftBriefTool,
     private readonly persistChapterCraftBriefTool: PersistChapterCraftBriefTool,
     private readonly generateChapterMicrobeatPreviewTool: GenerateChapterMicrobeatPreviewTool,
+    private readonly validateChapterMicrobeatsTool: ValidateChapterMicrobeatsTool,
     private readonly generateCharacterEnrichmentPreviewTool: GenerateCharacterEnrichmentPreviewTool,
     private readonly validateCharacterEnrichmentPreviewTool: ValidateCharacterEnrichmentPreviewTool,
     private readonly persistCharacterEnrichmentTool: PersistCharacterEnrichmentTool,
@@ -236,6 +238,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.validateChapterCraftBriefTool);
     this.register(this.persistChapterCraftBriefTool);
     this.register(this.generateChapterMicrobeatPreviewTool);
+    this.register(this.validateChapterMicrobeatsTool);
     this.register(this.generateCharacterEnrichmentPreviewTool);
     this.register(this.validateCharacterEnrichmentPreviewTool);
     this.register(this.persistCharacterEnrichmentTool);
