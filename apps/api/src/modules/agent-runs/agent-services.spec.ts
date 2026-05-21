@@ -11780,11 +11780,8 @@ test('ASP-P7-001 writing and revision bundles stay separated by intent', () => {
   const singleWrite = registry.resolveForRoute({ domain: 'writing', intent: 'chapter_write' });
   assert.equal(singleWrite.bundleName, 'writing.chapter');
   assert.ok(singleWrite.strictToolNames.includes('write_chapter'));
-  assert.ok(singleWrite.optionalToolNames.includes('generate_chapter_outline_preview'));
-  assert.ok(singleWrite.optionalToolNames.includes('persist_outline'));
   assert.ok(!singleWrite.strictToolNames.includes('write_chapter_series'));
   assert.ok(singleWrite.deniedToolNames?.includes('rewrite_chapter'));
-  assert.ok(!singleWrite.deniedToolNames?.includes('persist_outline'));
 
   const seriesWrite = registry.resolveForRoute({ domain: 'writing', intent: 'multi_chapter_write' });
   assert.equal(seriesWrite.bundleName, 'writing.series');
@@ -12546,12 +12543,11 @@ test('PlanValidatorService blocks invalid scoped planner output without fallback
 });
 
 function createScopedPlannerHarness(toolNames: string[], llm: unknown) {
-  const approvalTools = new Set(['polish_chapter', 'auto_repair_chapter', 'extract_chapter_facts', 'rebuild_memory', 'review_memory']);
   const toolList = toolNames.map((name) => createTool({
     name,
-    requiresApproval: name.startsWith('persist_') || name.startsWith('write_') || approvalTools.has(name),
-    riskLevel: name.startsWith('persist_') || name.startsWith('write_') || approvalTools.has(name) ? 'high' : 'low',
-    sideEffects: name.startsWith('persist_') || name.startsWith('write_') || approvalTools.has(name) ? ['write'] : [],
+    requiresApproval: name.startsWith('persist_') || name.startsWith('write_'),
+    riskLevel: name.startsWith('persist_') || name.startsWith('write_') ? 'high' : 'low',
+    sideEffects: name.startsWith('persist_') || name.startsWith('write_') ? ['write'] : [],
   }));
   const tools = {
     list: () => toolList,
@@ -12670,148 +12666,6 @@ test('Scoped writing planner accepts backend-injected chapter quality pipeline w
     'review_memory',
   ]);
   assert.equal(plan.steps.find((step) => step.tool === 'polish_chapter')?.requiresApproval, true);
-});
-
-test('Scoped writing planner normalizes planned missing chapter through outline approval before prose', async () => {
-  let calls = 0;
-  const toolNames = [
-    'inspect_project_context',
-    'generate_chapter_outline_preview',
-    'persist_outline',
-    'resolve_chapter',
-    'collect_chapter_context',
-    'write_chapter',
-    'postprocess_chapter',
-    'fact_validation',
-    'polish_chapter',
-    'auto_repair_chapter',
-    'extract_chapter_facts',
-    'rebuild_memory',
-    'review_memory',
-  ];
-  const { planner, tools } = createScopedPlannerHarness(toolNames, {
-    async chatJson() {
-      calls += 1;
-      if (calls === 1) {
-        return {
-          data: {
-            taskType: 'chapter_write',
-            summary: 'Write planned chapter two.',
-            assumptions: [],
-            risks: [],
-            steps: [
-              { stepNo: 1, name: 'Resolve missing chapter', tool: 'resolve_chapter', mode: 'act', requiresApproval: false, args: { chapterNo: 2 } },
-              { stepNo: 2, name: 'Collect context', tool: 'collect_chapter_context', mode: 'act', requiresApproval: false, args: { chapterId: '{{steps.1.output.chapterId}}' } },
-              { stepNo: 3, name: 'Write draft', tool: 'write_chapter', mode: 'act', requiresApproval: true, args: { chapterId: '{{steps.1.output.chapterId}}', context: '{{steps.2.output}}', instruction: '{{context.userMessage}}' } },
-            ],
-          },
-          result: { model: 'planner-mock', usage: { prompt_tokens: 1, completion_tokens: 1 } },
-        };
-      }
-      return {
-        data: {
-          taskType: 'chapter_write',
-          summary: 'Create the approved chapter outline before writing prose.',
-          assumptions: ['Chapter 2 is planned by volume chapterCount but has no Chapter row yet.'],
-          risks: [],
-          steps: [
-            { id: 'inspect_context', stepNo: 1, name: 'Inspect project context', tool: 'inspect_project_context', mode: 'act', requiresApproval: false, args: { focus: ['outline', 'volumes', 'chapters', 'characters'] } },
-            { id: 'chapter_outline', stepNo: 2, name: 'Generate chapter 2 outline', tool: 'generate_chapter_outline_preview', mode: 'act', requiresApproval: false, args: { context: '{{steps.inspect_context.output}}', instruction: '{{context.userMessage}}', volumeNo: 1, chapterNo: 2, chapterCount: 50 } },
-            { id: 'persist_outline', stepNo: 3, name: 'Persist approved outline', tool: 'persist_outline', mode: 'act', requiresApproval: true, args: { preview: '{{steps.chapter_outline.output}}' } },
-            { id: 'resolve_chapter', stepNo: 4, name: 'Resolve chapter', tool: 'resolve_chapter', mode: 'act', requiresApproval: false, args: { chapterNo: 2 } },
-            { id: 'collect_context', stepNo: 5, name: 'Collect chapter context', tool: 'collect_chapter_context', mode: 'act', requiresApproval: false, args: { chapterId: '{{steps.resolve_chapter.output.chapterId}}' } },
-            { id: 'write_draft', stepNo: 6, name: 'Write chapter draft', tool: 'write_chapter', mode: 'act', requiresApproval: true, args: { chapterId: '{{steps.resolve_chapter.output.chapterId}}', context: '{{steps.collect_context.output}}', instruction: '{{context.userMessage}}' } },
-          ],
-        },
-        result: { model: 'planner-mock', usage: { prompt_tokens: 1, completion_tokens: 1 } },
-      };
-    },
-  });
-  const selectedBundle = {
-    bundleName: 'writing.chapter',
-    strictToolNames: ['resolve_chapter', 'collect_chapter_context', 'write_chapter', 'postprocess_chapter', 'fact_validation'],
-    optionalToolNames: ['inspect_project_context', 'generate_chapter_outline_preview', 'persist_outline', 'auto_repair_chapter', 'extract_chapter_facts', 'rebuild_memory', 'review_memory'],
-    deniedToolNames: ['write_chapter_series', 'rewrite_chapter', 'polish_chapter', 'persist_project_assets'],
-    selectionReason: 'test',
-  };
-  const context: AgentContextV2 = {
-    schemaVersion: 2,
-    userMessage: 'write volume 1 chapter 2 prose',
-    runtime: { mode: 'plan', locale: 'zh-CN', maxSteps: 80, maxLlmCalls: 3 },
-    session: { currentProjectId: 'p1' },
-    project: { id: 'p1', title: 'Project One', defaultWordCount: 2500 },
-    volumes: [{ id: 'v1', volumeNo: 1, title: 'Volume One', chapterCount: 50, status: 'planned', hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false, existingChapterNos: [1], existingChapterCount: 1 }],
-    recentChapters: [],
-    knownCharacters: [],
-    worldFacts: [],
-    memoryHints: [],
-    attachments: [],
-    constraints: { hardRules: [], styleRules: [], approvalRules: ['writes require approval'], idPolicy: ['do not invent IDs'] },
-    availableTools: [],
-  };
-
-  const plan = await planner.createPlanWithTools({
-    goal: 'write volume 1 chapter 2 prose',
-    context,
-    route: { domain: 'writing', intent: 'chapter_write', confidence: 0.9, reasons: ['test'], volumeNo: 1, chapterNo: 2, needsApproval: true, needsPersistence: true },
-    selectedBundle,
-    selectedTools: tools.listManifestsForPlanner([...selectedBundle.strictToolNames, ...selectedBundle.optionalToolNames, 'polish_chapter']),
-  });
-
-  assert.equal(calls, 1);
-  assert.equal(plan.plannerDiagnostics?.source, 'llm');
-  assert.equal(plan.plannerDiagnostics?.repairedFromError, undefined);
-  assert.deepEqual(plan.steps.slice(0, 6).map((step) => step.tool), [
-    'inspect_project_context',
-    'generate_chapter_outline_preview',
-    'persist_outline',
-    'resolve_chapter',
-    'collect_chapter_context',
-    'write_chapter',
-  ]);
-  assert.equal(plan.steps[1].args.chapterNo, 2);
-  assert.equal(plan.steps[1].args.chapterCount, 50);
-  assert.equal(plan.steps[2].requiresApproval, true);
-  assert.ok(plan.steps.slice(6).some((step) => step.tool === 'fact_validation'));
-});
-
-test('PlanValidator blocks planned missing chapter prose before outline persistence', () => {
-  const context: AgentContextV2 = {
-    schemaVersion: 2,
-    userMessage: 'write volume 1 chapter 2 prose',
-    runtime: { mode: 'plan', locale: 'zh-CN', maxSteps: 80, maxLlmCalls: 2 },
-    session: { currentProjectId: 'p1' },
-    project: { id: 'p1', title: 'Project One', defaultWordCount: 2500 },
-    volumes: [{ id: 'v1', volumeNo: 1, title: 'Volume One', chapterCount: 50, status: 'planned', hasNarrativePlan: true, hasStoryUnitPlan: true, hasLegacyStoryUnits: false, existingChapterNos: [1], existingChapterCount: 1 }],
-    recentChapters: [],
-    knownCharacters: [],
-    worldFacts: [],
-    memoryHints: [],
-    attachments: [],
-    constraints: { hardRules: [], styleRules: [], approvalRules: [], idPolicy: [] },
-    availableTools: [],
-  };
-  const unsafePlan: AgentPlanSpec = {
-    taskType: 'chapter_write',
-    summary: 'Unsafe missing chapter write',
-    assumptions: [],
-    risks: [],
-    requiredApprovals: [],
-    steps: [
-      { stepNo: 1, name: 'Resolve missing chapter', tool: 'resolve_chapter', mode: 'act', requiresApproval: false, args: { chapterNo: 2 } },
-      { stepNo: 2, name: 'Collect context', tool: 'collect_chapter_context', mode: 'act', requiresApproval: false, args: { chapterId: '{{steps.1.output.chapterId}}' } },
-      { stepNo: 3, name: 'Write draft', tool: 'write_chapter', mode: 'act', requiresApproval: true, args: { chapterId: '{{steps.1.output.chapterId}}', instruction: '{{context.userMessage}}' } },
-    ],
-  };
-
-  assert.throws(
-    () => new PlanValidatorService().validate({
-      plan: unsafePlan,
-      context,
-      route: { domain: 'writing', intent: 'chapter_write', confidence: 0.9, reasons: ['test'], volumeNo: 1, chapterNo: 2, needsApproval: true, needsPersistence: true },
-    }),
-    /planned-but-missing chapter 2: first load project context/,
-  );
 });
 
 function createOutlinePlannerHarness(llm: unknown) {
@@ -16204,44 +16058,6 @@ test('AgentContextBuilder exposes story-unit-aware chapter outline batch hints',
     { start: 8, end: 10 },
   ]);
   assert.equal(context.volumes?.[0].chapterOutlineBatchHints?.every((batch) => batch.storyUnitIds.length === 1), true);
-});
-
-test('AgentContextBuilder exposes actual chapter numbers separately from planned chapterCount', async () => {
-  const prisma = {
-    project: { async findUnique() { return { id: 'p1', title: 'Existing Chapters Project', genre: null, tone: null, synopsis: null, targetWordCount: 3000, status: 'active' }; } },
-    chapter: { async findFirst() { return null; }, async findMany() { return []; } },
-    volume: {
-      async findMany() {
-        return [{
-          id: 'v1',
-          volumeNo: 1,
-          title: 'Volume One',
-          objective: 'Test objective',
-          chapterCount: 50,
-          status: 'draft',
-          narrativePlan: {},
-          chapters: [{ chapterNo: 1 }, { chapterNo: 3 }, { chapterNo: 3 }, { chapterNo: 0 }],
-        }];
-      },
-    },
-    character: { async findMany() { return []; } },
-    lorebookEntry: { async findMany() { return []; } },
-    memoryChunk: { async findMany() { return []; } },
-  };
-  const tools = { listManifestsForPlanner() { return []; } };
-  const builder = new (await import('./agent-context-builder.service')).AgentContextBuilderService(prisma as never, tools as never, new RuleEngineService());
-
-  const context = await builder.buildForPlan({
-    id: 'run-existing-chapter-nos',
-    projectId: 'p1',
-    chapterId: null,
-    goal: 'write volume one chapter two',
-    input: {} as never,
-  });
-
-  assert.equal(context.volumes?.[0].chapterCount, 50);
-  assert.deepEqual(context.volumes?.[0].existingChapterNos, [1, 3]);
-  assert.equal(context.volumes?.[0].existingChapterCount, 2);
 });
 
 test('WritingRulesService create update remove invalidate recall cache', async () => {

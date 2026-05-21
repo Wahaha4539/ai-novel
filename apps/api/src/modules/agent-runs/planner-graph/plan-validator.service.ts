@@ -105,7 +105,6 @@ export class PlanValidatorService {
     this.assertVolumeCharacterCandidateOutlinePersistence(input.plan);
     this.assertRouteBoundaries(input.plan, input.route, input.context);
     this.assertSingleTargetOutlineDoesNotUsePartialMerge(input.plan, input.route);
-    this.assertPlannedMissingChapterWritePrerequisite(input.plan, input.route, input.context);
     this.assertImportScope(input.plan, input.route, input.context);
   }
 
@@ -272,51 +271,6 @@ export class PlanValidatorService {
     }
     if (route.intent === 'prop_system_design') {
       this.assertPropSystemDesignBoundaries(plan);
-    }
-  }
-
-  private assertPlannedMissingChapterWritePrerequisite(plan: AgentPlanSpec, route?: RouteDecision, context?: AgentContextV2): void {
-    if (!route || route.domain !== 'writing' || !['chapter_write', 'write_chapter', 'continue_chapter'].includes(route.intent)) return;
-    if (!plan.steps.some((step) => step.tool === 'write_chapter')) return;
-
-    const targetChapterNo = this.positiveInt(route.chapterNo);
-    if (!targetChapterNo) return;
-    const contextVolume = this.contextVolumeForRoute(route, context);
-    const chapterCount = this.positiveInt(contextVolume?.chapterCount);
-    if (!contextVolume || !chapterCount || targetChapterNo > chapterCount) return;
-    if (!Array.isArray(contextVolume.existingChapterNos)) return;
-
-    const existingChapterNos = this.positiveIntArray(contextVolume.existingChapterNos);
-    if (existingChapterNos.includes(targetChapterNo)) return;
-
-    const inspectStep = plan.steps.find((step) => step.tool === 'inspect_project_context');
-    const chapterStep = plan.steps.find((step) => {
-      if (step.tool !== GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL) return false;
-      if (this.positiveInt(step.args.chapterNo) !== targetChapterNo) return false;
-      if (this.positiveInt(step.args.chapterCount) !== chapterCount) return false;
-      const routeVolumeNo = this.positiveInt(contextVolume.volumeNo);
-      return !routeVolumeNo || this.positiveInt(step.args.volumeNo) === routeVolumeNo;
-    });
-    if (!inspectStep || !chapterStep || inspectStep.stepNo >= chapterStep.stepNo || !this.referencesWholeStepOutput(chapterStep.args.context, inspectStep)) {
-      throw new Error(`PlanValidator blocked writing planned-but-missing chapter ${targetChapterNo}: first load project context with inspect_project_context and generate a single generate_chapter_outline_preview for that chapter before resolve_chapter.`);
-    }
-
-    const persistStep = plan.steps.find((step) => (
-      step.tool === PERSIST_OUTLINE_TOOL
-      && step.stepNo > chapterStep.stepNo
-      && step.requiresApproval
-      && this.referencesWholeStepOutput(step.args.preview, chapterStep)
-    ));
-    if (!persistStep) {
-      throw new Error(`PlanValidator blocked writing planned-but-missing chapter ${targetChapterNo}: persist_outline must approval-gate the generated single-chapter outline before prose writing.`);
-    }
-
-    const prematureWritingStep = plan.steps.find((step) => (
-      ['resolve_chapter', 'collect_chapter_context', 'write_chapter'].includes(step.tool)
-      && step.stepNo < persistStep.stepNo
-    ));
-    if (prematureWritingStep) {
-      throw new Error(`PlanValidator blocked writing planned-but-missing chapter ${targetChapterNo}: ${prematureWritingStep.tool} runs before persist_outline creates the chapter record.`);
     }
   }
 
@@ -749,14 +703,6 @@ export class PlanValidatorService {
     return refs.includes(normalized);
   }
 
-  private referencesWholeStepOutput(value: unknown, step: AgentPlanSpec['steps'][number]): boolean {
-    if (typeof value !== 'string') return false;
-    const normalized = value.replace(/\s+/g, '');
-    const refs = [`{{steps.${step.stepNo}.output}}`];
-    if (step.id) refs.push(`{{steps.${step.id}.output}}`);
-    return refs.includes(normalized);
-  }
-
   private assertStepChapterCount(step: AgentPlanSpec['steps'][number], chapterCount: number, tool: string): void {
     if (this.positiveInt(step.args.chapterCount) !== chapterCount) {
       throw new Error(`PlanValidator blocked outline.chapter plan with ${tool}.args.chapterCount not equal to ${chapterCount}.`);
@@ -829,14 +775,6 @@ export class PlanValidatorService {
     return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
   }
 
-  private positiveIntArray(value: unknown): number[] {
-    if (!Array.isArray(value)) return [];
-    return [...new Set(value
-      .map((item) => this.positiveInt(item))
-      .filter((item): item is number => Boolean(item)))]
-      .sort((left, right) => left - right);
-  }
-
   private duplicates(values: number[]): number[] {
     const seen = new Set<number>();
     const duplicated = new Set<number>();
@@ -865,7 +803,6 @@ export class PlanValidatorService {
     const steps = record.steps.map((item, index) => {
       const step = this.asRecord(item);
       return {
-        id: typeof step.id === 'string' && step.id.trim() ? step.id.trim() : undefined,
         stepNo: index + 1,
         name: typeof step.name === 'string' ? step.name : `raw step ${index + 1}`,
         tool: typeof step.tool === 'string' ? step.tool : '',
