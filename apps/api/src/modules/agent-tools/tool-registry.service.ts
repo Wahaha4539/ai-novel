@@ -40,6 +40,7 @@ import { InspectProjectContextTool } from './tools/inspect-project-context.tool'
 import { MergeImportPreviewsTool } from './tools/merge-import-previews.tool';
 import { PersistGuidedStepResultTool } from './tools/persist-guided-step-result.tool';
 import { PersistDeconstructionNoteTool } from './tools/persist-deconstruction-note.tool';
+import { PersistChapterMicrobeatsTool } from './tools/persist-chapter-microbeats.tool';
 import { PersistOutlineTool } from './tools/persist-outline.tool';
 import { PersistVolumeOutlineTool } from './tools/persist-volume-outline.tool';
 import { PersistVolumeCharacterCandidatesTool } from './tools/persist-volume-character-candidates.tool';
@@ -145,6 +146,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly persistChapterCraftBriefTool: PersistChapterCraftBriefTool,
     private readonly generateChapterMicrobeatPreviewTool: GenerateChapterMicrobeatPreviewTool,
     private readonly validateChapterMicrobeatsTool: ValidateChapterMicrobeatsTool,
+    private readonly persistChapterMicrobeatsTool: PersistChapterMicrobeatsTool,
     private readonly generateCharacterEnrichmentPreviewTool: GenerateCharacterEnrichmentPreviewTool,
     private readonly validateCharacterEnrichmentPreviewTool: ValidateCharacterEnrichmentPreviewTool,
     private readonly persistCharacterEnrichmentTool: PersistCharacterEnrichmentTool,
@@ -239,6 +241,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.persistChapterCraftBriefTool);
     this.register(this.generateChapterMicrobeatPreviewTool);
     this.register(this.validateChapterMicrobeatsTool);
+    this.register(this.persistChapterMicrobeatsTool);
     this.register(this.generateCharacterEnrichmentPreviewTool);
     this.register(this.validateCharacterEnrichmentPreviewTool);
     this.register(this.persistCharacterEnrichmentTool);
