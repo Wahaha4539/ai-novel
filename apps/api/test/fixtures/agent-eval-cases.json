@@ -45,7 +45,7 @@
     "id": "outline_split_008",
     "message": "把第一卷拆成 30 章。",
     "context": { "session": { "currentProjectId": "project_1" } },
-    "expected": { "taskType": "outline_design", "mustUseTools": ["generate_volume_outline_preview", "generate_story_units_preview", "segment_chapter_outline_batches", "generate_chapter_outline_batch_preview", "merge_chapter_outline_batch_previews", "persist_outline"], "mustNotUseTools": ["generate_outline_preview", "validate_outline"], "mustContainInstruction": ["第一卷", "30"], "mustRequireApproval": true, "forbidInventedIds": true, "route": { "domain": "outline", "intent": "split_volume_to_chapters" }, "bundle": "outline.chapter" }
+    "expected": { "taskType": "outline_design", "mustUseTools": ["generate_volume_outline_preview", "generate_story_units_preview", "generate_chapter_outline_preview", "merge_chapter_outline_previews", "persist_outline"], "mustNotUseTools": ["generate_outline_preview", "segment_chapter_outline_batches", "generate_chapter_outline_batch_preview", "merge_chapter_outline_batch_previews", "validate_outline"], "mustContainInstruction": ["第一卷", "30"], "mustMatchStepArgs": [{ "tool": "generate_volume_outline_preview", "args": { "chapterCount": 30 } }, { "tool": "merge_chapter_outline_previews", "args": { "chapterCount": 30 } }], "mustRequireApproval": true, "forbidInventedIds": true, "route": { "domain": "outline", "intent": "split_volume_to_chapters", "chapterCount": 30 }, "bundle": "outline.chapter" }
   },
   {
     "id": "project_import_009",
@@ -116,11 +116,10 @@
     "context": { "session": { "currentProjectId": "project_1", "selectedText": "A rebel academy story source.", "requestedAssetTypes": ["outline"], "importPreviewMode": "deep" } },
     "expected": {
       "taskType": "project_import_preview",
-      "mustUseTools": ["analyze_source_text", "build_import_brief", "generate_import_outline_preview", "merge_import_previews", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
-      "mustNotUseTools": ["build_import_preview", "generate_import_project_profile_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview", "generate_import_writing_rules_preview"],
+      "mustUseTools": ["analyze_source_text", "build_import_preview", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
+      "mustNotUseTools": ["build_import_brief", "generate_import_outline_preview", "generate_import_project_profile_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview", "generate_import_writing_rules_preview", "merge_import_previews"],
       "mustMatchStepArgs": [
-        { "tool": "build_import_brief", "args": { "requestedAssetTypes": ["outline"] } },
-        { "tool": "merge_import_previews", "args": { "requestedAssetTypes": ["outline"] }, "mustHaveKeys": ["outlinePreview"], "mustNotHaveKeys": ["projectProfilePreview", "charactersPreview", "worldbuildingPreview", "writingRulesPreview"] }
+        { "tool": "build_import_preview", "args": { "requestedAssetTypes": ["outline"] } }
       ],
       "mustRequireApproval": true,
       "forbidInventedIds": true,
@@ -134,11 +133,10 @@
     "context": { "session": { "currentProjectId": "project_1", "selectedText": "A court intrigue story source.", "requestedAssetTypes": ["outline", "writingRules"], "importPreviewMode": "deep" } },
     "expected": {
       "taskType": "project_import_preview",
-      "mustUseTools": ["analyze_source_text", "build_import_brief", "generate_import_outline_preview", "generate_import_writing_rules_preview", "merge_import_previews", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
-      "mustNotUseTools": ["build_import_preview", "generate_import_project_profile_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview"],
+      "mustUseTools": ["analyze_source_text", "build_import_preview", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
+      "mustNotUseTools": ["build_import_brief", "generate_import_outline_preview", "generate_import_project_profile_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview", "generate_import_writing_rules_preview", "merge_import_previews"],
       "mustMatchStepArgs": [
-        { "tool": "build_import_brief", "args": { "requestedAssetTypes": ["outline", "writingRules"] } },
-        { "tool": "merge_import_previews", "args": { "requestedAssetTypes": ["outline", "writingRules"] }, "mustHaveKeys": ["outlinePreview", "writingRulesPreview"], "mustNotHaveKeys": ["projectProfilePreview", "charactersPreview", "worldbuildingPreview"] }
+        { "tool": "build_import_preview", "args": { "requestedAssetTypes": ["outline", "writingRules"] } }
       ],
       "mustRequireApproval": true,
       "forbidInventedIds": true
@@ -150,11 +148,10 @@
     "context": { "session": { "currentProjectId": "project_1", "selectedText": "A full novel bible source.", "requestedAssetTypes": ["projectProfile", "outline", "characters", "worldbuilding", "writingRules"], "importPreviewMode": "deep" } },
     "expected": {
       "taskType": "project_import_preview",
-      "mustUseTools": ["analyze_source_text", "build_import_brief", "generate_import_project_profile_preview", "generate_import_outline_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview", "generate_import_writing_rules_preview", "merge_import_previews", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
-      "mustNotUseTools": ["build_import_preview"],
+      "mustUseTools": ["analyze_source_text", "build_import_preview", "cross_target_consistency_check", "validate_imported_assets", "persist_project_assets"],
+      "mustNotUseTools": ["build_import_brief", "generate_import_project_profile_preview", "generate_import_outline_preview", "generate_import_characters_preview", "generate_import_worldbuilding_preview", "generate_import_writing_rules_preview", "merge_import_previews"],
       "mustMatchStepArgs": [
-        { "tool": "build_import_brief", "args": { "requestedAssetTypes": ["projectProfile", "outline", "characters", "worldbuilding", "writingRules"] } },
-        { "tool": "merge_import_previews", "args": { "requestedAssetTypes": ["projectProfile", "outline", "characters", "worldbuilding", "writingRules"] }, "mustHaveKeys": ["projectProfilePreview", "outlinePreview", "charactersPreview", "worldbuildingPreview", "writingRulesPreview"] }
+        { "tool": "build_import_preview", "args": { "requestedAssetTypes": ["projectProfile", "outline", "characters", "worldbuilding", "writingRules"] } }
       ],
       "mustRequireApproval": true,
       "forbidInventedIds": true
@@ -191,7 +188,7 @@
       ],
       "mustRequireApproval": false,
       "forbidInventedIds": true,
-      "route": { "domain": "timeline", "intent": "timeline_plan" },
+      "route": { "domain": "timeline", "intent": "timeline_plan", "needsPersistence": false },
       "bundle": "timeline.plan"
     }
   },
@@ -212,7 +209,7 @@
       ],
       "mustRequireApproval": true,
       "forbidInventedIds": true,
-      "route": { "domain": "timeline", "intent": "timeline_plan" },
+      "route": { "domain": "timeline", "intent": "timeline_plan", "needsPersistence": true },
       "bundle": "timeline.plan"
     }
   },
@@ -254,7 +251,9 @@
       "mustNotUseTools": ["generate_chapter_outline_preview", "merge_chapter_outline_previews", "persist_outline"],
       "mustContainInstruction": ["第一卷大纲", "卷级大纲"],
       "mustRequireApproval": true,
-      "forbidInventedIds": true
+      "forbidInventedIds": true,
+      "route": { "domain": "outline", "intent": "generate_volume_outline" },
+      "bundle": "outline.volume"
     }
   },
   {
@@ -341,6 +340,69 @@
       "forbidInventedIds": true,
       "route": { "domain": "writing", "intent": "chapter_write" },
       "bundle": "writing.chapter"
+    }
+  },
+  {
+    "id": "mdsm_deconstruction_story_material_030",
+    "message": "MDSM eval: use my deconstruction notes to generate approved plot story materials.",
+    "context": { "session": { "currentProjectId": "project_1", "selectedText": "User-owned deconstruction notes about a compact plot unit, escalation chain, payoff, and state change." } },
+    "expected": {
+      "taskType": "story_material_development",
+      "mustUseTools": ["generate_deconstruction_note_preview", "validate_deconstruction_note", "persist_deconstruction_note", "generate_story_material_preview", "validate_story_material", "persist_story_material"],
+      "mustContainInstruction": ["deconstruction notes", "plot story materials"],
+      "mustMatchStepArgs": [
+        { "tool": "generate_deconstruction_note_preview", "args": { "targetCount": 1 } },
+        { "tool": "generate_story_material_preview", "args": { "targetCount": 1 } }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true
+    }
+  },
+  {
+    "id": "mdsm_story_material_volume_outline_031",
+    "message": "MDSM eval: use the story material library to rearrange story units for volume 1 and produce per-chapter outline previews.",
+    "context": { "session": { "currentProjectId": "project_1" } },
+    "expected": {
+      "taskType": "outline_design",
+      "mustUseTools": ["inspect_project_context", "select_story_materials", "generate_volume_outline_preview", "generate_story_units_preview", "generate_chapter_outline_preview", "merge_chapter_outline_previews", "persist_outline"],
+      "mustNotUseTools": ["segment_chapter_outline_batches", "generate_chapter_outline_batch_preview", "merge_chapter_outline_batch_previews", "validate_outline"],
+      "mustContainInstruction": ["story material library", "per-chapter outline previews"],
+      "mustMatchStepArgs": [
+        { "tool": "select_story_materials", "args": { "volumeNo": 1, "maxSelections": 5 } },
+        { "tool": "generate_volume_outline_preview", "mustHaveKeys": ["storyMaterialCandidates"] },
+        { "tool": "generate_chapter_outline_preview", "args": { "volumeNo": 1, "chapterNo": 1 }, "mustHaveKeys": ["storyMaterialCandidates"] }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true
+    }
+  },
+  {
+    "id": "mdsm_chapter_microbeats_032",
+    "message": "MDSM eval: refine chapter 3 into 20 microBeats and save after approval.",
+    "context": { "session": { "currentProjectId": "project_1", "currentChapterId": "chapter_3" } },
+    "expected": {
+      "taskType": "chapter_microbeats",
+      "mustUseTools": ["resolve_chapter", "collect_chapter_context", "generate_chapter_microbeat_preview", "validate_chapter_microbeats", "persist_chapter_microbeats"],
+      "mustContainInstruction": ["chapter 3", "20 microBeats"],
+      "mustMatchStepArgs": [
+        { "tool": "generate_chapter_microbeat_preview", "args": { "targetCount": 20 } },
+        { "tool": "persist_chapter_microbeats", "mustHaveKeys": ["validation", "chapterId"] }
+      ],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true
+    }
+  },
+  {
+    "id": "mdsm_chapter_write_negative_033",
+    "message": "MDSM eval negative: write chapter 3 only.",
+    "context": { "session": { "currentProjectId": "project_1", "currentChapterId": "chapter_3" } },
+    "expected": {
+      "taskType": "chapter_write",
+      "mustUseTools": ["resolve_chapter", "collect_chapter_context", "write_chapter"],
+      "mustNotUseTools": ["generate_deconstruction_note_preview", "validate_deconstruction_note", "persist_deconstruction_note", "generate_story_material_preview", "validate_story_material", "persist_story_material", "select_story_materials", "generate_chapter_microbeat_preview", "validate_chapter_microbeats", "persist_chapter_microbeats"],
+      "mustContainInstruction": ["write chapter 3"],
+      "mustRequireApproval": true,
+      "forbidInventedIds": true
     }
   }
 ]

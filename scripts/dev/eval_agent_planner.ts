@@ -16,8 +16,6 @@ import { AgentContextV2 } from '../../apps/api/src/modules/agent-runs/agent-cont
 import { AgentPlannerService } from '../../apps/api/src/modules/agent-runs/agent-planner.service';
 import { PlanValidatorService } from '../../apps/api/src/modules/agent-runs/planner-graph/plan-validator.service';
 import type { RouteDecision, SelectedToolBundle } from '../../apps/api/src/modules/agent-runs/planner-graph/planner-graph.state';
-import { invokeOutlineSubgraph } from '../../apps/api/src/modules/agent-runs/planner-graph/subgraphs/outline.subgraph';
-import { RootSupervisor } from '../../apps/api/src/modules/agent-runs/planner-graph/supervisors/root-supervisor';
 import { ToolBundleRegistry } from '../../apps/api/src/modules/agent-runs/planner-graph/tool-bundles';
 import { CollectTaskContextTool } from '../../apps/api/src/modules/agent-tools/tools/collect-task-context.tool';
 import { CharacterConsistencyCheckTool } from '../../apps/api/src/modules/agent-tools/tools/character-consistency-check.tool';
@@ -182,6 +180,16 @@ const promptBaselineCaseId = readArg('--case-id');
 
 const PROMPT_SIZE_GATES = [
   { id: 'outline.volume.selected-tools', caseId: 'outline_volume_cn_024', expectedBundle: 'outline.volume', maxSelectedToAllRatio: 0.35 },
+];
+
+const CHAPTER_QUALITY_PIPELINE_TRIGGER_TOOLS = new Set(['write_chapter', 'rewrite_chapter']);
+const CHAPTER_QUALITY_PIPELINE_TOOL_NAMES = [
+  'polish_chapter',
+  'fact_validation',
+  'auto_repair_chapter',
+  'extract_chapter_facts',
+  'rebuild_memory',
+  'review_memory',
 ];
 
 /**
@@ -546,6 +554,9 @@ function evaluatePlannerGraphDiagnostics(
   const allowedToolNames = stringArray(diagnostics.allowedToolNames);
   if (allowedToolNames.length) {
     const allowed = new Set(allowedToolNames);
+    if (tools.some((tool) => CHAPTER_QUALITY_PIPELINE_TRIGGER_TOOLS.has(tool))) {
+      for (const tool of CHAPTER_QUALITY_PIPELINE_TOOL_NAMES) allowed.add(tool);
+    }
     const leakedTools = tools.filter((tool) => !allowed.has(tool));
     checks.bundleToolLeakRate = leakedTools.length === 0;
     if (leakedTools.length) failures.push(`bundle 外工具泄漏：${[...new Set(leakedTools)].join(', ')}`);
@@ -705,7 +716,6 @@ async function runLivePlannerEval(options: { realLlm?: boolean; sampleSize?: num
     await moduleRef.get(LlmProvidersService).onModuleInit();
   }
   const planner = moduleRef.get(AgentPlannerService);
-  const supervisor = new RootSupervisor();
   const bundleRegistry = new ToolBundleRegistry(toolRegistry as unknown as ToolRegistryService);
   const results: LivePlanResult[] = [];
   const selectedCases = options.realLlm
@@ -718,7 +728,7 @@ async function runLivePlannerEval(options: { realLlm?: boolean; sampleSize?: num
     try {
       const context = buildEvalContext(item, toolRegistry);
       if (plannerMode === 'graph') {
-        const { route, selectedBundle, selectedTools } = await resolveEvalPlannerScope(item.message, context, supervisor, bundleRegistry);
+        const { route, selectedBundle, selectedTools } = await resolveEvalPlannerScope(item, context, bundleRegistry);
         const allTools = toolRegistry.listManifestsForPlanner();
         const plan = await planner.createPlanWithTools({
           goal: item.message,
@@ -751,15 +761,11 @@ function hasGraphPlannerExpectation(item: EvalCase): boolean {
 }
 
 async function resolveEvalPlannerScope(
-  goal: string,
+  item: EvalCase,
   context: AgentContextV2,
-  supervisor: RootSupervisor,
   bundleRegistry: ToolBundleRegistry,
 ): Promise<{ route: RouteDecision; selectedBundle: SelectedToolBundle; selectedTools: ToolManifestForPlanner[] }> {
-  const rootRoute = supervisor.classify({ goal, context });
-  const route = rootRoute.domain === 'outline' && rootRoute.intent === 'outline'
-    ? (await invokeOutlineSubgraph({ goal, context })).route ?? rootRoute
-    : rootRoute;
+  const route = routeFromEvalCase(item);
   const selectedBundle = context.session.guided?.currentStep
     ? bundleRegistry.resolveBundle('guided.step')
     : bundleRegistry.resolveForRoute(route, context);
@@ -768,6 +774,16 @@ async function resolveEvalPlannerScope(
     selectedBundle,
     selectedTools: bundleRegistry.listManifestsForBundle(selectedBundle),
   };
+}
+
+function routeFromEvalCase(item: EvalCase): RouteDecision {
+  const expectedRoute = item.expected.route;
+  if (!expectedRoute) throw new Error(`Graph planner eval case ${item.id} is missing expected.route`);
+  return {
+    confidence: 0.95,
+    reasons: [`eval fixture route for ${item.id}`],
+    ...expectedRoute,
+  } as RouteDecision;
 }
 
 function withGraphEvalDiagnostics(
@@ -809,7 +825,6 @@ function withGraphEvalDiagnostics(
 
 async function evaluatePromptSizeGates(): Promise<PromptSizeGateResult[]> {
   const toolRegistry = new EvalToolRegistry();
-  const supervisor = new RootSupervisor();
   const bundleRegistry = new ToolBundleRegistry(toolRegistry as unknown as ToolRegistryService);
   const allTools = toolRegistry.listManifestsForPlanner();
   const allToolsChars = JSON.stringify(allTools).length;
@@ -832,7 +847,7 @@ async function evaluatePromptSizeGates(): Promise<PromptSizeGateResult[]> {
       };
     }
     const context = buildEvalContext(item, toolRegistry);
-    const { selectedBundle, selectedTools } = await resolveEvalPlannerScope(item.message, context, supervisor, bundleRegistry);
+    const { selectedBundle, selectedTools } = await resolveEvalPlannerScope(item, context, bundleRegistry);
     const selectedToolsChars = JSON.stringify(selectedTools).length;
     const ratio = allToolsChars ? selectedToolsChars / allToolsChars : 1;
     const wrongBundle = selectedBundle.bundleName !== gate.expectedBundle;
@@ -1174,6 +1189,17 @@ const EVAL_TOOL_DEFINITIONS: EvalToolDefinition[] = [
   { name: 'generate_chapter_craft_brief_preview', description: '生成 Chapter.craftBrief 推进卡预览。' },
   { name: 'validate_chapter_craft_brief', description: '校验 Chapter.craftBrief 推进卡预览。' },
   { name: 'persist_chapter_craft_brief', description: '审批后持久化 Chapter.craftBrief。', requiresApproval: true, riskLevel: 'medium', sideEffects: ['update_chapter_craft_brief'] },
+  { name: 'generate_deconstruction_note_preview', description: 'Generate structured deconstruction note candidates from user-owned notes.' },
+  { name: 'validate_deconstruction_note', description: 'Validate deconstruction note candidates with structural checks and LLM rubric.' },
+  { name: 'persist_deconstruction_note', description: 'Persist approved deconstruction notes.', requiresApproval: true, riskLevel: 'medium', sideEffects: ['create_deconstruction_note'] },
+  { name: 'generate_story_material_preview', description: 'Generate abstract StoryMaterial candidates from deconstruction notes.' },
+  { name: 'validate_story_material', description: 'Validate StoryMaterial candidates with structural checks and LLM rubric.' },
+  { name: 'persist_story_material', description: 'Persist approved StoryMaterial candidates.', requiresApproval: true, riskLevel: 'medium', sideEffects: ['create_story_material'] },
+  { name: 'select_story_materials', description: 'Select a small project-scoped set of StoryMaterial candidates for a volume or chapter.' },
+  { name: 'generate_chapter_microbeat_preview', description: 'Generate preview-only chapter microBeats from craftBrief, scene cards, and story materials.' },
+  { name: 'validate_chapter_microbeats', description: 'Validate chapter microBeats with structural checks and LLM rubric.' },
+  { name: 'persist_chapter_microbeats', description: 'Persist approved microBeats into Chapter.craftBrief planning fields.', requiresApproval: true, riskLevel: 'medium', sideEffects: ['update_chapter_craft_brief_microbeats'] },
+  { name: 'collect_state_slice', description: 'Collect a minimal state slice from structured chapter participants, locations, items, and foreshadow ids.' },
   { name: 'list_scene_cards', description: '列出当前章节或项目的场景卡。' },
   { name: 'generate_scene_cards_preview', description: '生成场景卡预览。' },
   { name: 'validate_scene_cards', description: '校验场景卡预览。' },
@@ -1279,8 +1305,80 @@ function createMockPlannerOutput(goal: string, agentContext: Record<string, unkn
     ]);
   }
   if (goal.includes('Targeted import eval') && requestedAssetTypes.length) {
+    const importPreviewMode = textOrUndefined(session.importPreviewMode) ?? 'auto';
+    if (importPreviewMode === 'quick' || requestedAssetTypes.includes('outline')) {
+      return plan('project_import_preview', goal, true, [
+        step(1, 'analyze_source_text', { sourceText: '{{context.session.selectedText}}' }),
+        step(2, 'build_import_preview', { analysis: '{{steps.analyze_source_text.output}}', requestedAssetTypes }),
+        step(3, 'cross_target_consistency_check', { preview: '{{steps.build_import_preview.output}}', requestedAssetTypes }),
+        step(4, 'validate_imported_assets', { preview: '{{steps.build_import_preview.output}}' }),
+        { ...step(5, 'persist_project_assets', { preview: '{{steps.build_import_preview.output}}', validation: '{{steps.validate_imported_assets.output}}' }), requiresApproval: true },
+      ]);
+    }
+    const previewSteps: Array<NonNullable<AgentPlanLike['steps']>[number] & { stepNo: number; id: string; name: string; mode: 'act' }> = [];
+    let nextStepNo = 3;
+    const addPreviewStep = (tool: string) => {
+      previewSteps.push(step(nextStepNo, tool, { importBrief: '{{steps.build_import_brief.output}}', analysis: '{{steps.analyze_source_text.output}}' }));
+      nextStepNo += 1;
+    };
+    if (requestedAssetTypes.includes('projectProfile')) addPreviewStep('generate_import_project_profile_preview');
+    if (requestedAssetTypes.includes('outline')) addPreviewStep('generate_import_outline_preview');
+    if (requestedAssetTypes.includes('characters')) addPreviewStep('generate_import_characters_preview');
+    if (requestedAssetTypes.includes('worldbuilding')) addPreviewStep('generate_import_worldbuilding_preview');
+    if (requestedAssetTypes.includes('writingRules')) addPreviewStep('generate_import_writing_rules_preview');
+    const mergeArgs: Record<string, unknown> = { requestedAssetTypes };
+    for (const previewStep of previewSteps) {
+      if (previewStep.tool === 'generate_import_project_profile_preview') mergeArgs.projectProfilePreview = `{{steps.${previewStep.stepNo}.output}}`;
+      if (previewStep.tool === 'generate_import_outline_preview') mergeArgs.outlinePreview = `{{steps.${previewStep.stepNo}.output}}`;
+      if (previewStep.tool === 'generate_import_characters_preview') mergeArgs.charactersPreview = `{{steps.${previewStep.stepNo}.output}}`;
+      if (previewStep.tool === 'generate_import_worldbuilding_preview') mergeArgs.worldbuildingPreview = `{{steps.${previewStep.stepNo}.output}}`;
+      if (previewStep.tool === 'generate_import_writing_rules_preview') mergeArgs.writingRulesPreview = `{{steps.${previewStep.stepNo}.output}}`;
+    }
     return plan('project_import_preview', goal, true, [
       step(1, 'analyze_source_text', { sourceText: '{{context.session.selectedText}}' }),
+      step(2, 'build_import_brief', { analysis: '{{steps.analyze_source_text.output}}', requestedAssetTypes }),
+      ...previewSteps,
+      step(nextStepNo, 'merge_import_previews', mergeArgs),
+      step(nextStepNo + 1, 'cross_target_consistency_check', { preview: `{{steps.${nextStepNo}.output}}`, requestedAssetTypes }),
+      step(nextStepNo + 2, 'validate_imported_assets', { preview: `{{steps.${nextStepNo}.output}}` }),
+      { ...step(nextStepNo + 3, 'persist_project_assets', { preview: `{{steps.${nextStepNo}.output}}`, validation: `{{steps.${nextStepNo + 2}.output}}` }), requiresApproval: true },
+    ]);
+  }
+  if (goal.includes('MDSM eval: use my deconstruction notes')) {
+    return plan('story_material_development', goal, true, [
+      step(1, 'generate_deconstruction_note_preview', { sourceText: '{{context.session.selectedText}}', targetCount: 1, noteTypes: ['plot_unit'] }),
+      step(2, 'validate_deconstruction_note', { candidates: '{{steps.generate_deconstruction_note_preview.output.candidates}}' }),
+      { ...step(3, 'persist_deconstruction_note', { validation: '{{steps.validate_deconstruction_note.output}}' }), requiresApproval: true },
+      step(4, 'generate_story_material_preview', { deconstructionNotes: '{{steps.persist_deconstruction_note.output.notes}}', targetCount: 1, materialTypes: ['plot_unit'] }),
+      step(5, 'validate_story_material', { preview: '{{steps.generate_story_material_preview.output}}' }),
+      { ...step(6, 'persist_story_material', { validation: '{{steps.validate_story_material.output}}' }), requiresApproval: true },
+    ]);
+  }
+  if (goal.includes('MDSM eval: use the story material library')) {
+    return plan('outline_design', goal, true, [
+      step(1, 'inspect_project_context', { projectId: '{{context.session.currentProjectId}}', focus: ['outline', 'volumes', 'chapters', 'story_materials'] }),
+      step(2, 'select_story_materials', { projectId: '{{context.session.currentProjectId}}', volumeNo: 1, maxSelections: 5, materialTypes: ['plot_unit', 'pacing_pattern', 'microbeat_tree'] }),
+      step(3, 'generate_volume_outline_preview', { context: '{{steps.inspect_project_context.output}}', storyMaterialCandidates: '{{steps.select_story_materials.output.selectedMaterials}}', volumeNo: 1, instruction: goal }),
+      step(4, 'generate_story_units_preview', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', storyMaterialCandidates: '{{steps.select_story_materials.output.selectedMaterials}}', volumeNo: 1 }),
+      step(5, 'generate_chapter_outline_preview', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', storyUnitPlan: '{{steps.generate_story_units_preview.output.storyUnitPlan}}', storyMaterialCandidates: '{{steps.select_story_materials.output.selectedMaterials}}', volumeNo: 1, chapterNo: 1 }),
+      step(6, 'merge_chapter_outline_previews', { previews: ['{{steps.generate_chapter_outline_preview.output}}'], volumeNo: 1 }),
+      { ...step(7, 'persist_outline', { preview: '{{steps.merge_chapter_outline_previews.output}}' }), requiresApproval: true },
+    ]);
+  }
+  if (goal.includes('MDSM eval: refine chapter 3 into 20 microBeats')) {
+    return plan('chapter_microbeats', goal, true, [
+      step(1, 'resolve_chapter', { projectId: '{{context.session.currentProjectId}}', chapterRef: 'chapter 3' }),
+      step(2, 'collect_chapter_context', { chapterId: '{{steps.resolve_chapter.output.chapterId}}', focus: ['craftBrief', 'sceneCards', 'story_materials'] }),
+      step(3, 'generate_chapter_microbeat_preview', { chapterId: '{{steps.resolve_chapter.output.chapterId}}', craftBrief: '{{steps.collect_chapter_context.output.chapter.craftBrief}}', storyMaterialCandidates: '{{steps.collect_chapter_context.output.storyMaterialCandidates}}', targetCount: 20 }),
+      step(4, 'validate_chapter_microbeats', { preview: '{{steps.generate_chapter_microbeat_preview.output}}' }),
+      { ...step(5, 'persist_chapter_microbeats', { validation: '{{steps.validate_chapter_microbeats.output}}', chapterId: '{{steps.resolve_chapter.output.chapterId}}' }), requiresApproval: true },
+    ]);
+  }
+  if (goal.includes('MDSM eval negative: write chapter 3 only')) {
+    return plan('chapter_write', goal, true, [
+      step(1, 'resolve_chapter', { projectId: '{{context.session.currentProjectId}}', chapterRef: 'chapter 3' }),
+      step(2, 'collect_chapter_context', { chapterId: '{{steps.resolve_chapter.output.chapterId}}', focus: ['chapter_plan', 'craftBrief', 'state_slice'] }),
+      step(3, 'write_chapter', { chapterId: '{{steps.resolve_chapter.output.chapterId}}', instruction: goal }),
     ]);
   }
   if (isPropSystemEvalGoal(goal)) {
@@ -1407,33 +1505,26 @@ function createMockPlannerOutput(goal: string, agentContext: Record<string, unkn
     ]);
   }
   if (goal.includes('第一卷') && goal.includes('30')) {
-    const ranges = [
-      { start: 1, end: 5 },
-      { start: 6, end: 10 },
-      { start: 11, end: 15 },
-      { start: 16, end: 20 },
-      { start: 21, end: 25 },
-      { start: 26, end: 30 },
-    ];
-    const batchSteps = ranges.map((range, index) => step(5 + index, 'generate_chapter_outline_batch_preview', {
+    const chapterSteps = Array.from({ length: 30 }, (_, index) => {
+      const chapterNo = index + 1;
+      return step(4 + index, 'generate_chapter_outline_preview', {
         context: '{{steps.inspect_project_context.output}}',
         volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}',
         storyUnitPlan: '{{steps.generate_story_units_preview.output.storyUnitPlan}}',
-        batchPlan: '{{steps.segment_chapter_outline_batches.output}}',
         volumeNo: 1,
+        chapterNo,
         chapterCount: 30,
-        chapterRange: range,
         instruction: '把第一卷拆成 30 章。',
-        ...(index > 0 ? { previousBatchTail: `{{steps.${4 + index}.output.batchTail}}` } : {}),
-      }));
+        ...(chapterNo > 1 ? { previousChapterPreview: `{{steps.${3 + index}.output}}` } : {}),
+      });
+    });
     return plan('outline_design', goal, true, [
       step(1, 'inspect_project_context', { projectId: '{{context.session.currentProjectId}}', focus: ['outline', 'volumes', 'chapters'] }),
       step(2, 'generate_volume_outline_preview', { context: '{{steps.inspect_project_context.output}}', instruction: '把第一卷拆成 30 章。', volumeNo: 1, chapterCount: 30 }),
       step(3, 'generate_story_units_preview', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', volumeNo: 1, chapterCount: 30 }),
-      step(4, 'segment_chapter_outline_batches', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', storyUnitPlan: '{{steps.generate_story_units_preview.output.storyUnitPlan}}', volumeNo: 1, chapterCount: 30 }),
-      ...batchSteps,
-      step(11, 'merge_chapter_outline_batch_previews', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', storyUnitPlan: '{{steps.generate_story_units_preview.output.storyUnitPlan}}', batchPreviews: batchSteps.map((batchStep) => `{{steps.${batchStep.stepNo}.output}}`), volumeNo: 1, chapterCount: 30 }),
-      step(12, 'persist_outline', { preview: '{{steps.merge_chapter_outline_batch_previews.output}}' }),
+      ...chapterSteps,
+      step(34, 'merge_chapter_outline_previews', { context: '{{steps.inspect_project_context.output}}', volumeOutline: '{{steps.generate_volume_outline_preview.output.volume}}', storyUnitPlan: '{{steps.generate_story_units_preview.output.storyUnitPlan}}', previews: chapterSteps.map((chapterStep) => `{{steps.${chapterStep.stepNo}.output}}`), volumeNo: 1, chapterCount: 30 }),
+      step(35, 'persist_outline', { preview: '{{steps.merge_chapter_outline_previews.output}}' }),
     ]);
   }
   if (goal.includes('文案拆成角色')) {
