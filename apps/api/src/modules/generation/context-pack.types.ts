@@ -1,5 +1,6 @@
 import { RetrievalBundle, RetrievalHit } from '../memory/retrieval.service';
 import { GenerationProfileSnapshot } from '../generation-profile/generation-profile.defaults';
+import type { StateSliceOutput } from './state-slice.service';
 
 export interface SceneExecutionPlan {
   id: string;
@@ -68,6 +69,7 @@ export interface ChapterContextPack {
   planningContext?: {
     sceneCards: SceneExecutionPlan[];
     plannedTimelineEvents?: PlannedTimelineEvent[];
+    stateSlice?: StateSliceOutput;
   };
   userIntent: {
     instruction?: string;

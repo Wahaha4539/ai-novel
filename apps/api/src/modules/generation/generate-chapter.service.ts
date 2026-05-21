@@ -14,6 +14,7 @@ import { ChapterRewriteCleanupResult, ChapterRewriteCleanupService } from './cha
 import { ChapterContextPack, PlannedTimelineEvent, SceneExecutionPlan } from './context-pack.types';
 import { PromptBuilderService } from './prompt-builder.service';
 import { RetrievalPlannerService } from './retrieval-planner.service';
+import { StateSliceOutput, StateSliceService } from './state-slice.service';
 
 export interface GenerateChapterInput {
   mode?: 'draft' | 'rewrite';
@@ -238,6 +239,7 @@ export class GenerateChapterService {
     private readonly validation: ValidationService,
     private readonly cacheService?: NovelCacheService,
     private readonly rewriteCleanup?: ChapterRewriteCleanupService,
+    private readonly stateSlice?: StateSliceService,
   ) {}
 
   /** 同步生成章节正文，并把生成上下文、召回结果和模型信息记录到草稿元数据。 */
@@ -345,6 +347,9 @@ export class GenerateChapterService {
     if (retrievalBundle.diagnostics.qualityStatus === 'blocked') {
       throw new BadRequestException(`召回质量不足，已阻断生成：${retrievalBundle.diagnostics.warnings.join('；')}`);
     }
+    const sceneExecutionPlans = this.buildSceneExecutionPlans(sceneCards, chapter);
+    const plannedTimelineEventPlans = this.buildPlannedTimelineEvents(plannedTimelineEvents, chapter);
+    const stateSlice = await this.collectChapterStateSlice(projectId, input, chapter, sceneExecutionPlans);
     const contextPack = this.buildContextPack({
       chapter,
       input,
@@ -355,8 +360,9 @@ export class GenerateChapterService {
       retrievalPlan: retrievalPlanResult.plan,
       plannerDiagnostics: retrievalPlanResult.diagnostics,
       generationProfile,
-      sceneCards: this.buildSceneExecutionPlans(sceneCards, chapter),
-      plannedTimelineEvents: this.buildPlannedTimelineEvents(plannedTimelineEvents, chapter),
+      sceneCards: sceneExecutionPlans,
+      plannedTimelineEvents: plannedTimelineEventPlans,
+      stateSlice,
     });
 
     const prompt = await this.promptBuilder.buildChapterPrompt({
@@ -428,7 +434,7 @@ export class GenerateChapterService {
     }
     const modelInfo = { model: llmResult.model, usage: llmResult.usage, rawPayloadSummary: llmResult.rawPayloadSummary, lengthRepair };
     const craftBriefDiagnostics = this.buildCraftBriefDiagnostics(chapter);
-    const retrievalPayload = { contextPack, generationProfile, retrievalPlan: retrievalPlanResult.plan, plannerDiagnostics: retrievalPlanResult.diagnostics, retrievalCache: retrievalBundle.cache, lorebookHits: retrievalBundle.lorebookHits, memoryHits: retrievalBundle.memoryHits, structuredHits: retrievalBundle.structuredHits, rankedHits: retrievalBundle.rankedHits, diagnostics: retrievalBundle.diagnostics, preflight, qualityGate, craftBriefDiagnostics, rewriteCleanup };
+    const retrievalPayload = { contextPack, generationProfile, retrievalPlan: retrievalPlanResult.plan, plannerDiagnostics: retrievalPlanResult.diagnostics, retrievalCache: retrievalBundle.cache, lorebookHits: retrievalBundle.lorebookHits, memoryHits: retrievalBundle.memoryHits, structuredHits: retrievalBundle.structuredHits, rankedHits: retrievalBundle.rankedHits, diagnostics: retrievalBundle.diagnostics, stateSliceDiagnostics: stateSlice?.diagnostics, preflight, qualityGate, craftBriefDiagnostics, rewriteCleanup };
 
     await input.progress?.updateProgress?.({ phase: 'persisting', phaseMessage: '正在写入章节草稿与质量报告', progressCurrent: 0, progressTotal: 1, timeoutMs: 60_000 });
     const draft = await this.prisma.$transaction(async (tx) => {
@@ -486,6 +492,67 @@ export class GenerateChapterService {
     return this.rewriteCleanup.cleanupChapter(projectId, chapterId);
   }
 
+  private async collectChapterStateSlice(
+    projectId: string,
+    input: GenerateChapterInput,
+    chapter: { id: string; chapterNo: number; craftBrief?: Prisma.JsonValue | null },
+    sceneCards: SceneExecutionPlan[],
+  ): Promise<StateSliceOutput | undefined> {
+    if (!this.stateSlice) return undefined;
+    const selectors = this.collectStateSliceSelectors(chapter.craftBrief, sceneCards);
+    return this.stateSlice.collect({
+      projectId,
+      agentRunId: input.agentRunId,
+      chapterId: chapter.id,
+      chapterNo: chapter.chapterNo,
+      participants: selectors.participants,
+      locations: selectors.locations,
+      items: selectors.items,
+      rules: selectors.rules,
+      foreshadowIds: selectors.foreshadowIds,
+    }, 'state_slice_service');
+  }
+
+  private collectStateSliceSelectors(craftBrief: Prisma.JsonValue | null | undefined, sceneCards: SceneExecutionPlan[]) {
+    const participants = new Set<string>();
+    const locations = new Set<string>();
+    const items = new Set<string>();
+    const rules = new Set<string>();
+    const foreshadowIds = new Set<string>();
+    const brief = this.asRecord(craftBrief);
+
+    for (const beat of this.asRecordArray(brief?.sceneBeats)) {
+      this.addStrings(participants, this.stringArray(beat.participants));
+      this.addString(locations, this.text(beat.location));
+    }
+    for (const beat of this.asRecordArray(brief?.microBeats)) {
+      this.addStrings(participants, this.stringArray(beat.participants));
+      this.addString(locations, this.text(beat.location));
+      this.addString(items, this.text(beat.targetObject));
+    }
+    for (const clue of this.asRecordArray(brief?.concreteClues)) {
+      this.addString(items, this.text(clue.name));
+      this.addString(items, this.text(clue.targetObject));
+      this.addStrings(foreshadowIds, this.stringArray(clue.relatedForeshadowIds));
+    }
+    const continuityState = this.asRecord(brief?.continuityState);
+    this.addStrings(items, this.stringArray(continuityState?.ownedClues));
+
+    for (const scene of sceneCards) {
+      this.addStrings(participants, scene.participants);
+      this.addString(locations, scene.locationName ?? undefined);
+      this.addStrings(foreshadowIds, scene.relatedForeshadowIds);
+    }
+
+    return {
+      participants: [...participants],
+      locations: [...locations],
+      items: [...items],
+      rules: [...rules],
+      foreshadowIds: [...foreshadowIds],
+    };
+  }
+
   /**
    * 将写作上下文显式分层：verifiedContext 可进入 Prompt，userIntent 作为本章要求进入 Prompt，retrievalDiagnostics 只进日志/元数据。
    * 这样可以防止未来 LLM Retrieval Planner 的未命中查询被误当作既有事实注入正文。
@@ -502,6 +569,7 @@ export class GenerateChapterService {
     generationProfile: GenerationProfileSnapshot;
     sceneCards?: SceneExecutionPlan[];
     plannedTimelineEvents?: PlannedTimelineEvent[];
+    stateSlice?: StateSliceOutput;
   }): ChapterContextPack {
     return {
       schemaVersion: 1,
@@ -513,6 +581,7 @@ export class GenerateChapterService {
       planningContext: {
         sceneCards: input.sceneCards ?? [],
         plannedTimelineEvents: input.plannedTimelineEvents ?? [],
+        stateSlice: input.stateSlice,
       },
       userIntent: {
         instruction: input.input.instruction?.trim() || undefined,
@@ -1197,6 +1266,14 @@ export class GenerateChapterService {
     return Array.isArray(value)
       ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean)
       : [];
+  }
+
+  private addString(target: Set<string>, value: string | undefined): void {
+    if (value) target.add(value);
+  }
+
+  private addStrings(target: Set<string>, values: string[]): void {
+    values.forEach((value) => this.addString(target, value));
   }
 
   private text(value: unknown): string | undefined {
