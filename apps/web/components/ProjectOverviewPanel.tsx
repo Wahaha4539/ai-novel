@@ -13,6 +13,9 @@ interface Props {
   onRefresh: (projectId: string, chapterId: string) => void;
 }
 
+const displayChapterCount = (project: ProjectSummary | undefined, fallback: number) =>
+  project?.stats?.plannedChapterCount ?? project?.stats?.chapterCount ?? fallback;
+
 export function ProjectOverviewPanel({
   selectedProject,
   chapters,
@@ -47,7 +50,7 @@ export function ProjectOverviewPanel({
           <div className="grid grid-cols-2 gap-3 mt-4">
             <div className="stat-card">
               <div className="stat-card__label">章节</div>
-              <div className="stat-card__value" style={{ color: 'var(--accent-cyan)' }}>{selectedProject.stats?.chapterCount ?? chapters.length}</div>
+              <div className="stat-card__value" style={{ color: 'var(--accent-cyan)' }}>{displayChapterCount(selectedProject, chapters.length)}</div>
             </div>
             <div className="stat-card">
               <div className="stat-card__label">待审核记忆</div>

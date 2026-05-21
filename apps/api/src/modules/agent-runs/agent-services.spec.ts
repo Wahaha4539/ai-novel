@@ -7621,6 +7621,52 @@ test('ProjectsService 读取默认创作定位并 upsert 保存配置', async ()
   assert.deepEqual((upserts[0].update as Record<string, unknown>).centralConflict, { protagonistGoal: '破局' });
 });
 
+test('ProjectsService reports planned chapter count separately from created chapters', async () => {
+  const countCalls: unknown[] = [];
+  const prisma = {
+    project: {
+      async findMany() {
+        return [{
+          id: 'p1',
+          title: 'Project',
+          _count: {
+            chapters: 1,
+            characters: 2,
+            lorebookEntries: 3,
+            generationJobs: 4,
+            memoryChunks: 5,
+            storyEvents: 6,
+            characterStateSnapshots: 7,
+            foreshadowTracks: 8,
+          },
+          volumes: [{ chapterCount: 50 }, { chapterCount: null }],
+        }];
+      },
+      async findUnique() {
+        return { id: 'p1', title: 'Project' };
+      },
+    },
+    chapter: { async count(args: unknown) { countCalls.push(args); return 1; } },
+    character: { async count() { return 2; } },
+    lorebookEntry: { async count() { return 3; } },
+    generationJob: { async count() { return 4; } },
+    volume: { async findMany() { return [{ chapterCount: 50 }, { chapterCount: null }]; } },
+    async $transaction(promises: Array<Promise<unknown>>) {
+      return Promise.all(promises);
+    },
+  };
+  const service = new ProjectsService(prisma as never, {} as never);
+
+  const [listed] = await service.list();
+  const detail = await service.getDetail('p1');
+
+  assert.equal(listed.stats.chapterCount, 1);
+  assert.equal(listed.stats.plannedChapterCount, 50);
+  assert.equal(detail.stats.chapterCount, 1);
+  assert.equal(detail.stats.plannedChapterCount, 50);
+  assert.equal(countCalls.length, 1);
+});
+
 test('PersistContinuityChangesTool scopes relationship update and timeline delete mutations by projectId', async () => {
   const charA = '11111111-1111-4111-8111111111111';
   const charB = '22222222-2222-4222-8222222222222';

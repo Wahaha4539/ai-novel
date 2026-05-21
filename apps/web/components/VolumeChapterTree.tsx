@@ -43,6 +43,16 @@ const VOLUME_COLORS = [
 const getVolumeColor = (index: number): string =>
   VOLUME_COLORS[index % VOLUME_COLORS.length];
 
+const positiveInt = (value: unknown): number | undefined => {
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
+};
+
+const plannedChapterCountFromVolumes = (volumes: VolumeSummary[]) => {
+  const total = volumes.reduce((sum, volume) => sum + (positiveInt(volume.chapterCount) ?? 0), 0);
+  return total > 0 ? total : undefined;
+};
+
 export function VolumeChapterTree({
   volumes,
   chapters,
@@ -76,6 +86,7 @@ export function VolumeChapterTree({
 
   const selectedCount = checkedChapterIds.size;
   const allChecked = chapters.length > 0 && selectedCount === chapters.length;
+  const plannedChapterCount = plannedChapterCountFromVolumes(volumes);
 
   useEffect(() => {
     const validChapterIds = new Set(chapters.map((chapter) => chapter.id));
@@ -145,7 +156,7 @@ export function VolumeChapterTree({
       {/* Section Header */}
       <div className="chapter-tree__header">
         <span>作品目录</span>
-        <span className="chapter-tree__count">{chapters.length}章</span>
+        <span className="chapter-tree__count">{plannedChapterCount ? `计划${plannedChapterCount}章 / 已建${chapters.length}章` : `${chapters.length}章`}</span>
       </div>
 
       {chapters.length > 0 && (
@@ -190,7 +201,8 @@ export function VolumeChapterTree({
           const volumeChapters = volumeChapterMap.get(volume.id) ?? [];
           const isCollapsed = collapsedVolumes.has(volume.id);
           const isVolumeSelected = selectedVolumeId === volume.id;
-          const chapterCount = volume._count?.chapters ?? volumeChapters.length;
+          const actualChapterCount = volume._count?.chapters ?? volumeChapters.length;
+          const chapterCount = positiveInt(volume.chapterCount) ?? actualChapterCount;
           const accentColor = getVolumeColor(index);
 
           return (

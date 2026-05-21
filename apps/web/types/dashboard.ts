@@ -11,6 +11,7 @@ export type ProjectSummary = {
   status: string;
   stats?: {
     chapterCount?: number;
+    plannedChapterCount?: number | null;
     characterCount?: number;
     memoryChunkCount?: number;
     storyEventCount?: number;

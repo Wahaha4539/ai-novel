@@ -34,13 +34,15 @@ export class ProjectsService {
             foreshadowTracks: true,
           },
         },
+        volumes: { select: { chapterCount: true } },
       },
     });
 
-    return projects.map(({ _count, ...project }) => ({
+    return projects.map(({ _count, volumes, ...project }) => ({
       ...project,
       stats: {
         chapterCount: _count.chapters,
+        plannedChapterCount: this.sumPlannedChapterCount(volumes),
         characterCount: _count.characters,
         lorebookCount: _count.lorebookEntries,
         jobCount: _count.generationJobs,
@@ -84,17 +86,19 @@ export class ProjectsService {
       throw new NotFoundException(`项目不存在：${projectId}`);
     }
 
-    const [chapterCount, characterCount, lorebookCount, jobCount] = await this.prisma.$transaction([
+    const [chapterCount, characterCount, lorebookCount, jobCount, volumes] = await this.prisma.$transaction([
       this.prisma.chapter.count({ where: { projectId } }),
       this.prisma.character.count({ where: { projectId } }),
       this.prisma.lorebookEntry.count({ where: { projectId } }),
       this.prisma.generationJob.count({ where: { projectId } }),
+      this.prisma.volume.findMany({ where: { projectId }, select: { chapterCount: true } }),
     ]);
 
     return {
       ...project,
       stats: {
         chapterCount,
+        plannedChapterCount: this.sumPlannedChapterCount(volumes),
         characterCount,
         lorebookCount,
         jobCount,
@@ -104,6 +108,14 @@ export class ProjectsService {
         modelProfileId: project.defaultModelProfileId,
       },
     };
+  }
+
+  private sumPlannedChapterCount(volumes: Array<{ chapterCount?: number | null }>) {
+    const total = volumes.reduce((sum, volume) => {
+      const count = Number(volume.chapterCount);
+      return Number.isInteger(count) && count > 0 ? sum + count : sum;
+    }, 0);
+    return total > 0 ? total : null;
   }
 
   async update(projectId: string, dto: UpdateProjectDto) {

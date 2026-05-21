@@ -15,6 +15,9 @@ interface Props {
   onToggleCheck: (id: string) => void;
 }
 
+const displayChapterCount = (project: ProjectSummary) =>
+  project.stats?.plannedChapterCount ?? project.stats?.chapterCount ?? 0;
+
 export function ProjectCard({
   project,
   isSelected,
@@ -179,7 +182,7 @@ export function ProjectCard({
 
       {/* Stats row */}
       <div className="flex gap-4 text-xs" style={{ color: 'var(--text-dim)' }}>
-        <span>📖 {project.stats?.chapterCount ?? 0} 章</span>
+        <span>📖 {displayChapterCount(project)} 章</span>
         <span>👤 {project.stats?.characterCount ?? 0} 角色</span>
         <span>🧠 {project.stats?.memoryChunkCount ?? 0} 记忆</span>
       </div>

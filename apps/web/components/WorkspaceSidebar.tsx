@@ -28,6 +28,16 @@ type ActiveView =
   | 'llm-config'
   | 'guide';
 
+const positiveInt = (value: unknown): number | undefined => {
+  const numeric = Number(value);
+  return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
+};
+
+const plannedChapterCountFromVolumes = (volumes: VolumeSummary[]) => {
+  const total = volumes.reduce((sum, volume) => sum + (positiveInt(volume.chapterCount) ?? 0), 0);
+  return total > 0 ? total : undefined;
+};
+
 interface Props {
   projects: ProjectSummary[];
   volumes: VolumeSummary[];
@@ -116,6 +126,7 @@ export function WorkspaceSidebar({
   onDeleteChapters,
 }: Props) {
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
+  const projectChapterCount = plannedChapterCountFromVolumes(volumes) ?? chapters.length;
 
   const workflowItems: NavItem[] = [
     {
@@ -203,7 +214,7 @@ export function WorkspaceSidebar({
           {selectedProject ? selectedProject.title : '选择或创建项目'}
         </span>
         <span className="workspace-project-switcher__meta">
-          {selectedProject ? `${volumes.length} 卷 / ${chapters.length} 章` : `${projects.length} 个项目`}
+          {selectedProject ? `${volumes.length} 卷 / ${projectChapterCount} 章` : `${projects.length} 个项目`}
         </span>
       </button>
 
