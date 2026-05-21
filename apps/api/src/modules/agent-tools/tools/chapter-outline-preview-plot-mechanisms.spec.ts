@@ -58,6 +58,7 @@ function createToolHarness(input: {
 }) {
   const generationPrompts: string[] = [];
   const qualityPrompts: string[] = [];
+  const generationSchemas: Array<Record<string, unknown>> = [];
   const chapterResponses = [...(input.chapterResponses ?? [{ chapter: createOutlineChapter(1), risks: [] }])];
   const qualityResponses = [...(input.qualityResponses ?? [passingQualityReview()])];
   const llm = {
@@ -67,6 +68,7 @@ function createToolHarness(input: {
         qualityPrompts.push(messages[1]?.content ?? '');
         return { data: qualityResponses.shift() ?? passingQualityReview(), result: { model: 'mock-quality' } };
       }
+      if (schema) generationSchemas.push(schema);
       generationPrompts.push(messages[1]?.content ?? '');
       return {
         data: chapterResponses.shift() ?? { chapter: createOutlineChapter(1), risks: [] },
@@ -78,7 +80,36 @@ function createToolHarness(input: {
     tool: new GenerateChapterOutlinePreviewTool(llm as never),
     generationPrompts,
     qualityPrompts,
+    generationSchemas,
   };
+}
+
+function assertStrictObjectRequiredProperties(value: unknown, path: string) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const record = value as Record<string, unknown>;
+  const properties = !Array.isArray(record.properties) && record.properties && typeof record.properties === 'object'
+    ? record.properties as Record<string, unknown>
+    : {};
+  if (record.type === 'object' && Object.keys(properties).length) {
+    const required = Array.isArray(record.required) ? new Set(record.required) : new Set();
+    for (const key of Object.keys(properties)) {
+      assert.ok(required.has(key), `${path}.required missing ${key}`);
+    }
+  }
+  for (const [key, child] of Object.entries(properties)) {
+    assertStrictObjectRequiredProperties(child, `${path}.properties.${key}`);
+  }
+  const defs = !Array.isArray(record.$defs) && record.$defs && typeof record.$defs === 'object'
+    ? record.$defs as Record<string, unknown>
+    : {};
+  for (const [key, child] of Object.entries(defs)) {
+    assertStrictObjectRequiredProperties(child, `${path}.$defs.${key}`);
+  }
+  assertStrictObjectRequiredProperties(record.items, `${path}.items`);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 function context(): ToolContext {
@@ -486,6 +517,20 @@ test('generate_chapter_outline_preview keeps old no-material path without materi
   const result = await harness.tool.run(outlineArgs(), context());
 
   assert.equal(Object.prototype.hasOwnProperty.call(result.chapter.craftBrief ?? {}, 'materialRefs'), false);
+});
+
+test('generate_chapter_outline_preview response schema keeps strict required fields in sync', async () => {
+  const harness = createToolHarness({});
+
+  await harness.tool.run(outlineArgs(), context());
+
+  const jsonSchema = asRecord(harness.generationSchemas[0]);
+  assert.equal(jsonSchema.name, 'chapter_outline_preview');
+  assertStrictObjectRequiredProperties(jsonSchema.schema, 'chapter_outline_preview.schema');
+
+  const defs = asRecord(asRecord(jsonSchema.schema).$defs);
+  const craftBrief = asRecord(defs.craftBrief);
+  assert.ok((craftBrief.required as unknown[]).includes('materialRefs'));
 });
 
 test('generate_chapter_outline_preview rejects explicit material mode without candidates', async () => {
