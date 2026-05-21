@@ -227,6 +227,7 @@ function createRegistryWithSelectTool(): ToolRegistryService {
     'persist_deconstruction_note',
     'generate_story_material_preview',
     'validate_story_material',
+    'persist_story_material',
     'build_import_brief',
     'build_import_preview',
     'generate_import_project_profile_preview',

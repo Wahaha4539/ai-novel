@@ -44,6 +44,7 @@ import { PersistVolumeOutlineTool } from './tools/persist-volume-outline.tool';
 import { PersistVolumeCharacterCandidatesTool } from './tools/persist-volume-character-candidates.tool';
 import { PersistProjectAssetsTool } from './tools/persist-project-assets.tool';
 import { PersistStoryBibleTool } from './tools/persist-story-bible.tool';
+import { PersistStoryMaterialTool } from './tools/persist-story-material.tool';
 import { PersistTimelineEventsTool } from './tools/persist-timeline-events.tool';
 import { PersistWorldbuildingTool } from './tools/persist-worldbuilding.tool';
 import { PlotConsistencyCheckTool } from './tools/plot-consistency-check.tool';
@@ -156,6 +157,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly persistDeconstructionNoteTool: PersistDeconstructionNoteTool,
     private readonly generateStoryMaterialPreviewTool: GenerateStoryMaterialPreviewTool,
     private readonly validateStoryMaterialTool: ValidateStoryMaterialTool,
+    private readonly persistStoryMaterialTool: PersistStoryMaterialTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -246,6 +248,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.persistDeconstructionNoteTool);
     this.register(this.generateStoryMaterialPreviewTool);
     this.register(this.validateStoryMaterialTool);
+    this.register(this.persistStoryMaterialTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);
