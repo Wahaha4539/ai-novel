@@ -4,6 +4,8 @@ import {
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
   buildStoryMaterialPayload,
+  comparableWorkToForm,
+  marketSnapshotToForm,
   parseCsvList,
   parseJsonObject,
 } from './marketStoryMaterialPanelModel';
@@ -50,6 +52,33 @@ test('market and comparable payloads write manual sourceTrace instead of crawler
   assert.equal(snapshot.sourceTrace?.sourceType, 'market_observation');
   assert.equal(work.sourceTrace?.sourceType, 'comparable_work_metadata');
   assert.equal(work.marketSnapshotId, 'snapshot-a');
+});
+
+test('market and comparable rows can be edited through stable form snapshots', () => {
+  assert.deepEqual(marketSnapshotToForm({
+    platformTarget: '起点',
+    genreTags: ['玄幻', '升级'],
+    queryScope: { wordCountRange: '80-150万' },
+    summary: '高压升级。',
+    status: 'active',
+  }), {
+    platformTarget: '起点',
+    genreTagsText: '玄幻, 升级',
+    queryScopeText: '{\n  "wordCountRange": "80-150万"\n}',
+    summary: '高压升级。',
+    status: 'active',
+  });
+  assert.equal(comparableWorkToForm({
+    marketSnapshotId: 'snapshot-a',
+    title: '参考作品',
+    authorName: null,
+    platform: '起点',
+    genreTags: ['玄幻'],
+    wordCountRange: '100万',
+    heatSignals: { rank: 8 },
+    userNotes: '只记录元信息。',
+    status: 'active',
+  }).marketSnapshotId, 'snapshot-a');
 });
 
 test('deconstruction note payload keeps user note separate from extracted signals', () => {

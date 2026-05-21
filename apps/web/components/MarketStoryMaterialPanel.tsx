@@ -6,7 +6,9 @@ import {
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
   buildStoryMaterialPayload,
+  comparableWorkToForm,
   formatJson,
+  marketSnapshotToForm,
 } from '../lib/marketStoryMaterialPanelModel';
 
 type TabId = 'market' | 'notes' | 'materials';
@@ -71,6 +73,9 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
   const [workForm, setWorkForm] = useState(INITIAL_WORK_FORM);
   const [noteForm, setNoteForm] = useState(INITIAL_NOTE_FORM);
   const [materialForm, setMaterialForm] = useState(INITIAL_MATERIAL_FORM);
+  const [selectedMarketSnapshotId, setSelectedMarketSnapshotId] = useState('');
+  const [editingMarketSnapshotId, setEditingMarketSnapshotId] = useState('');
+  const [editingComparableWorkId, setEditingComparableWorkId] = useState('');
   const [localError, setLocalError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -89,8 +94,21 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
   }, [selectedProjectId]);
 
   const workById = useMemo(() => new Map(actions.comparableWorks.items.map((work) => [work.id, work])), [actions.comparableWorks.items]);
-  const snapshotById = useMemo(() => new Map(actions.marketSnapshots.items.map((snapshot) => [snapshot.id, snapshot])), [actions.marketSnapshots.items]);
   const noteById = useMemo(() => new Map(actions.deconstructionNotes.items.map((note) => [note.id, note])), [actions.deconstructionNotes.items]);
+  const selectedMarketSnapshot = useMemo(
+    () => actions.marketSnapshots.items.find((snapshot) => snapshot.id === selectedMarketSnapshotId) ?? actions.marketSnapshots.items[0],
+    [actions.marketSnapshots.items, selectedMarketSnapshotId],
+  );
+  const selectedSnapshotWorks = useMemo(
+    () => selectedMarketSnapshot ? actions.comparableWorks.items.filter((work) => work.marketSnapshotId === selectedMarketSnapshot.id) : [],
+    [actions.comparableWorks.items, selectedMarketSnapshot],
+  );
+
+  useEffect(() => {
+    if (!selectedMarketSnapshotId && actions.marketSnapshots.items[0]) {
+      setSelectedMarketSnapshotId(actions.marketSnapshots.items[0].id);
+    }
+  }, [actions.marketSnapshots.items, selectedMarketSnapshotId]);
 
   const visibleSnapshots = useMemo(() => filterRows(actions.marketSnapshots.items, searchText, (item) => [
     item.platformTarget,
@@ -128,11 +146,18 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
   const handleCreateMarketSnapshot = async () => {
     clearMessages();
     try {
-      const ok = await actions.marketSnapshots.create(buildMarketSnapshotPayload(marketForm));
+      const payload = buildMarketSnapshotPayload(marketForm);
+      const ok = editingMarketSnapshotId
+        ? await actions.marketSnapshots.update(editingMarketSnapshotId, payload)
+        : await actions.marketSnapshots.create(payload);
       if (!ok) return;
       setMarketForm(INITIAL_MARKET_FORM);
       await actions.marketSnapshots.load();
-      setSuccessMessage('市场观察已保存。');
+      if (editingMarketSnapshotId) {
+        setSelectedMarketSnapshotId(editingMarketSnapshotId);
+      }
+      setEditingMarketSnapshotId('');
+      setSuccessMessage(editingMarketSnapshotId ? '市场观察已更新。' : '市场观察已保存。');
     } catch (formError) {
       setLocalError(formError instanceof Error ? formError.message : '市场观察表单错误。');
     }
@@ -141,11 +166,15 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
   const handleCreateComparableWork = async () => {
     clearMessages();
     try {
-      const ok = await actions.comparableWorks.create(buildComparableWorkPayload(workForm));
+      const payload = buildComparableWorkPayload(workForm);
+      const ok = editingComparableWorkId
+        ? await actions.comparableWorks.update(editingComparableWorkId, payload)
+        : await actions.comparableWorks.create(payload);
       if (!ok) return;
       setWorkForm(INITIAL_WORK_FORM);
       await actions.comparableWorks.load();
-      setSuccessMessage('竞品元信息已保存。');
+      setEditingComparableWorkId('');
+      setSuccessMessage(editingComparableWorkId ? '竞品元信息已更新。' : '竞品元信息已保存。');
     } catch (formError) {
       setLocalError(formError instanceof Error ? formError.message : '竞品元信息表单错误。');
     }
@@ -248,6 +277,33 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
             setWorkForm={setWorkForm}
             onCreateMarketSnapshot={handleCreateMarketSnapshot}
             onCreateComparableWork={handleCreateComparableWork}
+            selectedSnapshot={selectedMarketSnapshot}
+            selectedSnapshotWorks={selectedSnapshotWorks}
+            editingMarketSnapshotId={editingMarketSnapshotId}
+            editingComparableWorkId={editingComparableWorkId}
+            onSelectSnapshot={(snapshot) => setSelectedMarketSnapshotId(snapshot.id)}
+            onEditSnapshot={(snapshot) => {
+              clearMessages();
+              setActiveTab('market');
+              setEditingMarketSnapshotId(snapshot.id);
+              setMarketForm(marketSnapshotToForm(snapshot));
+              setSelectedMarketSnapshotId(snapshot.id);
+            }}
+            onCancelEditSnapshot={() => {
+              setEditingMarketSnapshotId('');
+              setMarketForm(INITIAL_MARKET_FORM);
+            }}
+            onEditWork={(work) => {
+              clearMessages();
+              setActiveTab('market');
+              setEditingComparableWorkId(work.id);
+              setWorkForm(comparableWorkToForm(work));
+              if (work.marketSnapshotId) setSelectedMarketSnapshotId(work.marketSnapshotId);
+            }}
+            onCancelEditWork={() => {
+              setEditingComparableWorkId('');
+              setWorkForm(INITIAL_WORK_FORM);
+            }}
             onArchiveSnapshot={async (id) => {
               clearMessages();
               const ok = await actions.marketSnapshots.archive(id);
@@ -317,6 +373,15 @@ function MarketTab({
   setWorkForm,
   onCreateMarketSnapshot,
   onCreateComparableWork,
+  selectedSnapshot,
+  selectedSnapshotWorks,
+  editingMarketSnapshotId,
+  editingComparableWorkId,
+  onSelectSnapshot,
+  onEditSnapshot,
+  onCancelEditSnapshot,
+  onEditWork,
+  onCancelEditWork,
   onArchiveSnapshot,
   onArchiveWork,
   loading,
@@ -329,6 +394,15 @@ function MarketTab({
   setWorkForm: React.Dispatch<React.SetStateAction<typeof INITIAL_WORK_FORM>>;
   onCreateMarketSnapshot: () => void;
   onCreateComparableWork: () => void;
+  selectedSnapshot?: MarketSnapshot;
+  selectedSnapshotWorks: ComparableWork[];
+  editingMarketSnapshotId: string;
+  editingComparableWorkId: string;
+  onSelectSnapshot: (snapshot: MarketSnapshot) => void;
+  onEditSnapshot: (snapshot: MarketSnapshot) => void;
+  onCancelEditSnapshot: () => void;
+  onEditWork: (work: ComparableWork) => void;
+  onCancelEditWork: () => void;
   onArchiveSnapshot: (id: string) => void | Promise<void>;
   onArchiveWork: (id: string) => void | Promise<void>;
   loading: boolean;
@@ -336,7 +410,7 @@ function MarketTab({
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.95fr) minmax(24rem, 1.25fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">录入市场观察</h2>
+        <h2 className="text-base font-bold text-heading">{editingMarketSnapshotId ? '编辑市场观察' : '录入市场观察'}</h2>
         <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>保存平台、题材、字数范围和观察摘要，不保存榜单页面或正文。</p>
         <div className="mt-4 space-y-3">
           <Field label="平台目标">
@@ -351,11 +425,14 @@ function MarketTab({
           <Field label="观察摘要">
             <textarea className="input-field" value={marketForm.summary} onChange={(event) => setMarketForm((current) => ({ ...current, summary: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
           </Field>
-          <button className="btn" onClick={onCreateMarketSnapshot} disabled={loading}>保存市场观察</button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={onCreateMarketSnapshot} disabled={loading}>{editingMarketSnapshotId ? '更新市场观察' : '保存市场观察'}</button>
+            {editingMarketSnapshotId ? <button type="button" className="btn-secondary" onClick={onCancelEditSnapshot} disabled={loading}>取消编辑</button> : null}
+          </div>
         </div>
 
         <div className="mt-5" style={{ borderTop: '1px solid var(--border-dim)', paddingTop: '1rem' }}>
-          <h2 className="text-base font-bold text-heading">录入竞品元信息</h2>
+          <h2 className="text-base font-bold text-heading">{editingComparableWorkId ? '编辑竞品元信息' : '录入竞品元信息'}</h2>
           <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>只记录书名、公开元信息和用户笔记。</p>
           <div className="mt-4 space-y-3">
             <Field label="挂载市场观察">
@@ -391,19 +468,30 @@ function MarketTab({
             <Field label="用户笔记">
               <textarea className="input-field" value={workForm.userNotes} onChange={(event) => setWorkForm((current) => ({ ...current, userNotes: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
             </Field>
-            <button className="btn" onClick={onCreateComparableWork} disabled={loading}>保存竞品元信息</button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn" onClick={onCreateComparableWork} disabled={loading}>{editingComparableWorkId ? '更新竞品元信息' : '保存竞品元信息'}</button>
+              {editingComparableWorkId ? <button type="button" className="btn-secondary" onClick={onCancelEditWork} disabled={loading}>取消编辑</button> : null}
+            </div>
           </div>
         </div>
       </section>
 
       <section className="grid" style={{ gap: '1rem' }}>
+        <MarketSnapshotDetail snapshot={selectedSnapshot} works={selectedSnapshotWorks} onEditSnapshot={onEditSnapshot} onEditWork={onEditWork} />
         <ResourceList
           title="市场观察"
           count={snapshots.length}
           emptyText="暂无市场观察"
           rows={snapshots}
           render={(snapshot) => (
-            <ResourceCard key={snapshot.id} title={snapshot.platformTarget} status={snapshot.status} onArchive={snapshot.status !== 'archived' ? () => onArchiveSnapshot(snapshot.id) : undefined}>
+            <ResourceCard
+              key={snapshot.id}
+              title={snapshot.platformTarget}
+              status={snapshot.status}
+              onSelect={() => onSelectSnapshot(snapshot)}
+              onEdit={() => onEditSnapshot(snapshot)}
+              onArchive={snapshot.status !== 'archived' ? () => onArchiveSnapshot(snapshot.id) : undefined}
+            >
               <ChipRow values={asStringArray(snapshot.genreTags)} />
               {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{snapshot.summary}</p> : null}
               <JsonBlock title="观察条件" value={snapshot.queryScope} />
@@ -416,8 +504,14 @@ function MarketTab({
           emptyText="暂无竞品元信息"
           rows={works}
           render={(work) => (
-            <ResourceCard key={work.id} title={work.title} status={work.status} onArchive={work.status !== 'archived' ? () => onArchiveWork(work.id) : undefined}>
-              <ChipRow values={[work.platform, work.wordCountRange, ...asStringArray(work.genreTags)].filter((item): item is string => Boolean(item))} />
+            <ResourceCard
+              key={work.id}
+              title={work.title}
+              status={work.status}
+              onEdit={() => onEditWork(work)}
+              onArchive={work.status !== 'archived' ? () => onArchiveWork(work.id) : undefined}
+            >
+              <ChipRow values={[work.platform, work.wordCountRange, work.marketSnapshotId ? '已挂载市场观察' : undefined, ...asStringArray(work.genreTags)].filter((item): item is string => Boolean(item))} />
               {work.userNotes ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{work.userNotes}</p> : null}
               <JsonBlock title="热度信号" value={work.heatSignals} />
             </ResourceCard>
@@ -425,6 +519,67 @@ function MarketTab({
         />
       </section>
     </div>
+  );
+}
+
+function MarketSnapshotDetail({
+  snapshot,
+  works,
+  onEditSnapshot,
+  onEditWork,
+}: {
+  snapshot?: MarketSnapshot;
+  works: ComparableWork[];
+  onEditSnapshot: (snapshot: MarketSnapshot) => void;
+  onEditWork: (work: ComparableWork) => void;
+}) {
+  if (!snapshot) {
+    return (
+      <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
+        <h2 className="text-base font-bold text-heading">市场观察详情</h2>
+        <p className="text-sm mt-2" style={{ color: 'var(--text-dim)' }}>暂无可查看的市场观察。</p>
+      </section>
+    );
+  }
+  return (
+    <section className="panel p-4" style={{ borderRadius: '0.5rem', borderColor: 'rgba(56,189,248,0.28)' }}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-heading">市场观察详情</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>竞品元信息可以挂在这次观察下，用来保持同一组市场信号的来源关系。</p>
+        </div>
+        <button type="button" className="btn-secondary" onClick={() => onEditSnapshot(snapshot)} style={{ fontSize: '0.7rem' }}>编辑观察</button>
+      </div>
+      <div className="mt-3" style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', padding: '0.85rem', background: 'var(--bg-card)' }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-sm" style={{ color: 'var(--text-main)' }}>{snapshot.platformTarget}</strong>
+          <ChipRow values={asStringArray(snapshot.genreTags)} />
+          <span className="badge" style={{ fontSize: '0.62rem' }}>{snapshot.status}</span>
+        </div>
+        {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.6 }}>{snapshot.summary}</p> : null}
+        <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
+          <JsonBlock title="观察条件" value={snapshot.queryScope} />
+          <JsonBlock title="sourceTrace" value={snapshot.sourceTrace} />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-heading">挂载竞品元信息</h3>
+          <span className="badge" style={{ fontSize: '0.62rem' }}>{works.length} 本</span>
+        </div>
+        <div className="mt-2 grid" style={{ gap: '0.55rem' }}>
+          {works.length ? works.map((work) => (
+            <div key={work.id} className="flex items-start justify-between gap-3" style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
+              <div>
+                <div className="text-xs font-bold" style={{ color: 'var(--text-main)' }}>{work.title}</div>
+                <div className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>{[work.platform, work.wordCountRange].filter(Boolean).join(' · ') || '未补平台/字数'}</div>
+              </div>
+              <button type="button" className="btn-secondary" onClick={() => onEditWork(work)} style={{ fontSize: '0.68rem', padding: '0.28rem 0.5rem' }}>编辑</button>
+            </div>
+          )) : <div className="text-xs" style={{ color: 'var(--text-dim)' }}>还没有竞品元信息挂在这次观察下。</div>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -602,13 +757,29 @@ function ResourceList<T>({ title, count, emptyText, rows, render }: { title: str
   );
 }
 
-function ResourceCard({ title, status, children, onArchive }: { title: string; status: string; children: React.ReactNode; onArchive?: () => void | Promise<void> }) {
+function ResourceCard({
+  title,
+  status,
+  children,
+  onSelect,
+  onEdit,
+  onArchive,
+}: {
+  title: string;
+  status: string;
+  children: React.ReactNode;
+  onSelect?: () => void | Promise<void>;
+  onEdit?: () => void | Promise<void>;
+  onArchive?: () => void | Promise<void>;
+}) {
   return (
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', background: 'var(--bg-card)', padding: '0.9rem' }}>
       <div className="flex items-start justify-between gap-3">
         <strong className="text-sm" style={{ color: 'var(--text-main)', lineHeight: 1.35 }}>{title}</strong>
         <div className="flex items-center gap-2">
           <span className="badge" style={{ fontSize: '0.62rem' }}>{status}</span>
+          {onSelect ? <button type="button" className="btn-secondary" onClick={onSelect} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>详情</button> : null}
+          {onEdit ? <button type="button" className="btn-secondary" onClick={onEdit} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>编辑</button> : null}
           {onArchive ? <button type="button" className="btn-secondary" onClick={onArchive} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>归档</button> : null}
         </div>
       </div>

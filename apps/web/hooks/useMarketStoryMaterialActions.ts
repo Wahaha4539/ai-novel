@@ -67,7 +67,23 @@ function useResource<TItem, TForm>(projectId: string, resourcePath: string, load
     }
   }, [archiveErrorText, itemPath, projectId]);
 
-  return { items, loading, formLoading, error, setError, load, create, archive };
+  const update = useCallback(async (id: string, payload: Partial<TForm>) => {
+    if (!projectId) return false;
+
+    setFormLoading(true);
+    setError('');
+    try {
+      await apiFetch<TItem>(itemPath(id), { method: 'PATCH', body: JSON.stringify(payload) });
+      return true;
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : saveErrorText);
+      return false;
+    } finally {
+      setFormLoading(false);
+    }
+  }, [itemPath, projectId, saveErrorText]);
+
+  return { items, loading, formLoading, error, setError, load, create, update, archive };
 }
 
 export function useMarketStoryMaterialActions(projectId: string) {

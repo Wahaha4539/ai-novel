@@ -189,3 +189,49 @@ export function buildStoryMaterialPayload(input: {
 export function formatJson(value: unknown) {
   return JSON.stringify(value ?? {}, null, 2);
 }
+
+export function formatCsvList(value: unknown): string {
+  return Array.isArray(value)
+    ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean).join(', ')
+    : '';
+}
+
+export function marketSnapshotToForm(snapshot: {
+  platformTarget?: string | null;
+  genreTags?: unknown;
+  queryScope?: unknown;
+  summary?: string | null;
+  status?: string | null;
+}) {
+  return {
+    platformTarget: snapshot.platformTarget ?? '',
+    genreTagsText: formatCsvList(snapshot.genreTags),
+    queryScopeText: formatJson(snapshot.queryScope ?? {}),
+    summary: snapshot.summary ?? '',
+    status: snapshot.status ?? 'active',
+  };
+}
+
+export function comparableWorkToForm(work: {
+  marketSnapshotId?: string | null;
+  title?: string | null;
+  authorName?: string | null;
+  platform?: string | null;
+  genreTags?: unknown;
+  wordCountRange?: string | null;
+  heatSignals?: unknown;
+  userNotes?: string | null;
+  status?: string | null;
+}) {
+  return {
+    marketSnapshotId: work.marketSnapshotId ?? '',
+    title: work.title ?? '',
+    authorName: work.authorName ?? '',
+    platform: work.platform ?? '',
+    genreTagsText: formatCsvList(work.genreTags),
+    wordCountRange: work.wordCountRange ?? '',
+    heatSignalsText: formatJson(work.heatSignals ?? {}),
+    userNotes: work.userNotes ?? '',
+    status: work.status ?? 'active',
+  };
+}
