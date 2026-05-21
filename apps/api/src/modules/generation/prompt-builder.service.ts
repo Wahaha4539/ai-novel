@@ -85,6 +85,7 @@ export class PromptBuilderService {
     ].join('\n\n');
     const verifiedTimelineHits = context.contextPack.verifiedContext.structuredHits.filter((hit) => hit.sourceType === 'timeline_event');
     const plannedTimelineEvents = context.contextPack.planningContext?.plannedTimelineEvents ?? [];
+    const craftBriefDiagnostics = this.extractCraftBriefDiagnostics(context.chapter.craftBrief);
 
     return {
       system,
@@ -108,6 +109,10 @@ export class PromptBuilderService {
         foreshadowCount: context.plannedForeshadows.length,
         sceneCardCount: context.contextPack.planningContext?.sceneCards.length ?? 0,
         sceneCardSourceTrace: context.contextPack.planningContext?.sceneCards.map((scene) => scene.sourceTrace) ?? [],
+        microBeatCount: craftBriefDiagnostics.microBeatCount,
+        microBeatSourceTrace: craftBriefDiagnostics.microBeatSourceTrace,
+        materialRefCount: craftBriefDiagnostics.materialRefs.length,
+        materialRefs: craftBriefDiagnostics.materialRefs,
         hasVolume: Boolean(context.volume),
         hasStyleProfile: Boolean(context.styleProfile),
         hasCraftBrief: this.hasRecordContent(context.chapter.craftBrief),
@@ -166,9 +171,12 @@ export class PromptBuilderService {
       `- 后端会统计正文实际字数；超过 ${hardMax} 字视为失控扩写，会被拒绝并要求重写。`,
       `- 结构配额：正文只写 3 个主场景；每个主场景约 ${sceneBudgetMin}-${sceneBudgetMax} 字，必要收束不超过 ${closingBudgetMax} 字。`,
       '- 如执行卡或场景卡超过 3 个节点，请合并相邻小节点，不要一张卡扩成一整场。',
+      this.asRecordArray(this.asRecord(data.chapter.craftBrief)?.microBeats).length
+        ? `- 本章已有 ${this.asRecordArray(this.asRecord(data.chapter.craftBrief)?.microBeats).length} 个 microBeats；按情节点密度分配段落推进，优先完成每个节点的动作、阻力、结果和状态变化，不要额外扩写无关场景。`
+        : '',
       '- 每个场景只写完成本章执行卡所需的行动、阻力、转折和结果；不要扩写背景、世界观解释、回忆或旁支对话。',
       '- 写满第三个核心结果后立即收束到本章不可逆后果和下一章钩子；不要为了气氛继续加场、复盘或人物长谈。',
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
 
   private buildNaturalProseSection(): string {
@@ -239,6 +247,8 @@ export class PromptBuilderService {
           const laterUse = this.text(item.laterUse);
           return `- ${name || '未命名线索'}${sensoryDetail ? `：${sensoryDetail}` : ''}${laterUse ? `；后续用途：${laterUse}` : ''}`;
         });
+      const microBeats = this.asRecordArray(brief.microBeats).map((item, index) => this.formatMicroBeat(item, index));
+      const materialRefs = this.asRecordArray(brief.materialRefs).map((item, index) => this.formatMaterialRef(item, index));
       return [
         '【本章执行卡】',
         '来源：Chapter.craftBrief（结构化字段）。本区块是正文执行契约，优先级高于普通大纲摘要。',
@@ -267,6 +277,10 @@ export class PromptBuilderService {
         this.text(brief.entryState) ? `入场状态：${this.text(brief.entryState)}` : '',
         sceneBeats.length ? ['场景链：', ...sceneBeats].join('\n') : '',
         this.stringArray(brief.actionBeats).length ? ['行动链：', ...this.stringArray(brief.actionBeats).map((item, index) => `${index + 1}. ${item}`)].join('\n') : '',
+        microBeats.length
+          ? ['microBeats 情节点树：', '说明：microBeats 是本章正文执行顺序，不是已经发生的事实；写作时逐点落实可见行动、阻力、即时结果和状态变化。', ...microBeats].join('\n')
+          : '',
+        materialRefs.length ? ['故事素材引用：', ...materialRefs].join('\n') : '',
         clues.length ? ['物证/线索：', ...clues].join('\n') : '',
         this.text(brief.dialogueSubtext) ? `对话潜台词：${this.text(brief.dialogueSubtext)}` : '',
         this.text(brief.characterShift) ? `人物变化：${this.text(brief.characterShift)}` : '',
@@ -473,6 +487,42 @@ export class PromptBuilderService {
     return [`- [${traceParts}] ${event.title}`, ...fields.map((field) => `  ${field}`)].join('\n');
   }
 
+  private formatMicroBeat(item: Record<string, unknown>, index: number): string {
+    const participants = this.stringArray(item.participants).join('、');
+    const stateDelta = this.formatStateDelta(item.stateDelta);
+    return [
+      `${this.text(item.beatNo) || String(index + 1)}. ${this.text(item.proseFunction) ? `功能=${this.text(item.proseFunction)}｜` : ''}${participants ? `人物：${participants}` : '人物：未写'}`,
+      `   可见行动：${this.text(item.visibleAction) || '未写'}`,
+      this.text(item.targetObject) ? `   对象：${this.text(item.targetObject)}` : '',
+      this.text(item.location) ? `   地点：${this.text(item.location)}` : '',
+      `   阻力：${this.text(item.obstacle) || '未写'}`,
+      `   即时结果：${this.text(item.immediateResult) || '未写'}`,
+      stateDelta ? `   状态变化：${stateDelta}` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  private formatMaterialRef(item: Record<string, unknown>, index: number): string {
+    const label = this.text(item.storyMaterialId) || `material-${index + 1}`;
+    const parts = [
+      this.text(item.materialType) ? `type=${this.text(item.materialType)}` : '',
+      this.text(item.role) ? `role=${this.text(item.role)}` : '',
+      this.text(item.usage) ? `usage=${this.text(item.usage)}` : '',
+    ].filter(Boolean).join('｜');
+    return `- ${label}${parts ? `｜${parts}` : ''}`;
+  }
+
+  private formatStateDelta(value: unknown): string | undefined {
+    const record = this.asRecord(value);
+    if (!record) return undefined;
+    const parts = ['information', 'relationship', 'resource', 'risk', 'position']
+      .map((field) => {
+        const values = this.stringArray(record[field]);
+        return values.length ? `${field}=${values.join('；')}` : '';
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join('｜') : undefined;
+  }
+
   private structuredHitsByType(data: ChapterPromptContext, sourceType: RetrievalHit['sourceType']): RetrievalHit[] {
     return data.contextPack.verifiedContext.structuredHits.filter((hit) => hit.sourceType === sourceType);
   }
@@ -547,6 +597,16 @@ export class PromptBuilderService {
     if (!record || Object.keys(record).length === 0) return undefined;
     const text = JSON.stringify(record);
     return this.compactText(text, limit);
+  }
+
+  private extractCraftBriefDiagnostics(value: unknown): { microBeatCount: number; materialRefs: unknown[]; microBeatSourceTrace?: unknown } {
+    const brief = this.asRecord(value);
+    if (!brief) return { microBeatCount: 0, materialRefs: [] };
+    return {
+      microBeatCount: this.asRecordArray(brief.microBeats).length,
+      materialRefs: this.asRecordArray(brief.materialRefs),
+      microBeatSourceTrace: brief.microBeatSourceTrace,
+    };
   }
 
   private compactText(value: string, limit: number): string {

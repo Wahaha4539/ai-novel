@@ -132,6 +132,22 @@ export interface SceneCardCoverageResult {
   }>;
 }
 
+export interface MicroBeatCoverageResult {
+  warnings: string[];
+  checked: Array<{
+    beatNo: number;
+    participants: string[];
+    fields: Array<{ field: string; value: string }>;
+    stateDeltaTerms: string[];
+  }>;
+  missing: Array<{
+    beatNo: number;
+    participants: string[];
+    missingFields: Array<{ field: string; value: string }>;
+    stateDeltaTerms: string[];
+  }>;
+}
+
 export interface GeneratedDraftQualityGateResult {
   valid: boolean;
   blocked: boolean;
@@ -139,6 +155,7 @@ export interface GeneratedDraftQualityGateResult {
   blockers: string[];
   warnings: string[];
   executionCardCoverage?: ExecutionCardCoverageResult;
+  microBeatCoverage?: MicroBeatCoverageResult;
   sceneCardCoverage?: SceneCardCoverageResult;
   metrics: {
     actualWordCount: number;
@@ -155,6 +172,8 @@ export interface GeneratedDraftQualityGateResult {
     simileCount: number;
     ornamentalParagraphCount: number;
     hasScenicOpeningRisk: boolean;
+    microBeatCount: number;
+    microBeatCoveredCount: number;
   };
 }
 
@@ -408,7 +427,8 @@ export class GenerateChapterService {
       throw new BadRequestException(`生成后质量门禁未通过：${qualityGate.blockers.join('；')}`);
     }
     const modelInfo = { model: llmResult.model, usage: llmResult.usage, rawPayloadSummary: llmResult.rawPayloadSummary, lengthRepair };
-    const retrievalPayload = { contextPack, generationProfile, retrievalPlan: retrievalPlanResult.plan, plannerDiagnostics: retrievalPlanResult.diagnostics, retrievalCache: retrievalBundle.cache, lorebookHits: retrievalBundle.lorebookHits, memoryHits: retrievalBundle.memoryHits, structuredHits: retrievalBundle.structuredHits, rankedHits: retrievalBundle.rankedHits, diagnostics: retrievalBundle.diagnostics, preflight, qualityGate, rewriteCleanup };
+    const craftBriefDiagnostics = this.buildCraftBriefDiagnostics(chapter);
+    const retrievalPayload = { contextPack, generationProfile, retrievalPlan: retrievalPlanResult.plan, plannerDiagnostics: retrievalPlanResult.diagnostics, retrievalCache: retrievalBundle.cache, lorebookHits: retrievalBundle.lorebookHits, memoryHits: retrievalBundle.memoryHits, structuredHits: retrievalBundle.structuredHits, rankedHits: retrievalBundle.rankedHits, diagnostics: retrievalBundle.diagnostics, preflight, qualityGate, craftBriefDiagnostics, rewriteCleanup };
 
     await input.progress?.updateProgress?.({ phase: 'persisting', phaseMessage: '正在写入章节草稿与质量报告', progressCurrent: 0, progressTotal: 1, timeoutMs: 60_000 });
     const draft = await this.prisma.$transaction(async (tx) => {
@@ -708,6 +728,10 @@ export class GenerateChapterService {
     if (executionCardCoverage?.warnings.length) {
       warnings.push(...executionCardCoverage.warnings);
     }
+    const microBeatCoverage = chapter ? this.assessMicroBeatCoverage(content, chapter) : undefined;
+    if (microBeatCoverage?.warnings.length) {
+      warnings.push(...microBeatCoverage.warnings);
+    }
     const sceneCardCoverage = sceneCards.length ? this.assessSceneCardCoverage(content, sceneCards) : undefined;
     if (sceneCardCoverage?.warnings.length) {
       warnings.push(...sceneCardCoverage.warnings);
@@ -722,6 +746,7 @@ export class GenerateChapterService {
       blockers,
       warnings,
       ...(executionCardCoverage && { executionCardCoverage }),
+      ...(microBeatCoverage && { microBeatCoverage }),
       ...(sceneCardCoverage && { sceneCardCoverage }),
       metrics: {
         actualWordCount,
@@ -738,6 +763,8 @@ export class GenerateChapterService {
         simileCount: aiTaste.simileCount,
         ornamentalParagraphCount: aiTaste.ornamentalParagraphCount,
         hasScenicOpeningRisk: aiTaste.hasScenicOpeningRisk,
+        microBeatCount: microBeatCoverage?.checked.length ?? 0,
+        microBeatCoveredCount: microBeatCoverage ? microBeatCoverage.checked.length - microBeatCoverage.missing.length : 0,
       },
     };
   }
@@ -999,6 +1026,52 @@ export class GenerateChapterService {
     };
   }
 
+  private assessMicroBeatCoverage(content: string, chapter: { outline: string | null; craftBrief?: Prisma.JsonValue | null }): MicroBeatCoverageResult | undefined {
+    const brief = this.asRecord(chapter.craftBrief);
+    const microBeats = this.asRecordArray(brief?.microBeats)
+      .map((beat, index) => this.microBeatCoverageFields(beat, index))
+      .filter((beat) => beat.fields.length > 0 || beat.stateDeltaTerms.length > 0);
+    if (!microBeats.length) return undefined;
+
+    const missing = microBeats
+      .map((beat) => ({
+        beatNo: beat.beatNo,
+        participants: beat.participants,
+        missingFields: beat.fields.filter((field) => !this.hasMeaningfulCoverage(content, field.value)),
+        stateDeltaTerms: beat.stateDeltaTerms.filter((term) => !this.hasMeaningfulCoverage(content, term)),
+      }))
+      .filter((beat) => beat.missingFields.length === microBeats.find((item) => item.beatNo === beat.beatNo)?.fields.length && beat.stateDeltaTerms.length > 0);
+
+    const warnings = missing.length
+      ? [`microBeat coverage warning: ${missing.length} planned beat(s) have no visible action/result/state coverage: ${missing.map((beat) => `beat ${beat.beatNo}`).join('; ')}`]
+      : [];
+
+    return { warnings, checked: microBeats, missing };
+  }
+
+  private microBeatCoverageFields(beat: Record<string, unknown>, index: number): MicroBeatCoverageResult['checked'][number] {
+    const beatNo = Number(beat.beatNo);
+    const fields = [
+      { field: 'visibleAction', value: this.text(beat.visibleAction) },
+      { field: 'immediateResult', value: this.text(beat.immediateResult) },
+      { field: 'obstacle', value: this.text(beat.obstacle) },
+    ]
+      .filter((item): item is { field: string; value: string } => Boolean(item.value))
+      .slice(0, 4);
+    return {
+      beatNo: Number.isInteger(beatNo) && beatNo > 0 ? beatNo : index + 1,
+      participants: this.stringArray(beat.participants),
+      fields,
+      stateDeltaTerms: this.microBeatStateDeltaTerms(beat.stateDelta).slice(0, 8),
+    };
+  }
+
+  private microBeatStateDeltaTerms(value: unknown): string[] {
+    const record = this.asRecord(value);
+    if (!record) return [];
+    return ['information', 'relationship', 'resource', 'risk', 'position'].flatMap((field) => this.stringArray(record[field]));
+  }
+
   private extractExecutionCardRequirements(chapter: { outline: string | null; craftBrief?: Prisma.JsonValue | null }) {
     const brief = this.asRecord(chapter.craftBrief);
     const structuredClues = this.asRecordArray(brief?.concreteClues)
@@ -1052,6 +1125,16 @@ export class GenerateChapterService {
       .filter((item): item is { field: string; value: string } => Boolean(item.value));
 
     return (fields.length ? fields : [{ field: 'title', value: scene.title }]).slice(0, 8);
+  }
+
+  private buildCraftBriefDiagnostics(chapter: { craftBrief?: Prisma.JsonValue | null }): Record<string, unknown> {
+    const brief = this.asRecord(chapter.craftBrief);
+    if (!brief) return { microBeatCount: 0, materialRefs: [] };
+    return {
+      microBeatCount: this.asRecordArray(brief.microBeats).length,
+      materialRefs: this.asRecordArray(brief.materialRefs),
+      microBeatSourceTrace: brief.microBeatSourceTrace,
+    };
   }
 
   private hasMeaningfulCoverage(content: string, requirement: string): boolean {
