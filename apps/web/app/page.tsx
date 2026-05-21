@@ -495,6 +495,7 @@ export default function HomePage() {
             onRunAutoMaintenance={data.runAutoMaintenance}
             onMarkChapterComplete={data.markChapterComplete}
             onSubmitPassageAgent={handleSubmitPassageAgent}
+            onStartAgentRequest={handleStartAgentRequest}
           />
         )}
 

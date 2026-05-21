@@ -157,6 +157,35 @@ export interface ChapterContinuityState {
   nextImmediatePressure?: string;
 }
 
+export interface ChapterMicroBeat {
+  beatNo: number;
+  sceneArcId?: string;
+  participants: string[];
+  location?: string;
+  visibleAction: string;
+  targetObject?: string;
+  obstacle: string;
+  immediateResult: string;
+  stateDelta: {
+    information?: string[];
+    relationship?: string[];
+    resource?: string[];
+    risk?: string[];
+    position?: string[];
+    [key: string]: string[] | undefined;
+  };
+  proseFunction: 'action' | 'dialogue' | 'reveal' | 'payoff' | 'transition' | 'hook' | string;
+  materialRefs?: Array<Record<string, unknown>>;
+}
+
+export interface ChapterMaterialRef {
+  storyMaterialId: string;
+  materialType?: string;
+  role: string;
+  usage?: string;
+  sourceTrace?: unknown;
+}
+
 export interface ChapterCraftBrief {
   visibleGoal?: string;
   hiddenEmotion?: string;
@@ -178,6 +207,9 @@ export interface ChapterCraftBrief {
   handoffToNextChapter?: string;
   continuityState?: ChapterContinuityState;
   characterExecution?: ChapterCharacterExecution;
+  microBeats?: ChapterMicroBeat[];
+  materialRefs?: ChapterMaterialRef[];
+  microBeatSourceTrace?: Record<string, unknown>;
 }
 
 export interface GuidedChapterData {

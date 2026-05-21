@@ -133,10 +133,10 @@ export function AgentWorkspace({
     pushMessage('user', initialRequest.message);
     void createPlan(projectId, initialRequest.message, requestContext)
       .then((run) => {
-        if (run) pushMessage('agent', '已收到正文选区修订任务，正在生成计划…');
+        if (run) pushMessage('agent', '已收到页面发起的 Agent 任务，正在生成计划…');
       })
       .catch((error) => {
-        pushMessage('system', error instanceof Error ? error.message : '正文选区 Agent 任务提交失败');
+        pushMessage('system', error instanceof Error ? error.message : 'Agent 任务提交失败');
       })
       .finally(() => {
         onInitialRequestConsumed?.();

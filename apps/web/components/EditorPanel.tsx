@@ -13,6 +13,14 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ProjectSummary, ChapterSummary, ChapterDraft, VolumeSummary } from '../types/dashboard';
 import { useChapterGeneration } from '../hooks/useChapterGeneration';
+import type { AgentPageContext } from '../hooks/useAgentRun';
+import {
+  buildChapterMicroBeatAgentRequest,
+  buildMicroBeatDiagnostics,
+  formatStateDelta,
+  normalizeChapterMicroBeats,
+  type MicroBeatAgentOperation,
+} from '../lib/chapterMicroBeatPanelModel';
 import { PassageAgentPopover } from './editor/PassageAgentPopover';
 import { PassageSelectionTrigger } from './editor/PassageSelectionTrigger';
 import { buildDraftViewPair, isPolishedDraft, resolvePreferredDraftViewMode } from './editor/draftVersionState';
@@ -41,9 +49,11 @@ interface Props {
   onMarkChapterComplete?: (chapterId: string) => void | Promise<void>;
   /** Submit a passage-scoped Agent request with exact draft/range context. */
   onSubmitPassageAgent?: (request: { message: string; context: PassageAgentContext }) => void | Promise<void>;
+  /** Submit a structured page-scoped Agent request from editor planning widgets. */
+  onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext }) => void | Promise<void>;
 }
 
-export function EditorPanel({ selectedProject, selectedChapterId, chapters, volumes = [], draftRefreshKey = 0, onChapterGenerated, onChapterSaved, onRunAutoMaintenance, onMarkChapterComplete, onSubmitPassageAgent }: Props) {
+export function EditorPanel({ selectedProject, selectedChapterId, chapters, volumes = [], draftRefreshKey = 0, onChapterGenerated, onChapterSaved, onRunAutoMaintenance, onMarkChapterComplete, onSubmitPassageAgent, onStartAgentRequest }: Props) {
   const isGlobal = selectedChapterId === 'all';
   const chapter = chapters.find((c) => c.id === selectedChapterId);
   const gen = useChapterGeneration();
@@ -428,7 +438,7 @@ export function EditorPanel({ selectedProject, selectedChapterId, chapters, volu
           <GlobalPlaceholder />
         ) : (
           <div className="animate-fade-in" style={{ maxWidth: '48rem', margin: '0 auto' }}>
-            {chapter && <ChapterPlanningBrief chapter={chapter} />}
+            {chapter && <ChapterPlanningBrief chapter={chapter} volume={currentVolume} onStartAgentRequest={onStartAgentRequest} />}
             <div className="editor-version-toolbar">
               <DraftVersionTabs
                 activeMode={activeViewMode}
@@ -602,9 +612,20 @@ export function EditorPanel({ selectedProject, selectedChapterId, chapters, volu
   );
 }
 
-function ChapterPlanningBrief({ chapter }: { chapter: ChapterSummary }) {
+function ChapterPlanningBrief({
+  chapter,
+  volume,
+  onStartAgentRequest,
+}: {
+  chapter: ChapterSummary;
+  volume?: VolumeSummary;
+  onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext }) => void | Promise<void>;
+}) {
   const craftBrief = asCraftBriefRecord(chapter.craftBrief);
   const characterExecutionSummary = buildCharacterExecutionSummary(craftBrief.characterExecution);
+  const microBeats = normalizeChapterMicroBeats(craftBrief.microBeats);
+  const microBeatDiagnostics = buildMicroBeatDiagnostics(microBeats);
+  const materialRefs = recordList(craftBrief.materialRefs);
   const actionBeats = Array.isArray(craftBrief.actionBeats)
     ? craftBrief.actionBeats.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : [];
@@ -639,12 +660,22 @@ function ChapterPlanningBrief({ chapter }: { chapter: ChapterSummary }) {
     || chapter.outline?.trim()
     || storyUnitTitle
     || actionBeats.length
+    || microBeats.length
     || concreteClues.length
     || progressTypes.length
     || Boolean(characterExecutionSummary),
   );
 
   if (!hasPlanningData) return null;
+
+  const startMicroBeatAgent = (operation: MicroBeatAgentOperation) => {
+    void onStartAgentRequest?.(buildChapterMicroBeatAgentRequest({
+      operation,
+      chapter,
+      volume,
+      microBeatCount: microBeats.length,
+    }));
+  };
 
   return (
     <section
@@ -691,6 +722,14 @@ function ChapterPlanningBrief({ chapter }: { chapter: ChapterSummary }) {
         <PlanningField label="单元功能" value={storyUnitFunctions.join('、')} />
         <PlanningField label="单元结局" value={textValue(storyUnit?.unitPayoff)} multiline />
         <PlanningField label="行动链" value={actionBeats.slice(0, 6).join('；')} multiline />
+        <ChapterMicroBeatPanel
+          microBeats={microBeats}
+          diagnostics={microBeatDiagnostics}
+          materialRefs={materialRefs}
+          sourceTrace={asObjectRecord(craftBrief.microBeatSourceTrace)}
+          canStartAgent={Boolean(onStartAgentRequest)}
+          onStartAgent={startMicroBeatAgent}
+        />
         <ChapterCharacterExecutionBrief summary={characterExecutionSummary} />
         <PlanningField label="线索" value={concreteClues.slice(0, 8).join('、')} />
         <PlanningField label="潜台词" value={textValue(craftBrief.dialogueSubtext)} multiline />
@@ -738,6 +777,104 @@ function ChapterCharacterExecutionBrief({ summary }: { summary: CharacterExecuti
   );
 }
 
+function ChapterMicroBeatPanel({
+  microBeats,
+  diagnostics,
+  materialRefs,
+  sourceTrace,
+  canStartAgent,
+  onStartAgent,
+}: {
+  microBeats: ReturnType<typeof normalizeChapterMicroBeats>;
+  diagnostics: ReturnType<typeof buildMicroBeatDiagnostics>;
+  materialRefs: Array<Record<string, unknown>>;
+  sourceTrace?: Record<string, unknown>;
+  canStartAgent: boolean;
+  onStartAgent: (operation: MicroBeatAgentOperation) => void;
+}) {
+  const gapText = [
+    formatBeatNoList('缺参与者', diagnostics.missingParticipants),
+    formatBeatNoList('缺动作', diagnostics.missingAction),
+    formatBeatNoList('缺阻力', diagnostics.missingObstacle),
+    formatBeatNoList('缺结果', diagnostics.missingResult),
+    formatBeatNoList('缺状态变化', diagnostics.missingStateDelta),
+  ].filter(Boolean).join('；');
+
+  return (
+    <section
+      className="mt-3 rounded-md border px-3 py-3 text-xs"
+      style={{
+        borderColor: 'rgba(56,189,248,0.24)',
+        background: 'rgba(56,189,248,0.06)',
+        color: 'var(--text-muted)',
+      }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="font-bold" style={{ color: 'var(--accent-cyan)' }}>microBeats 情节点树</div>
+          <div className="mt-1 flex flex-wrap gap-2 text-[0.68rem]">
+            <span>动作密度：{diagnostics.actionDensityLabel}</span>
+            <span>状态变化覆盖：{diagnostics.stateDeltaCoverage}</span>
+            {gapText ? <span style={{ color: '#fbbf24' }}>{gapText}</span> : <span style={{ color: '#86efac' }}>结构字段完整</span>}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" disabled={!canStartAgent} onClick={() => onStartAgent('generate')} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>生成预览</button>
+          <button type="button" className="btn-secondary" disabled={!canStartAgent || !microBeats.length} onClick={() => onStartAgent('validate')} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>校验</button>
+          <button type="button" className="btn-secondary" disabled={!canStartAgent || !microBeats.length} onClick={() => onStartAgent('persist')} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>审批写入</button>
+        </div>
+      </div>
+
+      {microBeats.length ? (
+        <div className="mt-3 grid" style={{ gap: '0.55rem' }}>
+          {microBeats.map((beat) => (
+            <article key={beat.beatNo} style={{ border: '1px solid rgba(148,163,184,0.18)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(15,23,42,0.18)' }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="badge" style={{ fontSize: '0.62rem', color: '#7dd3fc' }}>#{beat.beatNo}</span>
+                {beat.proseFunction ? <span className="badge" style={{ fontSize: '0.62rem' }}>{beat.proseFunction}</span> : null}
+                {beat.participants.length ? <span>参与：{beat.participants.join('、')}</span> : null}
+                {beat.location ? <span>地点：{beat.location}</span> : null}
+              </div>
+              <MicroBeatLine label="动作" value={beat.visibleAction} />
+              <MicroBeatLine label="对象" value={beat.targetObject} />
+              <MicroBeatLine label="阻力" value={beat.obstacle} />
+              <MicroBeatLine label="结果" value={beat.immediateResult} />
+              <MicroBeatLine label="状态变化" value={formatStateDelta(beat.stateDelta)} />
+              {beat.materialRefs.length ? <MicroBeatLine label="素材引用" value={beat.materialRefs.map(formatCompactRecord).join('；')} /> : null}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-3 text-[0.68rem]" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>
+          当前章节执行卡还没有 microBeats。生成入口会先进入 Agent 预览和校验，不会直接写库。
+        </div>
+      )}
+
+      {materialRefs.length ? (
+        <div className="mt-3 text-[0.68rem]" style={{ color: 'var(--text-muted)', lineHeight: 1.55 }}>
+          <b style={{ color: 'var(--text-dim)' }}>全章素材引用：</b>
+          {materialRefs.map(formatCompactRecord).join('；')}
+        </div>
+      ) : null}
+      {sourceTrace ? (
+        <details className="mt-3">
+          <summary className="text-[0.68rem] font-bold" style={{ color: 'var(--text-dim)', cursor: 'pointer' }}>microBeat sourceTrace</summary>
+          <pre className="mt-2 text-[0.68rem]" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--text-muted)', lineHeight: 1.45 }}>{JSON.stringify(sourceTrace, null, 2)}</pre>
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+function MicroBeatLine({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return (
+    <div className="mt-1 text-[0.68rem]" style={{ color: 'var(--text-muted)', lineHeight: 1.5 }}>
+      <b style={{ color: 'var(--text-dim)' }}>{label}：</b>{value}
+    </div>
+  );
+}
+
 function PlanningField({ label, value, multiline = false }: { label: string; value?: string | null; multiline?: boolean }) {
   if (!value?.trim()) return null;
 
@@ -780,6 +917,17 @@ function stringList(value: unknown): string[] {
 
 function textValue(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : '';
+}
+
+function formatBeatNoList(label: string, beatNos: number[]) {
+  return beatNos.length ? `${label} #${beatNos.join(' #')}` : '';
+}
+
+function formatCompactRecord(value: Record<string, unknown>) {
+  const id = textValue(value.storyMaterialId ?? value.id);
+  const role = textValue(value.role);
+  const usage = textValue(value.usage);
+  return [id, role, usage].filter(Boolean).join(' · ') || JSON.stringify(value);
 }
 
 function buildCharacterExecutionSummary(value: unknown): CharacterExecutionSummary | null {
