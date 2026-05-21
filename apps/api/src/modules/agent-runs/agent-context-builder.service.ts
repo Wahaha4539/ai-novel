@@ -47,6 +47,8 @@ export interface AgentContextV2 {
     currentChapterId?: string;
     currentChapterTitle?: string;
     currentChapterIndex?: number;
+    currentVolumeNo?: number;
+    currentChapterNo?: number;
     currentDraftId?: string;
     currentDraftVersion?: number;
     selectedText?: string;
@@ -55,6 +57,12 @@ export interface AgentContextV2 {
     selectionIntent?: string;
     passageRevision?: PassageRevisionContextDto;
     sourcePage?: string;
+    selectedDeconstructionNoteId?: string;
+    selectedDeconstructionNoteTitle?: string;
+    selectedDeconstructionNoteType?: string;
+    selectedStoryMaterialIds?: string[];
+    selectedStoryMaterialTitle?: string;
+    selectedStoryMaterialType?: string;
     requestedAssetTypes?: ImportAssetTypeDto[];
     importPreviewMode?: ImportPreviewModeDto;
     clarification?: {
@@ -151,7 +159,9 @@ export class AgentContextBuilderService {
         currentVolumeTitle: this.stringValue(sessionHints.currentVolumeTitle),
         currentChapterId,
         currentChapterTitle: this.stringValue(sessionHints.currentChapterTitle) ?? currentChapter?.title ?? undefined,
-        currentChapterIndex: this.numberValue(sessionHints.currentChapterIndex) ?? currentChapter?.chapterNo,
+        currentChapterIndex: this.numberValue(sessionHints.currentChapterIndex) ?? this.numberValue(sessionHints.currentChapterNo) ?? currentChapter?.chapterNo,
+        currentVolumeNo: this.numberValue(sessionHints.currentVolumeNo),
+        currentChapterNo: this.numberValue(sessionHints.currentChapterNo) ?? currentChapter?.chapterNo,
         currentDraftId: this.stringValue(sessionHints.currentDraftId) ?? currentDraft?.id,
         currentDraftVersion: this.numberValue(sessionHints.currentDraftVersion) ?? currentDraft?.versionNo,
         selectedText: this.stringValue(sessionHints.selectedText),
@@ -160,6 +170,12 @@ export class AgentContextBuilderService {
         selectionIntent: this.stringValue(sessionHints.selectionIntent),
         passageRevision: this.passageRevisionValue(sessionHints.passageRevision),
         sourcePage: this.stringValue(sessionHints.sourcePage),
+        selectedDeconstructionNoteId: this.stringValue(sessionHints.selectedDeconstructionNoteId),
+        selectedDeconstructionNoteTitle: this.stringValue(sessionHints.selectedDeconstructionNoteTitle),
+        selectedDeconstructionNoteType: this.stringValue(sessionHints.selectedDeconstructionNoteType),
+        selectedStoryMaterialIds: this.stringArray(sessionHints.selectedStoryMaterialIds),
+        selectedStoryMaterialTitle: this.stringValue(sessionHints.selectedStoryMaterialTitle),
+        selectedStoryMaterialType: this.stringValue(sessionHints.selectedStoryMaterialType),
         requestedAssetTypes: this.importAssetTypesValue(sessionHints.requestedAssetTypes),
         importPreviewMode: this.importPreviewModeValue(sessionHints.importPreviewMode),
         clarification: clarification.history.length || clarification.latestChoice ? clarification : undefined,

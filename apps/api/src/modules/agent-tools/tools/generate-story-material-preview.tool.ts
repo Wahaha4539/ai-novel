@@ -117,7 +117,22 @@ export class GenerateStoryMaterialPreviewTool implements BaseTool<GenerateStoryM
     additionalProperties: false,
     properties: {
       deconstructionNoteIds: { type: 'array' as const, items: { type: 'string' as const }, minItems: 1 },
-      deconstructionNotes: { type: 'array' as const, items: { type: 'object' as const }, minItems: 1 },
+      deconstructionNotes: {
+        type: 'array' as const,
+        minItems: 1,
+        items: {
+          type: 'object' as const,
+          required: ['id', 'title', 'noteType', 'content'],
+          properties: {
+            id: { type: 'string' as const, minLength: 1 },
+            title: { type: 'string' as const, minLength: 1 },
+            noteType: { type: 'string' as const, minLength: 1 },
+            content: { type: 'string' as const, minLength: 20 },
+            extractedSignals: { type: 'object' as const },
+            sourceTrace: { type: 'object' as const },
+          },
+        },
+      },
       instruction: { type: 'string' as const },
       targetCount: { type: 'number' as const, minimum: 1, maximum: STORY_MATERIAL_MAX_CANDIDATES, integer: true },
       materialTypes: { type: 'array' as const, items: { type: 'string' as const, enum: STORY_MATERIAL_TYPES } },
@@ -166,7 +181,7 @@ export class GenerateStoryMaterialPreviewTool implements BaseTool<GenerateStoryM
       {
         user: '根据刚保存的拆文记录生成剧情单元素材。',
         plan: [
-          { tool: 'generate_story_material_preview', args: { deconstructionNoteIds: ['{{steps.persist_deconstruction_note.output.persistedNotes[0].id}}'], materialTypes: ['plot_unit'], targetCount: 1 } },
+          { tool: 'generate_story_material_preview', args: { deconstructionNoteIds: ['{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}'], materialTypes: ['plot_unit'], targetCount: 1 } },
           { tool: 'validate_story_material', args: { preview: '{{steps.generate_story_material_preview.output}}' } },
         ],
       },
@@ -181,7 +196,7 @@ export class GenerateStoryMaterialPreviewTool implements BaseTool<GenerateStoryM
     sideEffects: this.sideEffects,
     idPolicy: {
       forbiddenToInvent: ['projectId', 'StoryMaterial id', 'DeconstructionNote id'],
-      allowedSources: ['projectId from ToolContext only', 'deconstructionNoteIds from previous persisted notes', 'candidateId derived from preview content for temporary step references'],
+      allowedSources: ['projectId from ToolContext only', 'context.session.selectedDeconstructionNoteId', 'deconstructionNoteIds from previous persisted notes', 'candidateId derived from preview content for temporary step references'],
     },
   };
 

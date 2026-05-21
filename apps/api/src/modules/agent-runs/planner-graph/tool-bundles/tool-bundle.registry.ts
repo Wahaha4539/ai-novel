@@ -5,6 +5,7 @@ import type { AgentContextV2 } from '../../agent-context-builder.service';
 import type { RouteDecision, SelectedToolBundle } from '../planner-graph.state';
 import { guidedToolBundles } from './guided.tool-bundle';
 import { importToolBundles, selectImportProjectAssetsStrictTools } from './import.tool-bundle';
+import { mdsmToolBundles } from './mdsm.tool-bundle';
 import { outlineToolBundles } from './outline.tool-bundle';
 import { projectOpsToolBundles } from './project-ops.tool-bundle';
 import { qualityToolBundles } from './quality.tool-bundle';
@@ -24,6 +25,7 @@ export const TOOL_BUNDLE_DEFINITIONS: ToolBundleDefinition[] = [
   ...qualityToolBundles,
   ...worldbuildingToolBundles,
   ...projectOpsToolBundles,
+  ...mdsmToolBundles,
 ];
 
 const GENERAL_TOOL_BUNDLE_NAME = 'general.toolbox';

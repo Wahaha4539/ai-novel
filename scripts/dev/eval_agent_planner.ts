@@ -1347,9 +1347,9 @@ function createMockPlannerOutput(goal: string, agentContext: Record<string, unkn
   if (goal.includes('MDSM eval: use my deconstruction notes')) {
     return plan('story_material_development', goal, true, [
       step(1, 'generate_deconstruction_note_preview', { sourceText: '{{context.session.selectedText}}', targetCount: 1, noteTypes: ['plot_unit'] }),
-      step(2, 'validate_deconstruction_note', { candidates: '{{steps.generate_deconstruction_note_preview.output.candidates}}' }),
-      { ...step(3, 'persist_deconstruction_note', { validation: '{{steps.validate_deconstruction_note.output}}' }), requiresApproval: true },
-      step(4, 'generate_story_material_preview', { deconstructionNotes: '{{steps.persist_deconstruction_note.output.notes}}', targetCount: 1, materialTypes: ['plot_unit'] }),
+      step(2, 'validate_deconstruction_note', { preview: '{{steps.generate_deconstruction_note_preview.output}}' }),
+      { ...step(3, 'persist_deconstruction_note', { preview: '{{steps.generate_deconstruction_note_preview.output}}', validation: '{{steps.validate_deconstruction_note.output}}' }), requiresApproval: true },
+      step(4, 'generate_story_material_preview', { deconstructionNoteIds: ['{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}'], targetCount: 1, materialTypes: ['plot_unit'] }),
       step(5, 'validate_story_material', { preview: '{{steps.generate_story_material_preview.output}}' }),
       { ...step(6, 'persist_story_material', { validation: '{{steps.validate_story_material.output}}' }), requiresApproval: true },
     ]);

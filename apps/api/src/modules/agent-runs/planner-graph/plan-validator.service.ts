@@ -70,6 +70,15 @@ const GENERATE_PROP_SYSTEM_PREVIEW_TOOL = 'generate_prop_system_preview';
 const VALIDATE_PROP_SYSTEM_PREVIEW_TOOL = 'validate_prop_system_preview';
 const VALIDATE_STORY_BIBLE_TOOL = 'validate_story_bible';
 const PERSIST_STORY_BIBLE_TOOL = 'persist_story_bible';
+const GENERATE_DECONSTRUCTION_NOTE_PREVIEW_TOOL = 'generate_deconstruction_note_preview';
+const VALIDATE_DECONSTRUCTION_NOTE_TOOL = 'validate_deconstruction_note';
+const PERSIST_DECONSTRUCTION_NOTE_TOOL = 'persist_deconstruction_note';
+const GENERATE_STORY_MATERIAL_PREVIEW_TOOL = 'generate_story_material_preview';
+const VALIDATE_STORY_MATERIAL_TOOL = 'validate_story_material';
+const PERSIST_STORY_MATERIAL_TOOL = 'persist_story_material';
+const GENERATE_CHAPTER_MICROBEAT_PREVIEW_TOOL = 'generate_chapter_microbeat_preview';
+const VALIDATE_CHAPTER_MICROBEATS_TOOL = 'validate_chapter_microbeats';
+const PERSIST_CHAPTER_MICROBEATS_TOOL = 'persist_chapter_microbeats';
 const PROP_SYSTEM_BOOK_TOTAL_RANGE = { min: 30, max: 50 };
 const PROP_SYSTEM_BOOK_STORY_BIBLE_RANGE = { min: 15, max: 25 };
 const PLATFORM_AWARE_OUTLINE_TOOLS = new Set([
@@ -95,6 +104,7 @@ export class PlanValidatorService {
     this.assertVolumeCharacterCandidateOutlinePersistence(plan);
     this.assertRouteBoundaries(plan, input.route, input.context);
     this.assertImportScope(plan, input.route, input.context);
+    this.assertMdsmBoundaries(plan, input.route, input.context);
   }
 
   validate(input: PlanValidatorInput): void {
@@ -106,6 +116,7 @@ export class PlanValidatorService {
     this.assertRouteBoundaries(input.plan, input.route, input.context);
     this.assertSingleTargetOutlineDoesNotUsePartialMerge(input.plan, input.route);
     this.assertImportScope(input.plan, input.route, input.context);
+    this.assertMdsmBoundaries(input.plan, input.route, input.context);
   }
 
   private assertBundleTools(plan: AgentPlanSpec, selectedBundle?: SelectedToolBundle, options: { allowPlannerInjectedQualityTools?: boolean } = {}): void {
@@ -271,6 +282,130 @@ export class PlanValidatorService {
     }
     if (route.intent === 'prop_system_design') {
       this.assertPropSystemDesignBoundaries(plan);
+    }
+    if (route.domain === 'story_material' && route.intent === 'story_material_development') {
+      this.assertStoryMaterialDevelopmentPlan(plan, context);
+    }
+    if (route.domain === 'story_material' && route.intent === 'chapter_microbeats') {
+      this.assertChapterMicrobeatsPlan(plan);
+    }
+  }
+
+  private assertMdsmBoundaries(plan: AgentPlanSpec, route?: RouteDecision, context?: AgentContextV2): void {
+    const tools = new Set(plan.steps.map((step) => step.tool));
+    if (tools.has(PERSIST_STORY_MATERIAL_TOOL) || route?.intent === 'story_material_development') {
+      this.assertStoryMaterialDevelopmentPlan(plan, context);
+    }
+    if (tools.has(PERSIST_CHAPTER_MICROBEATS_TOOL) || route?.intent === 'chapter_microbeats') {
+      this.assertChapterMicrobeatsPlan(plan);
+    }
+  }
+
+  private assertStoryMaterialDevelopmentPlan(plan: AgentPlanSpec, context?: AgentContextV2): void {
+    const generateSteps = plan.steps.filter((step) => step.tool === GENERATE_STORY_MATERIAL_PREVIEW_TOOL);
+    if (!generateSteps.length) {
+      throw new Error('PlanValidator blocked story_material_development plan without generate_story_material_preview.');
+    }
+
+    for (const generateStep of generateSteps) {
+      if (generateStep.args.deconstructionNotes !== undefined) {
+        throw new Error('PlanValidator blocked persistable StoryMaterial plan using inline deconstructionNotes; persist DeconstructionNote first or pass selectedDeconstructionNoteId via deconstructionNoteIds.');
+      }
+      const noteIds = Array.isArray(generateStep.args.deconstructionNoteIds) ? generateStep.args.deconstructionNoteIds : [];
+      if (!noteIds.length) {
+        throw new Error('PlanValidator blocked StoryMaterial generation without deconstructionNoteIds.');
+      }
+      for (const value of noteIds) this.assertDeconstructionNoteIdSource(plan, value, context);
+    }
+
+    const validationSteps = plan.steps.filter((step) => step.tool === VALIDATE_STORY_MATERIAL_TOOL);
+    if (!validationSteps.length) {
+      throw new Error('PlanValidator blocked story_material_development plan without validate_story_material.');
+    }
+    for (const validationStep of validationSteps) {
+      const previewStepNo = this.resolveStepOutputReference(plan, validationStep.args.preview);
+      if (!previewStepNo) continue;
+      const previewStep = plan.steps.find((step) => step.stepNo === previewStepNo);
+      if (previewStep?.tool !== GENERATE_STORY_MATERIAL_PREVIEW_TOOL || validationStep.stepNo <= previewStep.stepNo) {
+        throw new Error('PlanValidator blocked validate_story_material that does not follow generate_story_material_preview.');
+      }
+    }
+
+    const persistSteps = plan.steps.filter((step) => step.tool === PERSIST_STORY_MATERIAL_TOOL);
+    for (const persistStep of persistSteps) {
+      if (!persistStep.requiresApproval) {
+        throw new Error('PlanValidator blocked persist_story_material without requiresApproval=true.');
+      }
+      const validationStepNo = this.resolveStepOutputReference(plan, persistStep.args.validation);
+      if (!validationStepNo) {
+        throw new Error('PlanValidator blocked persist_story_material without validation output reference.');
+      }
+      const validationStep = plan.steps.find((step) => step.stepNo === validationStepNo);
+      if (validationStep?.tool !== VALIDATE_STORY_MATERIAL_TOOL || persistStep.stepNo <= validationStep.stepNo) {
+        throw new Error('PlanValidator blocked persist_story_material before validate_story_material.');
+      }
+    }
+  }
+
+  private assertDeconstructionNoteIdSource(plan: AgentPlanSpec, value: unknown, context?: AgentContextV2): void {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new Error('PlanValidator blocked deconstructionNoteIds entry that is not a non-empty string.');
+    }
+    const normalized = value.replace(/\s+/g, '');
+    if (normalized === '{{context.session.selectedDeconstructionNoteId}}') {
+      if (!context?.session?.selectedDeconstructionNoteId) {
+        throw new Error('PlanValidator blocked selectedDeconstructionNoteId reference because context does not provide one.');
+      }
+      return;
+    }
+    if (this.looksLikeUuid(normalized)) return;
+
+    const persistRef = normalized.match(/^\{\{steps\.([A-Za-z0-9_-]+)\.output\.persistedNotes\.(\d+)\.id\}\}$/);
+    if (persistRef) {
+      const refStepNo = this.resolveStepOutputReference(plan, value);
+      const persistStep = refStepNo ? plan.steps.find((step) => step.stepNo === refStepNo) : undefined;
+      if (persistStep?.tool !== PERSIST_DECONSTRUCTION_NOTE_TOOL) {
+        throw new Error('PlanValidator blocked deconstructionNoteIds reference that does not come from persist_deconstruction_note.persistedNotes.N.id.');
+      }
+      this.assertPersistedDeconstructionNotePipeline(plan, persistStep);
+      return;
+    }
+
+    throw new Error('PlanValidator blocked deconstructionNoteIds entry that does not come from selectedDeconstructionNoteId, a previous persist_deconstruction_note output, or a real UUID.');
+  }
+
+  private assertPersistedDeconstructionNotePipeline(plan: AgentPlanSpec, persistStep: AgentPlanSpec['steps'][number]): void {
+    if (!persistStep.requiresApproval) {
+      throw new Error('PlanValidator blocked persist_deconstruction_note without requiresApproval=true.');
+    }
+    const validationStepNo = this.resolveStepOutputReference(plan, persistStep.args.validation);
+    const validationStep = validationStepNo ? plan.steps.find((step) => step.stepNo === validationStepNo) : undefined;
+    if (!validationStep || validationStep.tool !== VALIDATE_DECONSTRUCTION_NOTE_TOOL || validationStep.stepNo >= persistStep.stepNo) {
+      throw new Error('PlanValidator blocked persist_deconstruction_note before validate_deconstruction_note.');
+    }
+    const previewStepNo = this.resolveStepOutputReference(plan, persistStep.args.preview ?? validationStep.args.preview);
+    const previewStep = previewStepNo ? plan.steps.find((step) => step.stepNo === previewStepNo) : undefined;
+    if (!previewStep || previewStep.tool !== GENERATE_DECONSTRUCTION_NOTE_PREVIEW_TOOL || previewStep.stepNo >= validationStep.stepNo) {
+      throw new Error('PlanValidator blocked validate_deconstruction_note before generate_deconstruction_note_preview.');
+    }
+  }
+
+  private assertChapterMicrobeatsPlan(plan: AgentPlanSpec): void {
+    const generateStepNo = this.firstStepNo(plan, GENERATE_CHAPTER_MICROBEAT_PREVIEW_TOOL);
+    if (!generateStepNo) {
+      throw new Error('PlanValidator blocked chapter_microbeats plan without generate_chapter_microbeat_preview.');
+    }
+    const validationStepNo = this.firstStepNo(plan, VALIDATE_CHAPTER_MICROBEATS_TOOL);
+    if (!validationStepNo || validationStepNo <= generateStepNo) {
+      throw new Error('PlanValidator blocked chapter_microbeats plan without validate_chapter_microbeats after generation.');
+    }
+    for (const persistStep of plan.steps.filter((step) => step.tool === PERSIST_CHAPTER_MICROBEATS_TOOL)) {
+      if (!persistStep.requiresApproval) {
+        throw new Error('PlanValidator blocked persist_chapter_microbeats without requiresApproval=true.');
+      }
+      if (persistStep.stepNo <= validationStepNo) {
+        throw new Error('PlanValidator blocked persist_chapter_microbeats before validate_chapter_microbeats.');
+      }
     }
   }
 
@@ -783,6 +918,10 @@ export class PlanValidatorService {
       seen.add(value);
     }
     return [...duplicated];
+  }
+
+  private looksLikeUuid(value: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
   private importAssetTypes(value: unknown): ImportAssetType[] {

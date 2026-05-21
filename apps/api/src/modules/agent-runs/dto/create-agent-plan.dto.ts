@@ -22,9 +22,11 @@ export interface CreateAgentPlanContextDto {
   currentProjectId?: string;
   currentVolumeId?: string;
   currentVolumeTitle?: string;
+  currentVolumeNo?: number;
   currentChapterId?: string;
   currentChapterTitle?: string;
   currentChapterIndex?: number;
+  currentChapterNo?: number;
   currentDraftId?: string;
   currentDraftVersion?: number;
   selectedText?: string;
@@ -33,6 +35,12 @@ export interface CreateAgentPlanContextDto {
   selectionIntent?: string;
   passageRevision?: PassageRevisionContextDto;
   sourcePage?: string;
+  selectedDeconstructionNoteId?: string;
+  selectedDeconstructionNoteTitle?: string;
+  selectedDeconstructionNoteType?: string;
+  selectedStoryMaterialIds?: string[];
+  selectedStoryMaterialTitle?: string;
+  selectedStoryMaterialType?: string;
   requestedAssetTypes?: ImportAssetTypeDto[];
   importPreviewMode?: ImportPreviewModeDto;
   guided?: GuidedAgentPlanContextDto;

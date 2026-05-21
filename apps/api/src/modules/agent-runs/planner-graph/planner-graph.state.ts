@@ -14,6 +14,7 @@ export type AgentPlannerDomain =
   | 'quality'
   | 'guided'
   | 'project_ops'
+  | 'story_material'
   | 'general';
 
 export interface RouteDecision {

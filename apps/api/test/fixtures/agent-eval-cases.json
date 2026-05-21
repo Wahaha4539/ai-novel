@@ -352,7 +352,7 @@
       "mustContainInstruction": ["deconstruction notes", "plot story materials"],
       "mustMatchStepArgs": [
         { "tool": "generate_deconstruction_note_preview", "args": { "targetCount": 1 } },
-        { "tool": "generate_story_material_preview", "args": { "targetCount": 1 } }
+        { "tool": "generate_story_material_preview", "args": { "targetCount": 1 }, "mustHaveKeys": ["deconstructionNoteIds"], "mustNotHaveKeys": ["deconstructionNotes"] }
       ],
       "mustRequireApproval": true,
       "forbidInventedIds": true
