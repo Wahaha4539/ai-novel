@@ -91,6 +91,12 @@ interface PlannerToolScope {
   selectedTools?: ToolManifestForPlanner[];
 }
 
+interface PlannedMissingChapterWriteTarget {
+  volumeNo: number;
+  chapterNo: number;
+  chapterCount: number;
+}
+
 type AgentContextPromptPayload = Omit<AgentContextV2, 'availableTools'>;
 
 interface PlannerPromptToolManifest extends Omit<ToolManifestForPlanner, 'inputSchema' | 'outputSchema' | 'parameterHints' | 'examples'> {
@@ -780,6 +786,8 @@ export class AgentPlannerService {
           hasNarrativePlan: volume.hasNarrativePlan,
           hasStoryUnitPlan: volume.hasStoryUnitPlan,
           hasLegacyStoryUnits: volume.hasLegacyStoryUnits,
+          existingChapterNos: volume.existingChapterNos,
+          existingChapterCount: volume.existingChapterCount,
           chapterOutlineBatchHints: volume.chapterOutlineBatchHints,
         })),
         currentChapter: promptContext.currentChapter
@@ -1001,9 +1009,18 @@ export class AgentPlannerService {
       return onFailure ? { ...normalized, onFailure } : normalized;
     });
 
+    const writeReadySteps = this.enforcePlannedMissingChapterWritePrerequisites(
+      record.taskType,
+      steps,
+      context,
+      route,
+      normalizedRegisteredTools,
+      (tool) => toolRequiresApproval.get(tool) ?? false,
+    );
+
     let normalizedBaseSteps = this.enforceProjectImportPipeline(
       record.taskType,
-      this.enforceChapterWriteQualityPipeline(steps, (tool) => toolRequiresApproval.get(tool) ?? false),
+      this.enforceChapterWriteQualityPipeline(writeReadySteps, (tool) => toolRequiresApproval.get(tool) ?? false),
       normalizedRegisteredTools,
       (tool) => toolRequiresApproval.get(tool) ?? false,
       this.explicitImportAssetTypes(context?.session.requestedAssetTypes),
@@ -1086,6 +1103,130 @@ export class AgentPlannerService {
 
   private createPlannedStep(name: string, tool: string, args: Record<string, unknown>, requiresApproval: (tool: string) => boolean, runIf?: AgentStepCondition): AgentPlanStepSpec {
     return { id: tool, stepNo: 0, name, purpose: name, tool, mode: 'act', requiresApproval: requiresApproval(tool), args, ...(runIf ? { runIf } : {}) };
+  }
+
+  private enforcePlannedMissingChapterWritePrerequisites(
+    taskType: unknown,
+    steps: AgentPlanStepSpec[],
+    context: AgentContextV2 | undefined,
+    route: RouteDecision | undefined,
+    registeredTools: Set<string>,
+    requiresApproval: (tool: string) => boolean,
+  ): AgentPlanStepSpec[] {
+    if (!this.isChapterWritePlan(taskType, route)) return steps;
+    const target = this.plannedMissingChapterWriteTarget(route, context);
+    if (!target) return steps;
+    const writeStep = steps.find((step) => step.tool === 'write_chapter');
+    if (!writeStep) return steps;
+
+    const requiredTools = [
+      'inspect_project_context',
+      GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL,
+      PERSIST_OUTLINE_TOOL,
+      'resolve_chapter',
+      'collect_chapter_context',
+      'write_chapter',
+    ];
+    if (requiredTools.some((tool) => !registeredTools.has(tool))) return steps;
+    if (this.hasPlannedMissingChapterPrerequisites(steps, target)) return steps;
+
+    const writeArgs = this.writeChapterArgsForResolvedChapter(writeStep.args);
+    const canonical = [
+      this.createPlannedStep('Inspect project context', 'inspect_project_context', { focus: ['outline', 'volumes', 'chapters', 'characters'] }, requiresApproval),
+      this.createPlannedStep(
+        'Generate target chapter outline',
+        GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL,
+        {
+          context: '{{steps.1.output}}',
+          instruction: '{{context.userMessage}}',
+          volumeNo: target.volumeNo,
+          chapterNo: target.chapterNo,
+          chapterCount: target.chapterCount,
+        },
+        requiresApproval,
+      ),
+      this.createPlannedStep('Persist approved chapter outline', PERSIST_OUTLINE_TOOL, { preview: '{{steps.2.output}}' }, requiresApproval),
+      this.createPlannedStep('Resolve created chapter', 'resolve_chapter', { chapterNo: target.chapterNo }, requiresApproval),
+      this.createPlannedStep('Collect chapter context', 'collect_chapter_context', { chapterId: '{{steps.4.output.chapterId}}' }, requiresApproval),
+      this.createPlannedStep(
+        writeStep.name || 'Write chapter draft',
+        'write_chapter',
+        {
+          ...writeArgs,
+          chapterId: '{{steps.4.output.chapterId}}',
+          context: '{{steps.5.output}}',
+        },
+        requiresApproval,
+      ),
+    ];
+
+    return canonical.map((step, index) => ({ ...step, stepNo: index + 1 }));
+  }
+
+  private isChapterWritePlan(taskType: unknown, route?: RouteDecision): boolean {
+    if (taskType !== 'chapter_write') return false;
+    return route?.domain === 'writing' && ['chapter_write', 'write_chapter', 'continue_chapter'].includes(route.intent);
+  }
+
+  private plannedMissingChapterWriteTarget(route: RouteDecision | undefined, context: AgentContextV2 | undefined): PlannedMissingChapterWriteTarget | undefined {
+    if (!route) return undefined;
+    const targetChapterNo = this.positiveInt(route.chapterNo);
+    if (!targetChapterNo) return undefined;
+    const contextVolume = this.contextVolumeForRoute(route, context);
+    const chapterCount = this.positiveInt(contextVolume?.chapterCount);
+    const volumeNo = this.positiveInt(contextVolume?.volumeNo);
+    if (!contextVolume || !chapterCount || !volumeNo || targetChapterNo > chapterCount) return undefined;
+    if (!Array.isArray(contextVolume.existingChapterNos)) return undefined;
+    if (this.positiveIntArray(contextVolume.existingChapterNos).includes(targetChapterNo)) return undefined;
+    return { volumeNo, chapterNo: targetChapterNo, chapterCount };
+  }
+
+  private contextVolumeForRoute(route: RouteDecision, context?: AgentContextV2): NonNullable<AgentContextV2['volumes']>[number] | undefined {
+    const volumes = context?.volumes ?? [];
+    if (!volumes.length) return undefined;
+    const routeVolumeNo = this.positiveInt(route.volumeNo);
+    if (routeVolumeNo) return volumes.find((volume) => volume.volumeNo === routeVolumeNo);
+    const currentVolumeId = context?.session?.currentVolumeId;
+    if (currentVolumeId) return volumes.find((volume) => volume.id === currentVolumeId);
+    return volumes.length === 1 ? volumes[0] : undefined;
+  }
+
+  private hasPlannedMissingChapterPrerequisites(steps: AgentPlanStepSpec[], target: PlannedMissingChapterWriteTarget): boolean {
+    const inspectStep = steps.find((step) => step.tool === 'inspect_project_context');
+    const chapterStep = steps.find((step) => (
+      step.tool === GENERATE_CHAPTER_OUTLINE_PREVIEW_TOOL
+      && this.positiveInt(step.args.chapterNo) === target.chapterNo
+      && this.positiveInt(step.args.chapterCount) === target.chapterCount
+      && this.positiveInt(step.args.volumeNo) === target.volumeNo
+      && Boolean(inspectStep && step.stepNo > inspectStep.stepNo && this.containsWholeStepOutputReference(step.args.context, inspectStep))
+    ));
+    if (!inspectStep || !chapterStep) return false;
+
+    const persistStep = steps.find((step) => (
+      step.tool === PERSIST_OUTLINE_TOOL
+      && step.stepNo > chapterStep.stepNo
+      && step.requiresApproval
+      && this.containsWholeStepOutputReference(step.args.preview, chapterStep)
+    ));
+    if (!persistStep) return false;
+
+    const firstWritingStep = steps.find((step) => ['resolve_chapter', 'collect_chapter_context', 'write_chapter'].includes(step.tool));
+    return Boolean(firstWritingStep && persistStep.stepNo < firstWritingStep.stepNo);
+  }
+
+  private writeChapterArgsForResolvedChapter(args: Record<string, unknown>): Record<string, unknown> {
+    return this.removeUndefinedArgs({
+      instruction: typeof args.instruction === 'string' && args.instruction.trim() ? args.instruction : '{{context.userMessage}}',
+      wordCount: this.positiveInt(args.wordCount),
+    });
+  }
+
+  private positiveIntArray(value: unknown): number[] {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value
+      .map((item) => this.positiveInt(item))
+      .filter((item): item is number => Boolean(item)))]
+      .sort((left, right) => left - right);
   }
 
   private enforceSingleTargetChapterOutlinePersistence(steps: AgentPlanStepSpec[], route?: RouteDecision): AgentPlanStepSpec[] {

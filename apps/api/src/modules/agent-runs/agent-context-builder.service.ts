@@ -82,6 +82,8 @@ export interface AgentContextV2 {
     hasNarrativePlan: boolean;
     hasStoryUnitPlan: boolean;
     hasLegacyStoryUnits: boolean;
+    existingChapterNos?: number[];
+    existingChapterCount?: number;
     chapterOutlineBatchHints?: ChapterOutlineBatch[];
   }>;
   currentChapter?: {
@@ -224,6 +226,7 @@ export class AgentContextBuilderService {
       chapterCount: number | null;
       status: string | null;
       narrativePlan: Prisma.JsonValue | null;
+      chapters?: Array<{ chapterNo: number }>;
     };
     const volumeDelegate = (this.prisma as unknown as { volume?: { findMany?: (args: unknown) => Promise<VolumeSummaryRow[]> } }).volume;
     // Some unit tests pass minimal Prisma mocks; production PrismaService always exposes volume.
@@ -239,11 +242,16 @@ export class AgentContextBuilderService {
         chapterCount: true,
         status: true,
         narrativePlan: true,
+        chapters: {
+          orderBy: { chapterNo: 'asc' },
+          select: { chapterNo: true },
+        },
       },
     });
     return volumes.map((volume) => {
       const narrativePlan = this.asRecord(volume.narrativePlan);
       const chapterOutlineBatchHints = this.chapterOutlineBatchHints(narrativePlan.storyUnitPlan, volume.volumeNo, volume.chapterCount);
+      const existingChapterNos = this.uniquePositiveInts((volume.chapters ?? []).map((chapter) => chapter.chapterNo));
       return {
         id: volume.id,
         volumeNo: volume.volumeNo,
@@ -254,6 +262,8 @@ export class AgentContextBuilderService {
         hasNarrativePlan: Object.keys(narrativePlan).length > 0,
         hasStoryUnitPlan: Object.keys(this.asRecord(narrativePlan.storyUnitPlan)).length > 0,
         hasLegacyStoryUnits: Array.isArray(narrativePlan.storyUnits) && narrativePlan.storyUnits.length > 0,
+        existingChapterNos,
+        existingChapterCount: existingChapterNos.length,
         ...(chapterOutlineBatchHints.length ? { chapterOutlineBatchHints } : {}),
       };
     });
@@ -312,6 +322,13 @@ export class AgentContextBuilderService {
 
   private stringArray(value: unknown) {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];
+  }
+
+  private uniquePositiveInts(values: unknown[]): number[] {
+    return [...new Set(values
+      .map((value) => Number(value))
+      .filter((value) => Number.isInteger(value) && value > 0))]
+      .sort((left, right) => left - right);
   }
 
   private importAssetTypesValue(value: unknown): ImportAssetTypeDto[] | undefined {
