@@ -69,6 +69,7 @@ export class PromptBuilderService {
       this.buildCraftBriefSection(context),
       this.buildSceneExecutionSection(context),
       this.buildPlannedTimelineSection(context),
+      this.buildStateSliceSection(context),
       this.buildContextLayerNotice(),
       this.buildGenerationProfileSection(context),
       this.buildForeshadowSection(context),
@@ -86,6 +87,7 @@ export class PromptBuilderService {
     const verifiedTimelineHits = context.contextPack.verifiedContext.structuredHits.filter((hit) => hit.sourceType === 'timeline_event');
     const plannedTimelineEvents = context.contextPack.planningContext?.plannedTimelineEvents ?? [];
     const craftBriefDiagnostics = this.extractCraftBriefDiagnostics(context.chapter.craftBrief);
+    const stateSliceDiagnostics = this.extractStateSliceDiagnostics(context.contextPack.planningContext?.stateSlice);
 
     return {
       system,
@@ -113,6 +115,9 @@ export class PromptBuilderService {
         microBeatSourceTrace: craftBriefDiagnostics.microBeatSourceTrace,
         materialRefCount: craftBriefDiagnostics.materialRefs.length,
         materialRefs: craftBriefDiagnostics.materialRefs,
+        stateSliceCounts: stateSliceDiagnostics.counts,
+        stateSliceWarnings: stateSliceDiagnostics.warnings,
+        stateSliceSourceTrace: stateSliceDiagnostics.sourceTrace,
         hasVolume: Boolean(context.volume),
         hasStyleProfile: Boolean(context.styleProfile),
         hasCraftBrief: this.hasRecordContent(context.chapter.craftBrief),
@@ -347,9 +352,50 @@ export class PromptBuilderService {
     return [
       '【上下文分层说明】',
       '- 【硬事实】、【Lorebook 命中】、【记忆召回】、【结构化事实召回】来自数据库或程序确定性上下文，可作为已验证上下文使用。',
+      '- 【最小状态包】中的 verified 只来自当前章之前或当前窗口可见的结构化事实；planned 只代表本章执行计划，不得写成前情事实。',
       '- 【本章用户意图/新增候选】只代表当前写作要求或本章新增候选，不等同于既有世界事实。',
       '- Retrieval Planner 的查询意图、召回诊断和未命中查询默认不进入正文事实区。',
     ].join('\n');
+  }
+
+  private buildStateSliceSection(data: ChapterPromptContext): string {
+    const stateSlice = data.contextPack.planningContext?.stateSlice;
+    if (!stateSlice) {
+      return '【最小状态包】\n- 未收集最小状态包；请只依据硬事实、结构化召回、执行卡和场景计划写作，不要自行补造角色状态。';
+    }
+    const verified = this.asRecord(stateSlice.verified);
+    const planned = this.asRecord(stateSlice.planned);
+    const diagnostics = this.asRecord(stateSlice.diagnostics);
+    const selectors = this.asRecord(stateSlice.selectors);
+    const selectorLine = [
+      this.stringArray(selectors?.participants).length ? `participants=${this.stringArray(selectors?.participants).join('、')}` : '',
+      this.stringArray(selectors?.locations).length ? `locations=${this.stringArray(selectors?.locations).join('、')}` : '',
+      this.stringArray(selectors?.items).length ? `items=${this.stringArray(selectors?.items).join('、')}` : '',
+      this.stringArray(selectors?.rules).length ? `rules=${this.stringArray(selectors?.rules).join('、')}` : '',
+      this.stringArray(selectors?.foreshadowIds).length ? `foreshadowIds=${this.stringArray(selectors?.foreshadowIds).join('、')}` : '',
+    ].filter(Boolean).join('｜') || '无结构化 selector';
+    const warnings = this.stringArray(diagnostics?.warnings);
+    const verifiedLines = [
+      ...this.asRecordArray(verified?.characterStates).slice(0, 8).map((row) => this.formatStateSliceCharacterState(row)),
+      ...this.asRecordArray(verified?.relationships).slice(0, 6).map((row) => this.formatStateSliceRelationship(row)),
+      ...this.asRecordArray(verified?.timelineEvents).slice(0, 6).map((row) => this.formatStateSliceTimelineEvent(row, 'verified')),
+      ...this.asRecordArray(verified?.lorebookEntries).slice(0, 6).map((row) => this.formatStateSliceLorebook(row)),
+      ...this.asRecordArray(verified?.foreshadowTracks).slice(0, 6).map((row) => this.formatStateSliceForeshadow(row, 'verified')),
+    ];
+    const plannedLines = [
+      ...this.asRecordArray(planned?.timelineEvents).slice(0, 6).map((row) => this.formatStateSliceTimelineEvent(row, 'planned')),
+      ...this.asRecordArray(planned?.foreshadowTracks).slice(0, 6).map((row) => this.formatStateSliceForeshadow(row, 'planned')),
+    ];
+    return [
+      '【最小状态包】',
+      '说明：这是按结构化参与者、地点、物品、规则和伏笔 ID 收窄后的状态包；verified 可作为当前已知事实，planned 只是本章执行目标，不是已经发生的事实。',
+      `Selector：${selectorLine}`,
+      warnings.length ? `Diagnostics：${warnings.join('；')}` : '',
+      '已验证状态（verified）：',
+      ...(verifiedLines.length ? verifiedLines : ['- 无']),
+      '本章 planned 状态（不可当作前情事实）：',
+      ...(plannedLines.length ? plannedLines : ['- 无']),
+    ].filter(Boolean).join('\n');
   }
 
   private buildGenerationProfileSection(data: ChapterPromptContext): string {
@@ -487,6 +533,88 @@ export class PromptBuilderService {
     return [`- [${traceParts}] ${event.title}`, ...fields.map((field) => `  ${field}`)].join('\n');
   }
 
+  private formatStateSliceCharacterState(row: Record<string, unknown>): string {
+    const trace = this.formatStateSliceSourceTrace(row.sourceTrace);
+    const fields = [
+      this.text(row.stateType) ? `类型：${this.text(row.stateType)}` : '',
+      this.text(row.stateValue) ? `状态：${this.text(row.stateValue)}` : '',
+      this.text(row.summary) ? `摘要：${this.text(row.summary)}` : '',
+      this.text(row.status) ? `status=${this.text(row.status)}` : '',
+    ].filter(Boolean).join('；');
+    return `- [${trace}] 角色状态｜${this.text(row.characterName) || '未知角色'}${fields ? `｜${fields}` : ''}`;
+  }
+
+  private formatStateSliceRelationship(row: Record<string, unknown>): string {
+    const trace = this.formatStateSliceSourceTrace(row.sourceTrace);
+    const pair = [this.text(row.characterAName), this.text(row.characterBName)].filter(Boolean).join(' / ') || '未知关系';
+    const fields = [
+      this.text(row.relationType) ? `类型：${this.text(row.relationType)}` : '',
+      this.text(row.publicState) ? `公开状态：${this.text(row.publicState)}` : '',
+      this.text(row.hiddenState) ? `隐藏状态：${this.text(row.hiddenState)}` : '',
+      this.text(row.conflictPoint) ? `冲突点：${this.text(row.conflictPoint)}` : '',
+      this.text(row.emotionalArc) ? `关系弧线：${this.text(row.emotionalArc)}` : '',
+    ].filter(Boolean).join('；');
+    return `- [${trace}] 人物关系｜${pair}${fields ? `｜${fields}` : ''}`;
+  }
+
+  private formatStateSliceTimelineEvent(row: Record<string, unknown>, layer: 'verified' | 'planned'): string {
+    const trace = this.formatStateSliceSourceTrace(row.sourceTrace);
+    const participants = this.stringArray(row.participants);
+    const knownBy = this.stringArray(row.knownBy);
+    const unknownBy = this.stringArray(row.unknownBy);
+    const fields = [
+      layer === 'planned' ? '层级：planned，本章计划事件，不是已发生事实' : '层级：verified，当前章之前的已确认事件',
+      this.text(row.eventTime) ? `时间：${this.text(row.eventTime)}` : '',
+      this.text(row.locationName) ? `地点：${this.text(row.locationName)}` : '',
+      participants.length ? `参与者：${participants.join('、')}` : '',
+      this.text(row.cause) ? `原因：${this.text(row.cause)}` : '',
+      this.text(row.result) ? `结果：${this.text(row.result)}` : '',
+      this.text(row.impactScope) ? `影响范围：${this.text(row.impactScope)}` : '',
+      knownBy.length ? `知情者：${knownBy.join('、')}` : '',
+      unknownBy.length ? `未知者：${unknownBy.join('、')}` : '',
+    ].filter(Boolean).join('；');
+    return `- [${trace}] 时间线｜${this.text(row.title) || '未命名事件'}｜${fields}`;
+  }
+
+  private formatStateSliceLorebook(row: Record<string, unknown>): string {
+    const trace = this.formatStateSliceSourceTrace(row.sourceTrace);
+    const fields = [
+      this.text(row.entryType) ? `类型：${this.text(row.entryType)}` : '',
+      this.text(row.summary) ? `摘要：${this.text(row.summary)}` : '',
+      this.text(row.content) ? `规则/内容：${this.text(row.content)}` : '',
+    ].filter(Boolean).join('；');
+    return `- [${trace}] 地点/物品/规则｜${this.text(row.title) || '未命名条目'}${fields ? `｜${fields}` : ''}`;
+  }
+
+  private formatStateSliceForeshadow(row: Record<string, unknown>, layer: 'verified' | 'planned'): string {
+    const trace = this.formatStateSliceSourceTrace(row.sourceTrace);
+    const window = [
+      this.text(row.firstSeenChapterNo) ? `firstSeen=${this.text(row.firstSeenChapterNo)}` : '',
+      this.text(row.lastSeenChapterNo) ? `lastSeen=${this.text(row.lastSeenChapterNo)}` : '',
+    ].filter(Boolean).join('，');
+    const fields = [
+      layer === 'planned' ? '层级：planned，本章伏笔计划，不是已发生事实' : '层级：verified，当前窗口内已登记伏笔',
+      this.text(row.status) ? `status=${this.text(row.status)}` : '',
+      this.text(row.scope) ? `scope=${this.text(row.scope)}` : '',
+      window ? `窗口：${window}` : '',
+      this.text(row.detail) ? `细节：${this.text(row.detail)}` : '',
+    ].filter(Boolean).join('；');
+    return `- [${trace}] 伏笔｜${this.text(row.title) || '未命名伏笔'}｜${fields}`;
+  }
+
+  private formatStateSliceSourceTrace(value: unknown): string {
+    const trace = this.asRecord(value);
+    if (!trace) return 'sourceTrace=missing';
+    return [
+      this.text(trace.sourceType) ? `sourceType=${this.text(trace.sourceType)}` : '',
+      this.text(trace.sourceId) ? `sourceId=${this.text(trace.sourceId)}` : '',
+      this.text(trace.projectId) ? `projectId=${this.text(trace.projectId)}` : '',
+      this.text(trace.chapterNo) ? `chapterNo=${this.text(trace.chapterNo)}` : '',
+      this.text(trace.status) ? `status=${this.text(trace.status)}` : '',
+      this.text(trace.selector) ? `selector=${this.text(trace.selector)}` : '',
+    ].filter(Boolean).join('｜') || 'sourceTrace=missing';
+  }
+
   private formatMicroBeat(item: Record<string, unknown>, index: number): string {
     const participants = this.stringArray(item.participants).join('、');
     const stateDelta = this.formatStateDelta(item.stateDelta);
@@ -606,6 +734,16 @@ export class PromptBuilderService {
       microBeatCount: this.asRecordArray(brief.microBeats).length,
       materialRefs: this.asRecordArray(brief.materialRefs),
       microBeatSourceTrace: brief.microBeatSourceTrace,
+    };
+  }
+
+  private extractStateSliceDiagnostics(value: unknown): { counts?: unknown; warnings: string[]; sourceTrace?: unknown } {
+    const stateSlice = this.asRecord(value);
+    const diagnostics = this.asRecord(stateSlice?.diagnostics);
+    return {
+      counts: diagnostics?.counts,
+      warnings: this.stringArray(diagnostics?.warnings),
+      sourceTrace: stateSlice?.sourceTrace,
     };
   }
 

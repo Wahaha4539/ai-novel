@@ -59,7 +59,90 @@ function craftBrief(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function promptContext(chapterCraftBrief: Record<string, unknown> | null = craftBrief()) {
+function stateSlice() {
+  return {
+    target: { chapterId: 'chapter-3', chapterNo: 3 },
+    selectors: { participants: ['Lin', 'Shen'], locations: ['Archive'], items: ['ledger'], rules: ['archive access rule'], foreshadowIds: ['foreshadow-1'] },
+    verified: {
+      characterStates: [{
+        id: 'state-1',
+        characterName: 'Lin',
+        stateType: 'position',
+        stateValue: 'inside the archive',
+        summary: 'Lin can reach the ledger drawer.',
+        status: 'auto',
+        sourceTrace: { sourceType: 'character_state_snapshot', sourceId: 'state-1', projectId: 'project-1', chapterNo: 2, selector: 'Lin' },
+      }],
+      relationships: [{
+        id: 'rel-1',
+        characterAName: 'Lin',
+        characterBName: 'Shen',
+        relationType: 'fragile_alliance',
+        publicState: 'cooperating under pressure',
+        hiddenState: 'Lin doubts Shen',
+        sourceTrace: { sourceType: 'relationship_edge', sourceId: 'rel-1', projectId: 'project-1', selector: 'Lin|Shen' },
+      }],
+      timelineEvents: [{
+        id: 'event-1',
+        title: 'Lin stole the access chit',
+        eventTime: 'chapter 2',
+        locationName: 'Archive',
+        participants: ['Lin'],
+        result: 'Lin can enter once.',
+        knownBy: ['Lin'],
+        unknownBy: ['Patrol'],
+        sourceTrace: { sourceType: 'verified_timeline_event', sourceId: 'event-1', projectId: 'project-1', chapterNo: 2 },
+      }],
+      lorebookEntries: [{
+        id: 'lore-1',
+        title: 'archive access rule',
+        entryType: 'rule',
+        summary: 'Every drawer opening is logged.',
+        content: 'Archive drawers record the badge used to open them.',
+        sourceTrace: { sourceType: 'lorebook_entry', sourceId: 'lore-1', projectId: 'project-1', selector: 'archive access rule' },
+      }],
+      foreshadowTracks: [],
+    },
+    planned: {
+      timelineEvents: [{
+        id: 'planned-1',
+        title: 'Ledger leaves under a false cover',
+        eventTime: 'chapter 3',
+        locationName: 'Archive',
+        participants: ['Lin', 'Shen'],
+        result: 'The ledger exits the archive.',
+        sourceTrace: { sourceType: 'planned_timeline_event', sourceId: 'planned-1', projectId: 'project-1', chapterNo: 3, status: 'planned' },
+      }],
+      foreshadowTracks: [{
+        id: 'foreshadow-1',
+        title: 'Patrol log',
+        detail: 'The log should become a later risk.',
+        status: 'planned',
+        scope: 'cross_chapter',
+        firstSeenChapterNo: 3,
+        lastSeenChapterNo: 5,
+        sourceTrace: { sourceType: 'planned_foreshadow_track', sourceId: 'foreshadow-1', projectId: 'project-1', chapterNo: 3, status: 'planned' },
+      }],
+    },
+    diagnostics: {
+      warnings: [],
+      counts: { verifiedCharacterStates: 1, plannedTimelineEvents: 1 },
+      noFutureFacts: true,
+      plannedAndVerifiedSeparated: true,
+    },
+    sourceTrace: {
+      sourceType: 'state_slice',
+      originTool: 'state_slice_service',
+      agentRunId: 'run-1',
+      projectId: 'project-1',
+      chapterId: 'chapter-3',
+      chapterNo: 3,
+      selectors: { participants: ['Lin', 'Shen'], locations: ['Archive'], items: ['ledger'], rules: ['archive access rule'], foreshadowIds: ['foreshadow-1'] },
+    },
+  };
+}
+
+function promptContext(chapterCraftBrief: Record<string, unknown> | null = craftBrief(), stateSliceValue?: Record<string, unknown>) {
   return {
     project: { id: 'project-1', title: 'Ledger Story', genre: 'mystery', tone: null, synopsis: null, outline: null },
     volume: null,
@@ -82,7 +165,7 @@ function promptContext(chapterCraftBrief: Record<string, unknown> | null = craft
     contextPack: {
       schemaVersion: 1,
       verifiedContext: { lorebookHits: [], memoryHits: [], structuredHits: [] },
-      planningContext: { sceneCards: [], plannedTimelineEvents: [] },
+      planningContext: { sceneCards: [], plannedTimelineEvents: [], stateSlice: stateSliceValue },
       userIntent: { instruction: 'Write the chapter.' },
       retrievalDiagnostics: {
         includeLorebook: false,
@@ -106,6 +189,23 @@ test('PromptBuilderService renders microBeats as execution order and exposes deb
   assert.equal(result.debug.microBeatCount, 2);
   assert.equal(result.debug.materialRefCount, 1);
   assert.deepEqual(result.debug.microBeatSourceTrace, { originTool: 'persist_chapter_microbeats', beatCount: 2 });
+});
+
+test('PromptBuilderService renders minimal state slice with verified and planned layers', async () => {
+  const service = new PromptBuilderService(createPrisma() as never);
+
+  const result = await service.buildChapterPrompt(promptContext(craftBrief(), stateSlice()) as never);
+
+  assert.match(result.user, /【最小状态包】/);
+  assert.match(result.user, /已验证状态（verified）/);
+  assert.match(result.user, /sourceType=character_state_snapshot/);
+  assert.match(result.user, /Every drawer opening is logged/);
+  assert.match(result.user, /本章 planned 状态（不可当作前情事实）/);
+  assert.match(result.user, /不是已发生事实/);
+  assert.match(result.user, /sourceType=planned_timeline_event/);
+  assert.equal((result.debug.stateSliceCounts as Record<string, number>).verifiedCharacterStates, 1);
+  assert.deepEqual(result.debug.stateSliceWarnings, []);
+  assert.deepEqual((result.debug.stateSliceSourceTrace as Record<string, unknown>).originTool, 'state_slice_service');
 });
 
 test('PromptBuilderService keeps legacy prompts stable when microBeats are absent', async () => {
