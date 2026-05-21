@@ -9,7 +9,7 @@ interface CollectChapterContextInput {
 
 interface ChapterContextOutput {
   project: { id: string; title: string; genre: string | null; theme: string | null; tone: string | null; synopsis: string | null; outline: string | null };
-  chapter: { id: string; chapterNo: number; title: string | null; objective: string | null; conflict: string | null; outline: string | null; expectedWordCount: number | null };
+  chapter: { id: string; chapterNo: number; title: string | null; objective: string | null; conflict: string | null; outline: string | null; expectedWordCount: number | null; craftBrief: unknown | null };
   previousChapters: Array<{ chapterNo: number; title: string | null; objective: string | null; outline: string | null; latestDraftExcerpt: string | null }>;
   characters: Array<{ name: string; roleType: string | null; personalityCore: string | null; motivation: string | null; speechStyle: string | null }>;
   lorebookEntries: Array<{ title: string; entryType: string; summary: string | null; content: string }>;
@@ -86,7 +86,7 @@ export class CollectChapterContextTool implements BaseTool<CollectChapterContext
 
     return {
       project: { id: chapter.project.id, title: chapter.project.title, genre: chapter.project.genre, theme: chapter.project.theme, tone: chapter.project.tone, synopsis: chapter.project.synopsis, outline: chapter.project.outline },
-      chapter: { id: chapter.id, chapterNo: chapter.chapterNo, title: chapter.title, objective: chapter.objective, conflict: chapter.conflict, outline: chapter.outline, expectedWordCount: chapter.expectedWordCount },
+      chapter: { id: chapter.id, chapterNo: chapter.chapterNo, title: chapter.title, objective: chapter.objective, conflict: chapter.conflict, outline: chapter.outline, expectedWordCount: chapter.expectedWordCount, craftBrief: chapter.craftBrief },
       previousChapters: previousChapters.reverse().map((item) => ({
         chapterNo: item.chapterNo,
         title: item.title,
