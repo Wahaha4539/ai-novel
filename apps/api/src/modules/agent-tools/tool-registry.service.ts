@@ -31,6 +31,7 @@ import { GenerateOutlinePreviewTool } from './tools/generate-outline-preview.too
 import { GeneratePowerSystemPreviewTool } from './tools/generate-power-system-preview.tool';
 import { GeneratePropSystemPreviewTool } from './tools/generate-prop-system-preview.tool';
 import { GenerateStoryBiblePreviewTool } from './tools/generate-story-bible-preview.tool';
+import { GenerateStoryMaterialPreviewTool } from './tools/generate-story-material-preview.tool';
 import { GenerateStoryUnitsPreviewTool, PersistStoryUnitsTool } from './tools/generate-story-units-preview.tool';
 import { GenerateVolumeOutlinePreviewTool } from './tools/generate-volume-outline-preview.tool';
 import { GenerateWorldbuildingPreviewTool } from './tools/generate-worldbuilding-preview.tool';
@@ -152,6 +153,7 @@ export class ToolRegistryService implements OnModuleInit {
     private readonly generateDeconstructionNotePreviewTool: GenerateDeconstructionNotePreviewTool,
     private readonly validateDeconstructionNoteTool: ValidateDeconstructionNoteTool,
     private readonly persistDeconstructionNoteTool: PersistDeconstructionNoteTool,
+    private readonly generateStoryMaterialPreviewTool: GenerateStoryMaterialPreviewTool,
     private readonly buildImportBriefTool: BuildImportBriefTool,
     private readonly buildImportPreviewTool: BuildImportPreviewTool,
     private readonly generateImportProjectProfilePreviewTool: GenerateImportProjectProfilePreviewTool,
@@ -240,6 +242,7 @@ export class ToolRegistryService implements OnModuleInit {
     this.register(this.generateDeconstructionNotePreviewTool);
     this.register(this.validateDeconstructionNoteTool);
     this.register(this.persistDeconstructionNoteTool);
+    this.register(this.generateStoryMaterialPreviewTool);
     this.register(this.buildImportBriefTool);
     this.register(this.buildImportPreviewTool);
     this.register(this.generateImportProjectProfilePreviewTool);

@@ -103,6 +103,7 @@ const constructorToolNames = [
   'generate_deconstruction_note_preview',
   'validate_deconstruction_note',
   'persist_deconstruction_note',
+  'generate_story_material_preview',
   'build_import_brief',
   'build_import_preview',
   'generate_import_project_profile_preview',
