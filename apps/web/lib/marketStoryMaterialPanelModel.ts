@@ -47,6 +47,21 @@ export type StoryMaterialFormData = {
   status: string;
 };
 
+export type StructuredRubricIssue = {
+  severity: string;
+  code?: string;
+  message: string;
+  targetRef?: string;
+};
+
+export type DeconstructionReviewState = {
+  valid?: boolean;
+  rejected: boolean;
+  issues: StructuredRubricIssue[];
+  risks: string[];
+  rejectedCandidates: Array<{ id?: string; title?: string; reason?: string }>;
+};
+
 export function parseCsvList(value: string): string[] {
   return Array.from(new Set(value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)));
 }
@@ -234,4 +249,124 @@ export function comparableWorkToForm(work: {
     userNotes: work.userNotes ?? '',
     status: work.status ?? 'active',
   };
+}
+
+export function extractDeconstructionReviewState(note: {
+  status?: string | null;
+  extractedSignals?: Record<string, unknown> | null;
+}): DeconstructionReviewState {
+  const source = isPlainRecord(note.extractedSignals) ? note.extractedSignals : {};
+  const reviewBlocks = [
+    source,
+    source.qualityReview,
+    source.rubric,
+    source.rubricReview,
+    source.validation,
+    source.llmRubric,
+    source.qualityGate,
+  ].filter(isPlainRecord);
+
+  const explicitValid = firstBoolean(reviewBlocks.map((block) => block.valid));
+  const explicitAccepted = firstBoolean(reviewBlocks.map((block) => block.accepted));
+  const rejected = note.status === 'rejected' || explicitValid === false || explicitAccepted === false;
+
+  return {
+    valid: explicitValid ?? explicitAccepted,
+    rejected,
+    issues: uniqueIssues(reviewBlocks.flatMap((block) => readIssueList(block.issues))),
+    risks: uniqueStrings([
+      ...reviewBlocks.flatMap((block) => readStringList(block.risks)),
+      ...reviewBlocks.flatMap((block) => readStringList(block.riskNotes)),
+    ]),
+    rejectedCandidates: readRejectedCandidates(source),
+  };
+}
+
+export function buildStoryMaterialPreviewAgentRequest(note: {
+  id: string;
+  title: string;
+  noteType: string;
+}) {
+  return {
+    message: [
+      `请基于拆文笔记「${note.title}」生成抽象 StoryMaterial 预览。`,
+      `结构化上下文 selectedDeconstructionNoteId=${note.id}，noteType=${note.noteType}。`,
+      '请先生成 StoryMaterial preview，再执行 validate_story_material；不要直接写入。',
+      '只有候选通过校验并由我显式审批后，才允许进入 persist_story_material。失败、字段缺失或数量不足时请直接报错。',
+    ].join('\n'),
+    pageContext: {
+      sourcePage: 'market_materials',
+      selectionIntent: 'story_material_preview_from_deconstruction_note',
+      selectedDeconstructionNoteId: note.id,
+      selectedDeconstructionNoteTitle: note.title,
+      selectedDeconstructionNoteType: note.noteType,
+    },
+  };
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function firstBoolean(values: unknown[]): boolean | undefined {
+  const found = values.find((value) => typeof value === 'boolean');
+  return typeof found === 'boolean' ? found : undefined;
+}
+
+function readIssueList(value: unknown): StructuredRubricIssue[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item === 'string' && item.trim()) {
+      return [{ severity: 'warning', message: item.trim() }];
+    }
+    if (!isPlainRecord(item)) return [];
+    const message = typeof item.message === 'string' ? item.message.trim() : '';
+    if (!message) return [];
+    return [{
+      severity: typeof item.severity === 'string' && item.severity.trim() ? item.severity.trim() : 'warning',
+      code: typeof item.code === 'string' && item.code.trim() ? item.code.trim() : undefined,
+      message,
+      targetRef: typeof item.targetRef === 'string' && item.targetRef.trim() ? item.targetRef.trim() : undefined,
+    }];
+  });
+}
+
+function readStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : '')).filter(Boolean) : [];
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return Array.from(new Set(values));
+}
+
+function uniqueIssues(issues: StructuredRubricIssue[]): StructuredRubricIssue[] {
+  const seen = new Set<string>();
+  return issues.filter((issue) => {
+    const key = `${issue.severity}:${issue.code ?? ''}:${issue.targetRef ?? ''}:${issue.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function readRejectedCandidates(source: Record<string, unknown>) {
+  const candidateGroups = [source.candidates, source.storyMaterialCandidates, source.materialCandidates]
+    .filter(Array.isArray) as unknown[][];
+  return candidateGroups.flatMap((items) => items.flatMap((item) => {
+    if (!isPlainRecord(item)) return [];
+    const status = typeof item.status === 'string' ? item.status : undefined;
+    const valid = typeof item.valid === 'boolean' ? item.valid : undefined;
+    const accepted = typeof item.accepted === 'boolean' ? item.accepted : undefined;
+    const isRejected = status === 'rejected' || valid === false || accepted === false;
+    if (!isRejected) return [];
+    return [{
+      id: typeof item.id === 'string' ? item.id : typeof item.candidateId === 'string' ? item.candidateId : undefined,
+      title: typeof item.title === 'string' ? item.title : undefined,
+      reason: typeof item.reason === 'string'
+        ? item.reason
+        : typeof item.message === 'string'
+          ? item.message
+          : undefined,
+    }];
+  }));
 }

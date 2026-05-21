@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ComparableWork, DeconstructionNote, MarketSnapshot, ProjectSummary, StoryMaterial } from '../types/dashboard';
 import { useMarketStoryMaterialActions } from '../hooks/useMarketStoryMaterialActions';
+import type { AgentPageContext } from '../hooks/useAgentRun';
 import {
+  buildStoryMaterialPreviewAgentRequest,
   buildComparableWorkPayload,
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
   buildStoryMaterialPayload,
   comparableWorkToForm,
+  extractDeconstructionReviewState,
   formatJson,
   marketSnapshotToForm,
 } from '../lib/marketStoryMaterialPanelModel';
@@ -16,6 +19,7 @@ type TabId = 'market' | 'notes' | 'materials';
 interface Props {
   selectedProject?: ProjectSummary;
   selectedProjectId: string;
+  onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext }) => void;
 }
 
 const TAB_ITEMS: Array<{ id: TabId; label: string; accent: string }> = [
@@ -67,7 +71,7 @@ const INITIAL_MATERIAL_FORM = {
   status: 'active',
 };
 
-export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }: Props) {
+export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, onStartAgentRequest }: Props) {
   const [activeTab, setActiveTab] = useState<TabId>('market');
   const [marketForm, setMarketForm] = useState(INITIAL_MARKET_FORM);
   const [workForm, setWorkForm] = useState(INITIAL_WORK_FORM);
@@ -330,6 +334,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId }:
             form={noteForm}
             setForm={setNoteForm}
             onCreate={handleCreateDeconstructionNote}
+            onStartStoryMaterialPreview={(note) => onStartAgentRequest?.(buildStoryMaterialPreviewAgentRequest(note))}
             onArchive={async (id) => {
               clearMessages();
               const ok = await actions.deconstructionNotes.archive(id);
@@ -590,6 +595,7 @@ function NotesTab({
   form,
   setForm,
   onCreate,
+  onStartStoryMaterialPreview,
   onArchive,
   loading,
 }: {
@@ -599,6 +605,7 @@ function NotesTab({
   form: typeof INITIAL_NOTE_FORM;
   setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_NOTE_FORM>>;
   onCreate: () => void;
+  onStartStoryMaterialPreview?: (note: DeconstructionNote) => void;
   onArchive: (id: string) => void | Promise<void>;
   loading: boolean;
 }) {
@@ -640,15 +647,39 @@ function NotesTab({
         count={notes.length}
         emptyText="暂无拆文笔记"
         rows={notes}
-        render={(note) => (
-          <ResourceCard key={note.id} title={note.title} status={note.status} onArchive={note.status !== 'archived' ? () => onArchive(note.id) : undefined}>
-            <ChipRow values={[note.noteType, note.comparableWorkId ? workById.get(note.comparableWorkId)?.title : undefined].filter((item): item is string => Boolean(item))} />
-            <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
-              <PanelSlice title="原始笔记" text={note.content} />
-              <JsonBlock title="结构化摘录" value={note.extractedSignals} />
-            </div>
-          </ResourceCard>
-        )}
+        render={(note) => {
+          const reviewState = extractDeconstructionReviewState(note);
+          const canStartPreview = !!onStartStoryMaterialPreview && note.status !== 'archived' && !reviewState.rejected;
+          return (
+            <ResourceCard
+              key={note.id}
+              title={note.title}
+              status={reviewState.rejected ? `${note.status} / rejected` : note.status}
+              onArchive={note.status !== 'archived' ? () => onArchive(note.id) : undefined}
+              tone={reviewState.rejected ? 'danger' : undefined}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ChipRow values={[note.noteType, note.comparableWorkId ? workById.get(note.comparableWorkId)?.title : undefined].filter((item): item is string => Boolean(item))} />
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => onStartStoryMaterialPreview?.(note)}
+                  disabled={!canStartPreview}
+                  title={reviewState.rejected ? '该拆文笔记或候选已被结构化校验标记为 rejected，不能作为写入候选继续推进。' : '进入 Agent 工作台生成并校验 StoryMaterial 预览'}
+                  style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem', opacity: canStartPreview ? 1 : 0.48 }}
+                >
+                  生成素材预览
+                </button>
+              </div>
+              <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
+                <PanelSlice title="原始笔记" text={note.content} />
+                <JsonBlock title="结构化摘录 / 抽象信号" value={note.extractedSignals} />
+                <RubricRiskBlock reviewState={reviewState} />
+                <JsonBlock title="sourceTrace" value={note.sourceTrace} />
+              </div>
+            </ResourceCard>
+          );
+        }}
       />
     </div>
   );
@@ -764,6 +795,7 @@ function ResourceCard({
   onSelect,
   onEdit,
   onArchive,
+  tone,
 }: {
   title: string;
   status: string;
@@ -771,13 +803,14 @@ function ResourceCard({
   onSelect?: () => void | Promise<void>;
   onEdit?: () => void | Promise<void>;
   onArchive?: () => void | Promise<void>;
+  tone?: 'danger';
 }) {
   return (
-    <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', background: 'var(--bg-card)', padding: '0.9rem' }}>
+    <div style={{ border: `1px solid ${tone === 'danger' ? 'rgba(248,113,113,0.55)' : 'var(--border-dim)'}`, borderRadius: '0.5rem', background: tone === 'danger' ? 'rgba(127,29,29,0.12)' : 'var(--bg-card)', padding: '0.9rem' }}>
       <div className="flex items-start justify-between gap-3">
         <strong className="text-sm" style={{ color: 'var(--text-main)', lineHeight: 1.35 }}>{title}</strong>
         <div className="flex items-center gap-2">
-          <span className="badge" style={{ fontSize: '0.62rem' }}>{status}</span>
+          <span className="badge" style={{ fontSize: '0.62rem', color: tone === 'danger' ? '#fecaca' : undefined, borderColor: tone === 'danger' ? 'rgba(248,113,113,0.45)' : undefined }}>{status}</span>
           {onSelect ? <button type="button" className="btn-secondary" onClick={onSelect} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>详情</button> : null}
           {onEdit ? <button type="button" className="btn-secondary" onClick={onEdit} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>编辑</button> : null}
           {onArchive ? <button type="button" className="btn-secondary" onClick={onArchive} style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}>归档</button> : null}
@@ -813,6 +846,42 @@ function PanelSlice({ title, text }: { title: string; text: string }) {
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
       <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{title}</div>
       <p className="text-xs mt-1" style={{ color: 'var(--text-main)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{text}</p>
+    </div>
+  );
+}
+
+function RubricRiskBlock({ reviewState }: { reviewState: ReturnType<typeof extractDeconstructionReviewState> }) {
+  const statusText = reviewState.rejected ? 'rejected' : reviewState.valid === true ? 'valid' : 'pending';
+  return (
+    <div style={{ border: `1px solid ${reviewState.rejected ? 'rgba(248,113,113,0.5)' : 'var(--border-dim)'}`, borderRadius: '0.45rem', padding: '0.65rem', background: reviewState.rejected ? 'rgba(127,29,29,0.12)' : 'rgba(120,113,108,0.06)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>LLM rubric / 风险</div>
+        <span className="badge" style={{ fontSize: '0.62rem', color: reviewState.rejected ? '#fecaca' : undefined }}>{statusText}</span>
+      </div>
+      {reviewState.issues.length || reviewState.risks.length || reviewState.rejectedCandidates.length ? (
+        <div className="mt-2 grid" style={{ gap: '0.5rem' }}>
+          {reviewState.issues.map((issue, index) => (
+            <div key={`${issue.code ?? 'issue'}-${index}`} className="text-xs" style={{ color: issue.severity === 'error' ? '#fecaca' : 'var(--text-main)', lineHeight: 1.55 }}>
+              <strong>{issue.severity}</strong>{issue.code ? ` · ${issue.code}` : ''}{issue.targetRef ? ` · ${issue.targetRef}` : ''}: {issue.message}
+            </div>
+          ))}
+          {reviewState.risks.map((risk) => (
+            <div key={risk} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>risk: {risk}</div>
+          ))}
+          {reviewState.rejectedCandidates.length ? (
+            <div className="grid" style={{ gap: '0.35rem' }}>
+              <div className="text-xs font-bold" style={{ color: '#fecaca' }}>rejected candidates 不可写入</div>
+              {reviewState.rejectedCandidates.map((candidate, index) => (
+                <div key={`${candidate.id ?? 'candidate'}-${index}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>
+                  {candidate.title ?? candidate.id ?? '未命名候选'}{candidate.reason ? ` · ${candidate.reason}` : ''}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>暂无结构化 rubric 风险；保存素材前仍需通过 Agent 校验。</div>
+      )}
     </div>
   );
 }

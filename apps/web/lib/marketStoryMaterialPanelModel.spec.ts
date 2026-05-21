@@ -4,7 +4,9 @@ import {
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
   buildStoryMaterialPayload,
+  buildStoryMaterialPreviewAgentRequest,
   comparableWorkToForm,
+  extractDeconstructionReviewState,
   marketSnapshotToForm,
   parseCsvList,
   parseJsonObject,
@@ -129,6 +131,47 @@ test('story material payload requires abstract structure and traces source notes
     }),
     /抽象结构 不能为空对象/,
   );
+});
+
+test('deconstruction review state reads only structured rubric fields', () => {
+  const review = extractDeconstructionReviewState({
+    status: 'draft',
+    extractedSignals: {
+      qualityReview: {
+        valid: false,
+        issues: [{ severity: 'error', code: 'TOO_CLOSE', message: '抽象层不足', targetRef: 'note-1' }],
+        riskNotes: ['需要继续抽象'],
+      },
+      candidates: [
+        { candidateId: 'candidate-a', title: '可迁移节奏', accepted: true },
+        { candidateId: 'candidate-b', title: '过近桥段', accepted: false, reason: '未通过 LLM rubric' },
+      ],
+    },
+  });
+
+  assert.equal(review.rejected, true);
+  assert.equal(review.valid, false);
+  assert.deepEqual(review.issues, [{ severity: 'error', code: 'TOO_CLOSE', message: '抽象层不足', targetRef: 'note-1' }]);
+  assert.deepEqual(review.risks, ['需要继续抽象']);
+  assert.deepEqual(review.rejectedCandidates, [{ id: 'candidate-b', title: '过近桥段', reason: '未通过 LLM rubric' }]);
+});
+
+test('story material preview agent request carries explicit note context without writing', () => {
+  const request = buildStoryMaterialPreviewAgentRequest({
+    id: 'note-123',
+    title: '三章节奏拆解',
+    noteType: 'pacing',
+  });
+
+  assert.match(request.message, /StoryMaterial 预览/);
+  assert.match(request.message, /不要直接写入/);
+  assert.deepEqual(request.pageContext, {
+    sourcePage: 'market_materials',
+    selectionIntent: 'story_material_preview_from_deconstruction_note',
+    selectedDeconstructionNoteId: 'note-123',
+    selectedDeconstructionNoteTitle: '三章节奏拆解',
+    selectedDeconstructionNoteType: 'pacing',
+  });
 });
 
 for (const item of tests) {

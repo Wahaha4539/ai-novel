@@ -306,6 +306,15 @@ export default function HomePage() {
     setActiveView('agent');
   }, []);
 
+  const handleStartAgentRequest = useCallback(({ message, pageContext }: { message: string; pageContext: AgentPageContext }) => {
+    setPendingAgentRequest({
+      id: `panel-${Date.now().toString(36)}-${pageContext.sourcePage ?? 'workspace'}`,
+      message,
+      pageContext,
+    });
+    setActiveView('agent');
+  }, []);
+
   const showProjectManagement = activeView === 'projects';
   const hasProject = !!selectedProject;
   const showInspector = hasProject && activeView === 'editor';
@@ -395,7 +404,7 @@ export default function HomePage() {
         ) : activeView === 'pacing' ? (
           <PacingPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} volumes={data.volumes} chapters={chapters} />
         ) : activeView === 'market-materials' ? (
-          <MarketStoryMaterialPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} />
+          <MarketStoryMaterialPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} onStartAgentRequest={handleStartAgentRequest} />
         ) : activeView === 'chapter-patterns' ? (
           <PlotMechanismPanel selectedProject={selectedProject} selectedProjectId={data.selectedProjectId} chapters={chapters} selectedChapterId={data.selectedChapterId} />
         ) : activeView === 'quality-reports' ? (
