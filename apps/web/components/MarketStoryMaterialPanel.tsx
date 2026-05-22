@@ -3,6 +3,7 @@ import type { ChapterSummary, ComparableWork, DeconstructionNote, MarketSnapshot
 import { useMarketStoryMaterialActions } from '../hooks/useMarketStoryMaterialActions';
 import type { AgentPageContext } from '../hooks/useAgentRun';
 import {
+  buildAutoDeconstructionAgentRequest,
   buildStoryMaterialAdaptAgentRequest,
   buildStoryMaterialFilterOptions,
   buildStoryMaterialPreviewAgentRequest,
@@ -233,7 +234,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
         <div className="flex items-center gap-3">
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', boxShadow: '0 0 10px rgba(56,189,248,0.45)' }} />
           <h1 className="text-lg font-bold text-heading">市场拆文素材</h1>
-          <span className="badge" style={{ background: 'rgba(56,189,248,0.12)', color: '#7dd3fc', border: 'none' }}>手工录入</span>
+          <span className="badge" style={{ background: 'rgba(56,189,248,0.12)', color: '#7dd3fc', border: 'none' }}>私人工具</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs font-medium" style={{ color: 'var(--text-dim)' }}>{selectedProject?.title ?? '未选择项目'}</div>
@@ -273,7 +274,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
           />
         </div>
         <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>
-          首版只保存用户手工录入的观察、元信息、拆文笔记和抽象结构，不保存竞品完整正文，也不自动抓取第三方榜单。
+          可粘贴正文、笔记或市场记录，系统会自动整理成拆文笔记和抽象素材；你不用反复填写来源说明或校验备注。
         </p>
       </div>
 
@@ -351,6 +352,14 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
             form={noteForm}
             setForm={setNoteForm}
             onCreate={handleCreateDeconstructionNote}
+            onStartAutoDeconstruction={onStartAgentRequest ? () => {
+              clearMessages();
+              try {
+                onStartAgentRequest?.(buildAutoDeconstructionAgentRequest(noteForm));
+              } catch (formError) {
+                setLocalError(formError instanceof Error ? formError.message : '自动拆文请求错误。');
+              }
+            } : undefined}
             onStartStoryMaterialPreview={(note) => onStartAgentRequest?.(buildStoryMaterialPreviewAgentRequest(note))}
             onArchive={async (id) => {
               clearMessages();
@@ -443,7 +452,7 @@ function MarketTab({
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.95fr) minmax(24rem, 1.25fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
         <h2 className="text-base font-bold text-heading">{editingMarketSnapshotId ? '编辑市场观察' : '录入市场观察'}</h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>保存平台、题材、字数范围和观察摘要，不保存榜单页面或正文。</p>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>保存平台、题材、字数范围和观察摘要，后续可交给 Agent 自动整理。</p>
         <div className="mt-4 space-y-3">
           <Field label="平台目标">
             <input className="input-field" value={marketForm.platformTarget} onChange={(event) => setMarketForm((current) => ({ ...current, platformTarget: event.target.value }))} placeholder="起点 / 番茄 / 七猫" />
@@ -578,7 +587,7 @@ function MarketSnapshotDetail({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-heading">市场观察详情</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>竞品元信息可以挂在这次观察下，用来保持同一组市场信号的来源关系。</p>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>竞品元信息可以挂在这次观察下，用来保持同一组市场信号的关联关系。</p>
         </div>
         <button type="button" className="btn-secondary" onClick={() => onEditSnapshot(snapshot)} style={{ fontSize: '0.7rem' }}>编辑观察</button>
       </div>
@@ -591,7 +600,6 @@ function MarketSnapshotDetail({
         {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.6 }}>{snapshot.summary}</p> : null}
         <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
           <JsonBlock title="观察条件" value={snapshot.queryScope} />
-          <JsonBlock title="sourceTrace" value={snapshot.sourceTrace} />
         </div>
       </div>
       <div className="mt-3">
@@ -622,6 +630,7 @@ function NotesTab({
   form,
   setForm,
   onCreate,
+  onStartAutoDeconstruction,
   onStartStoryMaterialPreview,
   onArchive,
   loading,
@@ -632,6 +641,7 @@ function NotesTab({
   form: typeof INITIAL_NOTE_FORM;
   setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_NOTE_FORM>>;
   onCreate: () => void;
+  onStartAutoDeconstruction?: () => void;
   onStartStoryMaterialPreview?: (note: DeconstructionNote) => void;
   onArchive: (id: string) => void | Promise<void>;
   loading: boolean;
@@ -639,8 +649,8 @@ function NotesTab({
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">录入拆文笔记</h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>这里保存用户自己的拆解、摘要和结构观察，不直接进入正文生成。</p>
+        <h2 className="text-base font-bold text-heading">拆文笔记</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>可直接粘贴正文或笔记，让 Agent 自动拆成结构化素材。</p>
         <div className="mt-4 space-y-3">
           <Field label="关联竞品">
             <select className="input-field" value={form.comparableWorkId} onChange={(event) => setForm((current) => ({ ...current, comparableWorkId: event.target.value }))}>
@@ -665,7 +675,18 @@ function NotesTab({
           <Field label="结构化摘录 JSON">
             <textarea className="input-field font-mono" value={form.extractedSignalsText} onChange={(event) => setForm((current) => ({ ...current, extractedSignalsText: event.target.value }))} style={{ minHeight: '7rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
-          <button className="btn" onClick={onCreate} disabled={loading}>保存拆文笔记</button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={onCreate} disabled={loading}>保存拆文笔记</button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onStartAutoDeconstruction}
+              disabled={loading || !onStartAutoDeconstruction || !form.content.trim()}
+              title={form.content.trim() ? '进入 Agent 工作台，自动拆文并生成 StoryMaterial 预览' : '先粘贴正文或笔记'}
+            >
+              AI 自动拆文
+            </button>
+          </div>
         </div>
       </section>
 
@@ -692,7 +713,7 @@ function NotesTab({
                   className="btn-secondary"
                   onClick={() => onStartStoryMaterialPreview?.(note)}
                   disabled={!canStartPreview}
-                  title={reviewState.rejected ? '该拆文笔记或候选已被结构化校验标记为 rejected，不能作为写入候选继续推进。' : '进入 Agent 工作台生成并校验 StoryMaterial 预览'}
+                  title={reviewState.rejected ? '该拆文笔记未通过结构化校验，不能作为写入候选继续推进。' : '进入 Agent 工作台生成并校验 StoryMaterial 预览'}
                   style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem', opacity: canStartPreview ? 1 : 0.48 }}
                 >
                   生成素材预览
@@ -701,8 +722,7 @@ function NotesTab({
               <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
                 <PanelSlice title="原始笔记" text={note.content} />
                 <JsonBlock title="结构化摘录 / 抽象信号" value={note.extractedSignals} />
-                <RubricRiskBlock reviewState={reviewState} />
-                <JsonBlock title="sourceTrace" value={note.sourceTrace} />
+                <RubricStatusBlock reviewState={reviewState} />
               </div>
             </ResourceCard>
           );
@@ -764,7 +784,7 @@ function MaterialsTab({
               <input className="input-field" value={form.genreTagsText} onChange={(event) => setForm((current) => ({ ...current, genreTagsText: event.target.value }))} />
             </Field>
           </div>
-          <Field label="来源拆文笔记 ID">
+          <Field label="关联拆文笔记 ID">
             <input className="input-field" value={form.sourceNoteIdsText} onChange={(event) => setForm((current) => ({ ...current, sourceNoteIdsText: event.target.value }))} placeholder={notes[0]?.id ?? '可留空，或用逗号分隔多个 note id'} />
           </Field>
           <Field label="素材摘要">
@@ -775,9 +795,6 @@ function MaterialsTab({
           </Field>
           <Field label="适用条件 JSON">
             <textarea className="input-field font-mono" value={form.fitCriteriaText} onChange={(event) => setForm((current) => ({ ...current, fitCriteriaText: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical', fontSize: '0.76rem' }} />
-          </Field>
-          <Field label="风险列表 JSON">
-            <textarea className="input-field font-mono" value={form.risksText} onChange={(event) => setForm((current) => ({ ...current, risksText: event.target.value }))} style={{ minHeight: '4rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
           <button className="btn" onClick={onCreate} disabled={loading}>保存故事素材</button>
         </div>
@@ -817,7 +834,7 @@ function MaterialsTab({
                 <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
                   <StructureSummaryBlock rows={structureSummary} />
                   <JsonBlock title="适用条件" value={material.fitCriteria} />
-                  <RiskList risks={material.risks} />
+                  <ReviewNoteList notes={material.risks} />
                   {material.sourceNoteIds.length ? (
                     <div className="flex flex-wrap gap-1">
                       {material.sourceNoteIds.map((id) => (
@@ -905,19 +922,16 @@ function StructureSummaryBlock({ rows }: { rows: Array<{ label: string; value: s
   );
 }
 
-function RiskList({ risks }: { risks: unknown[] }) {
+function ReviewNoteList({ notes }: { notes: unknown[] }) {
+  if (!notes.length) return null;
   return (
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
-      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>风险</div>
-      {risks.length ? (
-        <div className="mt-2 grid" style={{ gap: '0.35rem' }}>
-          {risks.map((risk, index) => (
-            <div key={`${index}-${formatRisk(risk)}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{formatRisk(risk)}</div>
-          ))}
-        </div>
-      ) : (
-        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)' }}>暂无结构化风险。</div>
-      )}
+      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>校验备注</div>
+      <div className="mt-2 grid" style={{ gap: '0.35rem' }}>
+        {notes.map((note, index) => (
+          <div key={`${index}-${formatRisk(note)}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{formatRisk(note)}</div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -998,12 +1012,12 @@ function PanelSlice({ title, text }: { title: string; text: string }) {
   );
 }
 
-function RubricRiskBlock({ reviewState }: { reviewState: ReturnType<typeof extractDeconstructionReviewState> }) {
+function RubricStatusBlock({ reviewState }: { reviewState: ReturnType<typeof extractDeconstructionReviewState> }) {
   const statusText = reviewState.rejected ? 'rejected' : reviewState.valid === true ? 'valid' : 'pending';
   return (
     <div style={{ border: `1px solid ${reviewState.rejected ? 'rgba(248,113,113,0.5)' : 'var(--border-dim)'}`, borderRadius: '0.45rem', padding: '0.65rem', background: reviewState.rejected ? 'rgba(127,29,29,0.12)' : 'rgba(120,113,108,0.06)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>LLM rubric / 风险</div>
+        <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>LLM 校验</div>
         <span className="badge" style={{ fontSize: '0.62rem', color: reviewState.rejected ? '#fecaca' : undefined }}>{statusText}</span>
       </div>
       {reviewState.issues.length || reviewState.risks.length || reviewState.rejectedCandidates.length ? (
@@ -1014,7 +1028,7 @@ function RubricRiskBlock({ reviewState }: { reviewState: ReturnType<typeof extra
             </div>
           ))}
           {reviewState.risks.map((risk) => (
-            <div key={risk} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>risk: {risk}</div>
+            <div key={risk} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>note: {risk}</div>
           ))}
           {reviewState.rejectedCandidates.length ? (
             <div className="grid" style={{ gap: '0.35rem' }}>
@@ -1028,7 +1042,7 @@ function RubricRiskBlock({ reviewState }: { reviewState: ReturnType<typeof extra
           ) : null}
         </div>
       ) : (
-        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>暂无结构化 rubric 风险；保存素材前仍需通过 Agent 校验。</div>
+        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>暂无结构化校验备注；保存素材前仍需通过 Agent 校验。</div>
       )}
     </div>
   );

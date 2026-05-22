@@ -16,12 +16,12 @@ export const mdsmToolBundles: ToolBundleDefinition[] = [
     optionalToolNames: ['read_source_document', 'analyze_source_text', 'inspect_project_context'],
     deniedToolNames: ['write_chapter', 'rewrite_chapter', 'write_chapter_series', 'persist_outline', 'persist_volume_outline'],
     plannerGuidance: [
-      'Use this bundle when the user wants to turn user-owned deconstruction notes into reusable abstract StoryMaterial assets.',
+      'Use this bundle when the user wants to turn pasted text, deconstruction notes, or reading notes into reusable abstract StoryMaterial assets.',
       'If context.session.selectedDeconstructionNoteId exists, generate StoryMaterial from deconstructionNoteIds=["{{context.session.selectedDeconstructionNoteId}}"].',
-      'If only selectedText or an uploaded user-owned note is available, first generate_deconstruction_note_preview, validate_deconstruction_note, and approval-gated persist_deconstruction_note; then pass deconstructionNoteIds=["{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}"] into generate_story_material_preview.',
+      'If only selectedText or an uploaded note is available, first generate_deconstruction_note_preview, validate_deconstruction_note, and approval-gated persist_deconstruction_note; then pass deconstructionNoteIds=["{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}"] into generate_story_material_preview.',
       'Do not use inline deconstructionNotes for a persistable StoryMaterial chain; persisted StoryMaterial.sourceNoteIds must point to existing project DeconstructionNote rows.',
       'StoryMaterial generation must be followed by validate_story_material and approval-gated persist_story_material when the user wants it saved.',
-      'Do not generate or store competitor prose. Semantic abstraction and copyright risks stay in LLM rubric outputs; backend validation only checks structure, references, counts, and approval.',
+      'Keep persisted StoryMaterial abstract and reusable. Semantic abstraction/proximity concerns stay in LLM rubric outputs; backend validation only checks structure, references, counts, and approval.',
     ],
   },
   {

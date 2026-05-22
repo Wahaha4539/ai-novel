@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  buildAutoDeconstructionAgentRequest,
   buildComparableWorkPayload,
   buildDeconstructionNotePayload,
   buildMarketSnapshotPayload,
@@ -176,6 +177,25 @@ test('story material preview agent request carries explicit note context without
     selectedDeconstructionNoteTitle: '三章节奏拆解',
     selectedDeconstructionNoteType: 'pacing',
   });
+});
+
+test('auto deconstruction agent request sends pasted text without manual source steps', () => {
+  const request = buildAutoDeconstructionAgentRequest({
+    comparableWorkId: 'work-123',
+    title: '前三章节奏样本',
+    noteType: 'pacing',
+    chapterRangeText: '{"start":1,"end":3}',
+    content: '主角在压力下连续失去选择，但每一段都换来新的可行动线索。',
+  });
+
+  assert.match(request.message, /自动拆成 DeconstructionNote 预览/);
+  assert.match(request.message, /generate_deconstruction_note_preview -> validate_deconstruction_note/);
+  assert.doesNotMatch(request.message, /显式审批|风险确认|来源确认/);
+  assert.equal(request.pageContext.selectionIntent, 'auto_deconstruction_from_text');
+  assert.equal(request.pageContext.selectedText, '主角在压力下连续失去选择，但每一段都换来新的可行动线索。');
+  assert.equal(request.pageContext.selectedComparableWorkId, 'work-123');
+  assert.equal(request.pageContext.selectedDeconstructionNoteType, 'pacing');
+  assert.equal(request.pageContext.selectedChapterRangeText, '{"start":1,"end":3}');
 });
 
 test('story material filters use structured resource fields', () => {

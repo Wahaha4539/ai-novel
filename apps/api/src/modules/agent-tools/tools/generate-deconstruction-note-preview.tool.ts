@@ -169,15 +169,14 @@ export class GenerateDeconstructionNotePreviewTool implements BaseTool<GenerateD
   manifest: ToolManifestV2 = {
     name: this.name,
     displayName: 'Generate Deconstruction Note Preview',
-    description: 'Turn user-owned deconstruction notes or read_source_document output into structured DeconstructionNote candidates. This tool only previews data and never persists rows.',
+    description: 'Turn user-provided text, deconstruction notes, or read_source_document output into structured DeconstructionNote candidates. This tool only previews data and never persists rows.',
     whenToUse: [
-      'The user provides their own deconstruction notes, reading notes, summaries, or legally supplied source-document analysis and asks to structure them.',
-      'A later validate_deconstruction_note step must check abstraction quality and copyright risk via LLM rubric before persistence.',
+      'The user provides pasted text, deconstruction notes, reading notes, summaries, or source-document analysis and asks to structure them.',
+      'A later validate_deconstruction_note step must check abstraction quality and source-proximity concerns via LLM rubric before persistence.',
     ],
     whenNotToUse: [
       'The user asks to generate final chapter prose.',
       'The user asks to persist immediately; validate_deconstruction_note and approved persist_deconstruction_note must run later.',
-      'The input is a third-party full-text novel body rather than user notes or analysis.',
     ],
     inputSchema: this.inputSchema,
     outputSchema: this.outputSchema,
@@ -237,7 +236,7 @@ export class GenerateDeconstructionNotePreviewTool implements BaseTool<GenerateD
             'Do not invent ComparableWork ids, Project ids, or persisted DeconstructionNote ids.',
             'Do not produce deterministic placeholders such as TBD, fill later, or template-only content.',
             'If the input is too thin to support the requested number of candidates, return fewer candidates; the backend will fail loudly rather than fill placeholders.',
-            'Copyright/proximity and abstraction concerns are semantic risks for validate_deconstruction_note. Do not encode them as backend-only keywords.',
+            'Source-proximity and abstraction concerns are semantic review notes for validate_deconstruction_note. Do not encode them as backend-only keywords.',
           ].join('\n'),
         },
         {

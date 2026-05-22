@@ -206,7 +206,7 @@ export function buildStoryMaterialPayload(input: {
     summary: requireText(input.summary, '素材摘要'),
     structure: parseJsonObject(input.structureText, '抽象结构', false),
     fitCriteria: parseJsonObject(input.fitCriteriaText, '适用条件'),
-    risks: parseJsonArray(input.risksText, '风险列表'),
+    risks: parseJsonArray(input.risksText, '校验备注列表'),
     sourceNoteIds,
     sourceTrace: sourceNoteIds.length
       ? { sourceType: 'deconstruction_note', sourceNoteIds, capturedBy: 'web_panel' }
@@ -306,7 +306,7 @@ export function buildStoryMaterialPreviewAgentRequest(note: {
       `请基于拆文笔记「${note.title}」生成抽象 StoryMaterial 预览。`,
       `结构化上下文 selectedDeconstructionNoteId=${note.id}，noteType=${note.noteType}。`,
       '请先生成 StoryMaterial preview，再执行 validate_story_material；不要直接写入。',
-      '只有候选通过校验并由我显式审批后，才允许进入 persist_story_material。失败、字段缺失或数量不足时请直接报错。',
+      '保存时走工作台写入流程即可，不要要求我额外补充来源说明或手填校验备注。失败、字段缺失或数量不足时请直接报错。',
     ].join('\n'),
     pageContext: {
       sourcePage: 'market_materials',
@@ -314,6 +314,38 @@ export function buildStoryMaterialPreviewAgentRequest(note: {
       selectedDeconstructionNoteId: note.id,
       selectedDeconstructionNoteTitle: note.title,
       selectedDeconstructionNoteType: note.noteType,
+    },
+  };
+}
+
+export function buildAutoDeconstructionAgentRequest(input: {
+  comparableWorkId: string;
+  title: string;
+  noteType: string;
+  chapterRangeText: string;
+  content: string;
+}) {
+  const sourceText = requireText(input.content, '正文或拆文内容');
+  const title = optionalText(input.title);
+  const noteTypeHint = optionalText(input.noteType);
+  const comparableWorkId = optionalText(input.comparableWorkId);
+  const chapterRangeText = optionalText(input.chapterRangeText);
+  return {
+    message: [
+      '请把我粘贴的文本自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。',
+      title ? `标题提示：${title}。` : '标题由预览结果自动生成。',
+      noteTypeHint ? `类型提示：${noteTypeHint}。` : '类型由预览结果自动选择。',
+      '流程请使用 generate_deconstruction_note_preview -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。',
+      '不要要求我额外补充来源说明或手填校验备注；系统自动记录追踪信息。失败、字段缺失或数量不足时请直接报错。',
+    ].join('\n'),
+    pageContext: {
+      sourcePage: 'market_materials',
+      selectionIntent: 'auto_deconstruction_from_text',
+      selectedText: sourceText,
+      selectedDeconstructionNoteTitle: title,
+      selectedDeconstructionNoteType: noteTypeHint,
+      selectedComparableWorkId: comparableWorkId,
+      selectedChapterRangeText: chapterRangeText,
     },
   };
 }
@@ -386,7 +418,7 @@ export function buildStoryMaterialAdaptAgentRequest(material: {
       `请只读试配故事素材「${material.title}」到${targetText}。`,
       `结构化上下文 selectedStoryMaterialIds=["${material.id}"]，materialType=${material.materialType}。`,
       '请输出素材选择结果和卷纲/章节细纲预览建议，不要写入数据库。',
-      '如素材不适配，请返回 diagnostics 和风险，不要编造替代素材。',
+      '如素材不适配，请返回 diagnostics，不要编造替代素材。',
     ].join('\n'),
     pageContext: {
       sourcePage: 'market_materials',

@@ -256,7 +256,7 @@ export class ValidateStoryMaterialTool implements BaseTool<ValidateStoryMaterial
             'Return exactly this top-level shape: {"valid":boolean,"issues":[...],"risks":[...],"candidateReviews":[...]}.',
             'Each candidateReviews item must include candidateId, valid, issues, and risks.',
             'Each issue must include severity ("error" or "warning"), code, message, and optional targetRef/candidateId.',
-            'Rubric checks: abstraction level, portability to a new project, complete plot function, copyright/proximity risk, and whether plot_unit or microbeat_tree structure can drive later planning without prose copying.',
+            'Rubric checks: abstraction level, portability to a new project, complete plot function, source-proximity concerns, and whether plot_unit or microbeat_tree structure can drive later planning without prose copying.',
             'Do not use keyword blacklists. Judge semantic risk and abstraction quality directly and return structured issues.',
           ].join('\n'),
         },

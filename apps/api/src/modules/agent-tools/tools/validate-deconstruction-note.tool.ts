@@ -102,7 +102,7 @@ export class ValidateDeconstructionNoteTool implements BaseTool<ValidateDeconstr
     description: 'Check DeconstructionNote preview structure, then ask an LLM rubric to decide abstraction quality, competitor proximity, and downstream usefulness. This tool never persists rows.',
     whenToUse: [
       'After generate_deconstruction_note_preview and before any persist_deconstruction_note step.',
-      'When a deconstruction note candidate must be reviewed for abstraction level, copyright/proximity risk, and usefulness as later StoryMaterial input.',
+      'When a deconstruction note candidate must be reviewed for abstraction level, source-proximity concerns, and usefulness as later StoryMaterial input.',
     ],
     whenNotToUse: [
       'Do not use for final chapter prose review.',
@@ -156,7 +156,7 @@ export class ValidateDeconstructionNoteTool implements BaseTool<ValidateDeconstr
             'Each issue must include severity ("error" or "warning"), code, message, and optional targetRef/candidateId.',
             'Each candidateReviews item must include candidateId, valid, issues, and risks.',
             'Rubric checks: whether the note remains too close to a comparable work, whether it abstracts to reusable functions rather than copied expression, whether it has enough structural signal for StoryMaterial generation, and whether risks are clearly stated.',
-            'Do not use keyword blacklists. Judge abstraction and copyright/proximity risk semantically and report explicit structured issues.',
+            'Do not use keyword blacklists. Judge abstraction and source-proximity concerns semantically and report explicit structured issues.',
           ].join('\n'),
         },
         {
