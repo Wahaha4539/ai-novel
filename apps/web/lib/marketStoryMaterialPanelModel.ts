@@ -85,10 +85,10 @@ export function parseCsvList(value: string): string[] {
 export function parseJsonObject(value: string, label: string, allowEmpty = true): Record<string, unknown> {
   const parsed = value.trim() ? JSON.parse(value) : {};
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${label} 必须是 JSON 对象。`);
+    throw new Error(`${label} 必须是对象格式。`);
   }
   if (!allowEmpty && Object.keys(parsed).length === 0) {
-    throw new Error(`${label} 不能为空对象。`);
+    throw new Error(`${label} 不能为空。`);
   }
   return parsed as Record<string, unknown>;
 }
@@ -96,7 +96,7 @@ export function parseJsonObject(value: string, label: string, allowEmpty = true)
 export function parseJsonArray(value: string, label: string): unknown[] {
   const parsed = value.trim() ? JSON.parse(value) : [];
   if (!Array.isArray(parsed)) {
-    throw new Error(`${label} 必须是 JSON 数组。`);
+    throw new Error(`${label} 必须是列表格式。`);
   }
   return parsed;
 }
@@ -181,7 +181,7 @@ export function buildDeconstructionNotePayload(input: {
     noteType: requireText(input.noteType, '笔记类型'),
     chapterRange: parseJsonObject(input.chapterRangeText, '章节范围'),
     content: requireText(input.content, '拆文笔记'),
-    extractedSignals: parseJsonObject(input.extractedSignalsText, '结构化摘录'),
+    extractedSignals: parseJsonObject(input.extractedSignalsText, 'AI 提取结果'),
     sourceTrace: buildManualSourceTrace('deconstruction_note'),
     status: optionalText(input.status) ?? 'draft',
   };
@@ -206,9 +206,9 @@ export function buildStoryMaterialPayload(input: {
     platformTarget: optionalText(input.platformTarget),
     genreTags: parseCsvList(input.genreTagsText),
     summary: requireText(input.summary, '素材摘要'),
-    structure: parseJsonObject(input.structureText, '抽象结构', false),
+    structure: parseJsonObject(input.structureText, '结构内容', false),
     fitCriteria: parseJsonObject(input.fitCriteriaText, '适用条件'),
-    risks: parseJsonArray(input.risksText, '校验备注列表'),
+    risks: parseJsonArray(input.risksText, '检查备注列表'),
     sourceNoteIds,
     sourceTrace: sourceNoteIds.length
       ? { sourceType: 'deconstruction_note', sourceNoteIds, capturedBy: 'web_panel' }
@@ -305,10 +305,10 @@ export function buildStoryMaterialPreviewAgentRequest(note: {
 }) {
   return {
     message: [
-      `请基于拆文笔记「${note.title}」生成抽象 StoryMaterial 预览。`,
-      `结构化上下文 selectedDeconstructionNoteId=${note.id}，noteType=${note.noteType}。`,
-      '请先生成 StoryMaterial preview，再执行 validate_story_material；不要直接写入。',
-      '保存时走工作台写入流程即可，不要要求我额外补充来源说明或手填校验备注。失败、字段缺失或数量不足时请直接报错。',
+      `请把拆文记录「${note.title}」提炼成可复用的写作素材预览。`,
+      `这条拆文记录已经在页面中选中，类型提示是「${note.noteType}」；请直接使用选中记录，不要要求我重新粘贴。`,
+      '请先生成素材预览，再做质量检查；不要直接写入数据库。',
+      '保存时走工作台写入流程即可，不要要求我额外补充来源说明或手填检查备注。失败、字段缺失或数量不足时请直接报错。',
     ].join('\n'),
     pageContext: {
       sourcePage: 'market_materials',
@@ -339,15 +339,15 @@ export function buildAutoDeconstructionAgentRequest(input: {
   return {
     message: [
       attachment
-        ? '请读取我上传的文件，自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。'
-        : '请把我粘贴的文本自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。',
+        ? '请读取我上传的文件，自动拆文，并继续提炼成可复用的写作素材预览。'
+        : '请把我粘贴的文本自动拆文，并继续提炼成可复用的写作素材预览。',
       attachmentText,
       title ? `标题提示：${title}。` : '标题由预览结果自动生成。',
       noteTypeHint ? `类型提示：${noteTypeHint}。` : '类型由预览结果自动选择。',
       attachment
-        ? '流程请使用 read_source_document -> generate_deconstruction_note_preview(sourceDocument=读取结果) -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。'
-        : '流程请使用 generate_deconstruction_note_preview -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。',
-      '不要要求我额外补充来源说明或手填校验备注；系统自动记录追踪信息。失败、字段缺失或数量不足时请直接报错。',
+        ? '流程：先读取上传文件，再生成拆文预览并做质量检查；检查通过后按工作台流程保存中间拆文记录，再继续生成素材预览并做质量检查。'
+        : '流程：先生成拆文预览并做质量检查；检查通过后按工作台流程保存中间拆文记录，再继续生成素材预览并做质量检查。',
+      '不要要求我额外补充来源说明或手填检查备注；系统自动记录追踪信息。失败、字段缺失或数量不足时请直接报错。',
     ].join('\n'),
     pageContext: {
       sourcePage: 'market_materials',
@@ -429,8 +429,8 @@ export function buildStoryMaterialAdaptAgentRequest(material: {
       : '当前项目范围';
   return {
     message: [
-      `请只读试配故事素材「${material.title}」到${targetText}。`,
-      `结构化上下文 selectedStoryMaterialIds=["${material.id}"]，materialType=${material.materialType}。`,
+      `请把素材「${material.title}」先试用到${targetText}。`,
+      `这个素材已经在页面中选中，类型提示是「${material.materialType}」；请直接使用选中素材，不要要求我重新选择。`,
       '请输出素材选择结果和卷纲/章节细纲预览建议，不要写入数据库。',
       '如素材不适配，请返回 diagnostics，不要编造替代素材。',
     ].join('\n'),

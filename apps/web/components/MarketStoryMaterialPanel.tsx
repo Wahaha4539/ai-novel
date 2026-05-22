@@ -47,9 +47,9 @@ type DeconstructionFileUploadState = {
 const DECONSTRUCTION_FILE_ACCEPT = '.md,.txt,text/markdown,text/plain';
 
 const TAB_ITEMS: Array<{ id: TabId; label: string; accent: string }> = [
-  { id: 'market', label: '市场观察', accent: '#38bdf8' },
-  { id: 'notes', label: '拆文笔记', accent: '#f59e0b' },
-  { id: 'materials', label: '故事素材库', accent: '#22c55e' },
+  { id: 'notes', label: '开始拆文', accent: '#f59e0b' },
+  { id: 'materials', label: '素材库', accent: '#22c55e' },
+  { id: 'market', label: '参考作品', accent: '#38bdf8' },
 ];
 
 const INITIAL_MARKET_FORM = {
@@ -96,7 +96,7 @@ const INITIAL_MATERIAL_FORM = {
 };
 
 export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, volumes = [], chapters = [], selectedVolumeId = '', selectedChapterId = '', onStartAgentRequest }: Props) {
-  const [activeTab, setActiveTab] = useState<TabId>('market');
+  const [activeTab, setActiveTab] = useState<TabId>('notes');
   const [marketForm, setMarketForm] = useState(INITIAL_MARKET_FORM);
   const [workForm, setWorkForm] = useState(INITIAL_WORK_FORM);
   const [noteForm, setNoteForm] = useState(INITIAL_NOTE_FORM);
@@ -194,9 +194,9 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
         setSelectedMarketSnapshotId(editingMarketSnapshotId);
       }
       setEditingMarketSnapshotId('');
-      setSuccessMessage(editingMarketSnapshotId ? '市场观察已更新。' : '市场观察已保存。');
+      setSuccessMessage(editingMarketSnapshotId ? '参考记录已更新。' : '参考记录已保存。');
     } catch (formError) {
-      setLocalError(formError instanceof Error ? formError.message : '市场观察表单错误。');
+      setLocalError(formError instanceof Error ? formError.message : '参考记录表单错误。');
     }
   };
 
@@ -211,9 +211,9 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
       setWorkForm(INITIAL_WORK_FORM);
       await actions.comparableWorks.load();
       setEditingComparableWorkId('');
-      setSuccessMessage(editingComparableWorkId ? '竞品元信息已更新。' : '竞品元信息已保存。');
+      setSuccessMessage(editingComparableWorkId ? '参考作品已更新。' : '参考作品已保存。');
     } catch (formError) {
-      setLocalError(formError instanceof Error ? formError.message : '竞品元信息表单错误。');
+      setLocalError(formError instanceof Error ? formError.message : '参考作品表单错误。');
     }
   };
 
@@ -283,8 +283,8 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
       <header className="flex items-center justify-between shrink-0" style={{ height: '3.5rem', background: 'var(--bg-editor-header)', padding: '0 2rem', borderBottom: '1px solid var(--border-light)', backdropFilter: 'blur(12px)', zIndex: 10 }}>
         <div className="flex items-center gap-3">
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#38bdf8', boxShadow: '0 0 10px rgba(56,189,248,0.45)' }} />
-          <h1 className="text-lg font-bold text-heading">市场拆文素材</h1>
-          <span className="badge" style={{ background: 'rgba(56,189,248,0.12)', color: '#7dd3fc', border: 'none' }}>私人工具</span>
+          <h1 className="text-lg font-bold text-heading">拆文助手</h1>
+          <span className="badge" style={{ background: 'rgba(56,189,248,0.12)', color: '#7dd3fc', border: 'none' }}>写作素材</span>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs font-medium" style={{ color: 'var(--text-dim)' }}>{selectedProject?.title ?? '未选择项目'}</div>
@@ -319,12 +319,12 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
             className="input-field"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            placeholder="搜索平台、作品、笔记或素材"
+            placeholder="搜索标题、笔记或素材"
             style={{ width: 'min(22rem, 100%)', fontSize: '0.75rem', padding: '0.45rem 0.75rem' }}
           />
         </div>
         <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>
-          可粘贴正文、笔记或市场记录，系统会自动整理成拆文笔记和抽象素材；你不用反复填写来源说明或校验备注。
+          上传正文、章节片段或拆文笔记，整理成后续写卷纲、章节细纲和正文时能试用的素材。
         </p>
       </div>
 
@@ -381,7 +381,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
               const ok = await actions.marketSnapshots.archive(id);
               if (ok) {
                 await actions.marketSnapshots.load();
-                setSuccessMessage('市场观察已归档。');
+                setSuccessMessage('参考记录已归档。');
               }
             }}
             onArchiveWork={async (id) => {
@@ -389,7 +389,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
               const ok = await actions.comparableWorks.archive(id);
               if (ok) {
                 await actions.comparableWorks.load();
-                setSuccessMessage('竞品元信息已归档。');
+                setSuccessMessage('参考作品已归档。');
               }
             }}
             loading={formLoading}
@@ -504,8 +504,8 @@ function MarketTab({
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.95fr) minmax(24rem, 1.25fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">{editingMarketSnapshotId ? '编辑市场观察' : '录入市场观察'}</h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>保存平台、题材、字数范围和观察摘要，后续可交给 Agent 自动整理。</p>
+        <h2 className="text-base font-bold text-heading">{editingMarketSnapshotId ? '编辑参考记录' : '记录参考方向'}</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>平台、题材、字数范围和简单备注放这里。</p>
         <div className="mt-4 space-y-3">
           <Field label="平台目标">
             <input className="input-field" value={marketForm.platformTarget} onChange={(event) => setMarketForm((current) => ({ ...current, platformTarget: event.target.value }))} placeholder="起点 / 番茄 / 七猫" />
@@ -513,23 +513,23 @@ function MarketTab({
           <Field label="题材标签">
             <input className="input-field" value={marketForm.genreTagsText} onChange={(event) => setMarketForm((current) => ({ ...current, genreTagsText: event.target.value }))} placeholder="玄幻, 升级, 群像" />
           </Field>
-          <Field label="观察条件 JSON">
+          <Field label="筛选条件">
             <textarea className="input-field font-mono" value={marketForm.queryScopeText} onChange={(event) => setMarketForm((current) => ({ ...current, queryScopeText: event.target.value }))} style={{ minHeight: '5.5rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
-          <Field label="观察摘要">
+          <Field label="备注">
             <textarea className="input-field" value={marketForm.summary} onChange={(event) => setMarketForm((current) => ({ ...current, summary: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={onCreateMarketSnapshot} disabled={loading}>{editingMarketSnapshotId ? '更新市场观察' : '保存市场观察'}</button>
+            <button className="btn" onClick={onCreateMarketSnapshot} disabled={loading}>{editingMarketSnapshotId ? '更新记录' : '保存记录'}</button>
             {editingMarketSnapshotId ? <button type="button" className="btn-secondary" onClick={onCancelEditSnapshot} disabled={loading}>取消编辑</button> : null}
           </div>
         </div>
 
         <div className="mt-5" style={{ borderTop: '1px solid var(--border-dim)', paddingTop: '1rem' }}>
-          <h2 className="text-base font-bold text-heading">{editingComparableWorkId ? '编辑竞品元信息' : '录入竞品元信息'}</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>只记录书名、公开元信息和用户笔记。</p>
+          <h2 className="text-base font-bold text-heading">{editingComparableWorkId ? '编辑参考作品' : '记录参考作品'}</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>书名、作者、平台和你的备注。</p>
           <div className="mt-4 space-y-3">
-            <Field label="挂载市场观察">
+            <Field label="关联参考记录">
               <select className="input-field" value={workForm.marketSnapshotId} onChange={(event) => setWorkForm((current) => ({ ...current, marketSnapshotId: event.target.value }))}>
                 <option value="">不挂载</option>
                 {snapshots.map((snapshot) => (
@@ -556,14 +556,14 @@ function MarketTab({
             <Field label="题材标签">
               <input className="input-field" value={workForm.genreTagsText} onChange={(event) => setWorkForm((current) => ({ ...current, genreTagsText: event.target.value }))} />
             </Field>
-            <Field label="热度信号 JSON">
+            <Field label="热度备注">
               <textarea className="input-field font-mono" value={workForm.heatSignalsText} onChange={(event) => setWorkForm((current) => ({ ...current, heatSignalsText: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical', fontSize: '0.76rem' }} />
             </Field>
-            <Field label="用户笔记">
+            <Field label="我的笔记">
               <textarea className="input-field" value={workForm.userNotes} onChange={(event) => setWorkForm((current) => ({ ...current, userNotes: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical' }} />
             </Field>
             <div className="flex flex-wrap gap-2">
-              <button className="btn" onClick={onCreateComparableWork} disabled={loading}>{editingComparableWorkId ? '更新竞品元信息' : '保存竞品元信息'}</button>
+              <button className="btn" onClick={onCreateComparableWork} disabled={loading}>{editingComparableWorkId ? '更新参考作品' : '保存参考作品'}</button>
               {editingComparableWorkId ? <button type="button" className="btn-secondary" onClick={onCancelEditWork} disabled={loading}>取消编辑</button> : null}
             </div>
           </div>
@@ -573,41 +573,41 @@ function MarketTab({
       <section className="grid" style={{ gap: '1rem' }}>
         <MarketSnapshotDetail snapshot={selectedSnapshot} works={selectedSnapshotWorks} onEditSnapshot={onEditSnapshot} onEditWork={onEditWork} />
         <ResourceList
-          title="市场观察"
+          title="参考记录"
           count={snapshots.length}
-          emptyText="暂无市场观察"
+          emptyText="暂无参考记录"
           rows={snapshots}
           render={(snapshot) => (
             <ResourceCard
               key={snapshot.id}
               title={snapshot.platformTarget}
-              status={snapshot.status}
+              status={displayStatusLabel(snapshot.status)}
               onSelect={() => onSelectSnapshot(snapshot)}
               onEdit={() => onEditSnapshot(snapshot)}
               onArchive={snapshot.status !== 'archived' ? () => onArchiveSnapshot(snapshot.id) : undefined}
             >
               <ChipRow values={asStringArray(snapshot.genreTags)} />
               {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{snapshot.summary}</p> : null}
-              <JsonBlock title="观察条件" value={snapshot.queryScope} />
+              <JsonBlock title="筛选条件" value={snapshot.queryScope} />
             </ResourceCard>
           )}
         />
         <ResourceList
-          title="竞品元信息"
+          title="参考作品"
           count={works.length}
-          emptyText="暂无竞品元信息"
+          emptyText="暂无参考作品"
           rows={works}
           render={(work) => (
             <ResourceCard
               key={work.id}
               title={work.title}
-              status={work.status}
+              status={displayStatusLabel(work.status)}
               onEdit={() => onEditWork(work)}
               onArchive={work.status !== 'archived' ? () => onArchiveWork(work.id) : undefined}
             >
-              <ChipRow values={[work.platform, work.wordCountRange, work.marketSnapshotId ? '已挂载市场观察' : undefined, ...asStringArray(work.genreTags)].filter((item): item is string => Boolean(item))} />
+              <ChipRow values={[work.platform, work.wordCountRange, work.marketSnapshotId ? '已关联记录' : undefined, ...asStringArray(work.genreTags)].filter((item): item is string => Boolean(item))} />
               {work.userNotes ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{work.userNotes}</p> : null}
-              <JsonBlock title="热度信号" value={work.heatSignals} />
+              <JsonBlock title="热度备注" value={work.heatSignals} />
             </ResourceCard>
           )}
         />
@@ -630,8 +630,8 @@ function MarketSnapshotDetail({
   if (!snapshot) {
     return (
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">市场观察详情</h2>
-        <p className="text-sm mt-2" style={{ color: 'var(--text-dim)' }}>暂无可查看的市场观察。</p>
+        <h2 className="text-base font-bold text-heading">参考记录详情</h2>
+        <p className="text-sm mt-2" style={{ color: 'var(--text-dim)' }}>暂无可查看的参考记录。</p>
       </section>
     );
   }
@@ -639,25 +639,25 @@ function MarketSnapshotDetail({
     <section className="panel p-4" style={{ borderRadius: '0.5rem', borderColor: 'rgba(56,189,248,0.28)' }}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-heading">市场观察详情</h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>竞品元信息可以挂在这次观察下，用来保持同一组市场信号的关联关系。</p>
+          <h2 className="text-base font-bold text-heading">参考记录详情</h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>同一组参考作品可以放在一起。</p>
         </div>
-        <button type="button" className="btn-secondary" onClick={() => onEditSnapshot(snapshot)} style={{ fontSize: '0.7rem' }}>编辑观察</button>
+        <button type="button" className="btn-secondary" onClick={() => onEditSnapshot(snapshot)} style={{ fontSize: '0.7rem' }}>编辑记录</button>
       </div>
       <div className="mt-3" style={{ border: '1px solid var(--border-dim)', borderRadius: '0.5rem', padding: '0.85rem', background: 'var(--bg-card)' }}>
         <div className="flex flex-wrap items-center gap-2">
           <strong className="text-sm" style={{ color: 'var(--text-main)' }}>{snapshot.platformTarget}</strong>
           <ChipRow values={asStringArray(snapshot.genreTags)} />
-          <span className="badge" style={{ fontSize: '0.62rem' }}>{snapshot.status}</span>
+          <span className="badge" style={{ fontSize: '0.62rem' }}>{displayStatusLabel(snapshot.status)}</span>
         </div>
         {snapshot.summary ? <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.6 }}>{snapshot.summary}</p> : null}
         <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
-          <JsonBlock title="观察条件" value={snapshot.queryScope} />
+          <JsonBlock title="筛选条件" value={snapshot.queryScope} />
         </div>
       </div>
       <div className="mt-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-heading">挂载竞品元信息</h3>
+          <h3 className="text-sm font-bold text-heading">关联作品</h3>
           <span className="badge" style={{ fontSize: '0.62rem' }}>{works.length} 本</span>
         </div>
         <div className="mt-2 grid" style={{ gap: '0.55rem' }}>
@@ -669,7 +669,7 @@ function MarketSnapshotDetail({
               </div>
               <button type="button" className="btn-secondary" onClick={() => onEditWork(work)} style={{ fontSize: '0.68rem', padding: '0.28rem 0.5rem' }}>编辑</button>
             </div>
-          )) : <div className="text-xs" style={{ color: 'var(--text-dim)' }}>还没有竞品元信息挂在这次观察下。</div>}
+          )) : <div className="text-xs" style={{ color: 'var(--text-dim)' }}>还没有参考作品关联到这条记录。</div>}
         </div>
       </div>
     </section>
@@ -719,28 +719,25 @@ function NotesTab({
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">拆文笔记</h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>可直接粘贴正文或笔记，让 Agent 自动拆成结构化素材。</p>
+        <h2 className="text-base font-bold text-heading">把正文变成素材</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>正文、章节片段、读书笔记都可以放这里。</p>
         <div className="mt-4 space-y-3">
-          <Field label="关联竞品">
-            <select className="input-field" value={form.comparableWorkId} onChange={(event) => setForm((current) => ({ ...current, comparableWorkId: event.target.value }))}>
-              <option value="">不关联</option>
-              {works.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}
-            </select>
+          <Field label="标题">
+            <input
+              className="input-field"
+              value={form.title}
+              onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
+              placeholder="比如：第 1 章开局 / 第一卷节奏参考"
+            />
           </Field>
-          <div className="grid" style={{ gridTemplateColumns: '1fr 10rem', gap: '0.75rem' }}>
-            <Field label="标题">
-              <input className="input-field" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
-            </Field>
-            <Field label="类型">
-              <input className="input-field" value={form.noteType} onChange={(event) => setForm((current) => ({ ...current, noteType: event.target.value }))} />
-            </Field>
-          </div>
-          <Field label="章节范围 JSON">
-            <textarea className="input-field font-mono" value={form.chapterRangeText} onChange={(event) => setForm((current) => ({ ...current, chapterRangeText: event.target.value }))} style={{ minHeight: '4.5rem', resize: 'vertical', fontSize: '0.76rem' }} />
-          </Field>
-          <Field label="原始笔记">
-            <textarea className="input-field" value={form.content} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} style={{ minHeight: '9rem', resize: 'vertical' }} />
+          <Field label="正文或笔记">
+            <textarea
+              className="input-field"
+              value={form.content}
+              onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))}
+              placeholder="粘贴一章正文、片段或你自己的拆文笔记。"
+              style={{ minHeight: '14rem', resize: 'vertical', lineHeight: 1.65 }}
+            />
           </Field>
           <Field label="上传正文文件">
             <input
@@ -775,36 +772,56 @@ function NotesTab({
                     移除
                   </button>
                 </div>
-              ) : (
-                <span className="text-xs" style={{ color: 'var(--text-dim)' }}>支持 UTF-8 文本和 Markdown。</span>
-              )}
+              ) : null}
             </div>
             {deconstructionFile?.status === 'failed' && deconstructionFile.error ? (
               <div className="text-xs mt-2" style={{ color: 'var(--status-err)' }}>{deconstructionFile.error}</div>
             ) : null}
           </Field>
-          <Field label="结构化摘录 JSON">
-            <textarea className="input-field font-mono" value={form.extractedSignalsText} onChange={(event) => setForm((current) => ({ ...current, extractedSignalsText: event.target.value }))} style={{ minHeight: '7rem', resize: 'vertical', fontSize: '0.76rem' }} />
-          </Field>
           <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={onCreate} disabled={loading}>保存拆文笔记</button>
             <button
               type="button"
-              className="btn-secondary"
+              className="btn"
               onClick={onStartAutoDeconstruction}
               disabled={loading || !canStartAutoDeconstruction}
-              title={canStartAutoDeconstruction ? '进入 Agent 工作台，自动拆文并生成 StoryMaterial 预览' : '先粘贴正文、笔记或上传 .txt/.md 文件'}
+              title={canStartAutoDeconstruction ? '开始自动拆文' : '先粘贴正文、笔记或上传 .txt/.md 文件'}
             >
               AI 自动拆文
             </button>
           </div>
+          <details style={{ borderTop: '1px solid var(--border-dim)', paddingTop: '0.9rem' }}>
+            <summary className="text-xs font-bold" style={{ color: 'var(--text-muted)', cursor: 'pointer' }}>高级信息</summary>
+            <div className="mt-3 space-y-3">
+              <Field label="关联参考作品">
+                <select className="input-field" value={form.comparableWorkId} onChange={(event) => setForm((current) => ({ ...current, comparableWorkId: event.target.value }))}>
+                  <option value="">不关联</option>
+                  {works.map((work) => <option key={work.id} value={work.id}>{work.title}</option>)}
+                </select>
+              </Field>
+              <div className="grid" style={{ gridTemplateColumns: '1fr 10rem', gap: '0.75rem' }}>
+                <Field label="拆文类型">
+                  <input className="input-field" value={form.noteType} onChange={(event) => setForm((current) => ({ ...current, noteType: event.target.value }))} />
+                </Field>
+                <Field label="状态">
+                  <input className="input-field" value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))} />
+                </Field>
+              </div>
+              <Field label="章节范围">
+                <textarea className="input-field font-mono" value={form.chapterRangeText} onChange={(event) => setForm((current) => ({ ...current, chapterRangeText: event.target.value }))} style={{ minHeight: '4.5rem', resize: 'vertical', fontSize: '0.76rem' }} />
+              </Field>
+              <Field label="AI 提取结果">
+                <textarea className="input-field font-mono" value={form.extractedSignalsText} onChange={(event) => setForm((current) => ({ ...current, extractedSignalsText: event.target.value }))} style={{ minHeight: '7rem', resize: 'vertical', fontSize: '0.76rem' }} />
+              </Field>
+              <button className="btn-secondary" onClick={onCreate} disabled={loading}>只保存笔记</button>
+            </div>
+          </details>
         </div>
       </section>
 
       <ResourceList
-        title="拆文笔记"
+        title="已拆过的内容"
         count={notes.length}
-        emptyText="暂无拆文笔记"
+        emptyText="还没有拆文记录"
         rows={notes}
         render={(note) => {
           const reviewState = extractDeconstructionReviewState(note);
@@ -813,26 +830,26 @@ function NotesTab({
             <ResourceCard
               key={note.id}
               title={note.title}
-              status={reviewState.rejected ? `${note.status} / rejected` : note.status}
+              status={reviewState.rejected ? `${displayStatusLabel(note.status)} / 未通过` : displayStatusLabel(note.status)}
               onArchive={note.status !== 'archived' ? () => onArchive(note.id) : undefined}
               tone={reviewState.rejected ? 'danger' : undefined}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <ChipRow values={[note.noteType, note.comparableWorkId ? workById.get(note.comparableWorkId)?.title : undefined].filter((item): item is string => Boolean(item))} />
+                <ChipRow values={[displayTypeLabel(note.noteType), note.comparableWorkId ? workById.get(note.comparableWorkId)?.title : undefined].filter((item): item is string => Boolean(item))} />
                 <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => onStartStoryMaterialPreview?.(note)}
                   disabled={!canStartPreview}
-                  title={reviewState.rejected ? '该拆文笔记未通过结构化校验，不能作为写入候选继续推进。' : '进入 Agent 工作台生成并校验 StoryMaterial 预览'}
+                  title={reviewState.rejected ? '这条记录未通过质量检查' : '把这条拆文继续提炼成可用素材'}
                   style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem', opacity: canStartPreview ? 1 : 0.48 }}
                 >
-                  生成素材预览
+                  提炼素材
                 </button>
               </div>
               <div className="mt-3 grid" style={{ gap: '0.75rem' }}>
-                <PanelSlice title="原始笔记" text={note.content} />
-                <JsonBlock title="结构化摘录 / 抽象信号" value={note.extractedSignals} />
+                <PanelSlice title="原文/笔记" text={note.content} />
+                <JsonBlock title="AI 提取结果" value={note.extractedSignals} />
                 <RubricStatusBlock reviewState={reviewState} />
               </div>
             </ResourceCard>
@@ -876,11 +893,11 @@ function MaterialsTab({
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
-        <h2 className="text-base font-bold text-heading">录入故事素材</h2>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>素材必须是抽象结构；不要录入可直接改名写正文的桥段。</p>
+        <h2 className="text-base font-bold text-heading">手动新增素材</h2>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>通常由 AI 自动生成；需要补录时再手填。</p>
         <div className="mt-4 space-y-3">
           <div className="grid" style={{ gridTemplateColumns: '10rem 1fr', gap: '0.75rem' }}>
-            <Field label="素材类型">
+            <Field label="类型">
               <input className="input-field" value={form.materialType} onChange={(event) => setForm((current) => ({ ...current, materialType: event.target.value }))} />
             </Field>
             <Field label="标题">
@@ -895,16 +912,16 @@ function MaterialsTab({
               <input className="input-field" value={form.genreTagsText} onChange={(event) => setForm((current) => ({ ...current, genreTagsText: event.target.value }))} />
             </Field>
           </div>
-          <Field label="关联拆文笔记 ID">
+          <Field label="关联笔记 ID">
             <input className="input-field" value={form.sourceNoteIdsText} onChange={(event) => setForm((current) => ({ ...current, sourceNoteIdsText: event.target.value }))} placeholder={notes[0]?.id ?? '可留空，或用逗号分隔多个 note id'} />
           </Field>
-          <Field label="素材摘要">
+          <Field label="摘要">
             <textarea className="input-field" value={form.summary} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} style={{ minHeight: '4.75rem', resize: 'vertical' }} />
           </Field>
-          <Field label="抽象结构 JSON">
+          <Field label="结构内容">
             <textarea className="input-field font-mono" value={form.structureText} onChange={(event) => setForm((current) => ({ ...current, structureText: event.target.value }))} style={{ minHeight: '10rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
-          <Field label="适用条件 JSON">
+          <Field label="使用场景">
             <textarea className="input-field font-mono" value={form.fitCriteriaText} onChange={(event) => setForm((current) => ({ ...current, fitCriteriaText: event.target.value }))} style={{ minHeight: '5rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
           <button className="btn" onClick={onCreate} disabled={loading}>保存故事素材</button>
@@ -920,25 +937,25 @@ function MaterialsTab({
           onChange={setFilters}
         />
         <ResourceList
-          title="故事素材库"
+          title="可用素材"
           count={filteredMaterials.length}
           emptyText="暂无匹配的故事素材"
           rows={filteredMaterials}
           render={(material) => {
             const structureSummary = summarizeStoryMaterialStructure(material.structure);
             return (
-              <ResourceCard key={material.id} title={material.title} status={material.status} onArchive={material.status !== 'archived' ? () => onArchive(material.id) : undefined}>
+              <ResourceCard key={material.id} title={material.title} status={displayStatusLabel(material.status)} onArchive={material.status !== 'archived' ? () => onArchive(material.id) : undefined}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <ChipRow values={[material.materialType, material.platformTarget, ...asStringArray(material.genreTags)].filter((item): item is string => Boolean(item))} />
+                  <ChipRow values={[displayTypeLabel(material.materialType), material.platformTarget, ...asStringArray(material.genreTags)].filter((item): item is string => Boolean(item))} />
                   <button
                     type="button"
                     className="btn-secondary"
                     onClick={() => onStartMaterialAdapt?.(material)}
                     disabled={!onStartMaterialAdapt || !hasAdaptTarget || material.status === 'archived'}
-                    title={hasAdaptTarget ? '进入 Agent 工作台，只读试配到当前卷或章节' : '请先在左侧目录选择一个卷或章节'}
+                    title={hasAdaptTarget ? '先预览，不会自动写入' : '请先在左侧目录选择一个卷或章节'}
                     style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem' }}
                   >
-                    只读试配
+                    试用素材
                   </button>
                 </div>
                 <p className="text-xs mt-2" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{material.summary}</p>
@@ -950,7 +967,7 @@ function MaterialsTab({
                     <div className="flex flex-wrap gap-1">
                       {material.sourceNoteIds.map((id) => (
                         <span key={id} className="badge" title={noteById.get(id)?.title ?? id} style={{ fontSize: '0.62rem' }}>
-                          note:{id.slice(0, 8)}
+                          来自：{noteById.get(id)?.title ?? id.slice(0, 8)}
                         </span>
                       ))}
                     </div>
@@ -993,22 +1010,22 @@ function MaterialFilterBar({
         <button type="button" className="btn-secondary" onClick={() => onChange({})} style={{ fontSize: '0.68rem', padding: '0.32rem 0.55rem' }}>清空筛选</button>
       </div>
       <div className="mt-3 grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.65rem' }}>
-        <SelectField label="类型" value={filters.materialType ?? ''} options={options.materialTypes} onChange={(value) => onChange((current) => ({ ...current, materialType: value || undefined }))} />
+        <SelectField label="类型" value={filters.materialType ?? ''} options={options.materialTypes} formatOption={displayTypeLabel} onChange={(value) => onChange((current) => ({ ...current, materialType: value || undefined }))} />
         <SelectField label="平台" value={filters.platformTarget ?? ''} options={options.platformTargets} onChange={(value) => onChange((current) => ({ ...current, platformTarget: value || undefined }))} />
         <SelectField label="题材" value={filters.genreTag ?? ''} options={options.genreTags} onChange={(value) => onChange((current) => ({ ...current, genreTag: value || undefined }))} />
-        <SelectField label="状态" value={filters.status ?? ''} options={options.statuses} onChange={(value) => onChange((current) => ({ ...current, status: value || undefined }))} />
+        <SelectField label="状态" value={filters.status ?? ''} options={options.statuses} formatOption={displayStatusLabel} onChange={(value) => onChange((current) => ({ ...current, status: value || undefined }))} />
       </div>
     </section>
   );
 }
 
-function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+function SelectField({ label, value, options, formatOption = (option: string) => option, onChange }: { label: string; value: string; options: string[]; formatOption?: (option: string) => string; onChange: (value: string) => void }) {
   return (
     <label className="block">
       <span className="block text-xs font-bold mb-1" style={{ color: 'var(--text-muted)' }}>{label}</span>
       <select className="input-field" value={value} onChange={(event) => onChange(event.target.value)} style={{ fontSize: '0.72rem', padding: '0.42rem 0.55rem' }}>
         <option value="">全部</option>
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        {options.map((option) => <option key={option} value={option}>{formatOption(option)}</option>)}
       </select>
     </label>
   );
@@ -1037,7 +1054,7 @@ function ReviewNoteList({ notes }: { notes: unknown[] }) {
   if (!notes.length) return null;
   return (
     <div style={{ border: '1px solid var(--border-dim)', borderRadius: '0.45rem', padding: '0.65rem', background: 'rgba(120,113,108,0.06)' }}>
-      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>校验备注</div>
+      <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>检查备注</div>
       <div className="mt-2 grid" style={{ gap: '0.35rem' }}>
         {notes.map((note, index) => (
           <div key={`${index}-${formatRisk(note)}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{formatRisk(note)}</div>
@@ -1124,11 +1141,11 @@ function PanelSlice({ title, text }: { title: string; text: string }) {
 }
 
 function RubricStatusBlock({ reviewState }: { reviewState: ReturnType<typeof extractDeconstructionReviewState> }) {
-  const statusText = reviewState.rejected ? 'rejected' : reviewState.valid === true ? 'valid' : 'pending';
+  const statusText = reviewState.rejected ? '未通过' : reviewState.valid === true ? '已通过' : '待检查';
   return (
     <div style={{ border: `1px solid ${reviewState.rejected ? 'rgba(248,113,113,0.5)' : 'var(--border-dim)'}`, borderRadius: '0.45rem', padding: '0.65rem', background: reviewState.rejected ? 'rgba(127,29,29,0.12)' : 'rgba(120,113,108,0.06)' }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>LLM 校验</div>
+        <div className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>质量检查</div>
         <span className="badge" style={{ fontSize: '0.62rem', color: reviewState.rejected ? '#fecaca' : undefined }}>{statusText}</span>
       </div>
       {reviewState.issues.length || reviewState.risks.length || reviewState.rejectedCandidates.length ? (
@@ -1139,11 +1156,11 @@ function RubricStatusBlock({ reviewState }: { reviewState: ReturnType<typeof ext
             </div>
           ))}
           {reviewState.risks.map((risk) => (
-            <div key={risk} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>note: {risk}</div>
+            <div key={risk} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>{risk}</div>
           ))}
           {reviewState.rejectedCandidates.length ? (
             <div className="grid" style={{ gap: '0.35rem' }}>
-              <div className="text-xs font-bold" style={{ color: '#fecaca' }}>rejected candidates 不可写入</div>
+              <div className="text-xs font-bold" style={{ color: '#fecaca' }}>未通过的候选</div>
               {reviewState.rejectedCandidates.map((candidate, index) => (
                 <div key={`${candidate.id ?? 'candidate'}-${index}`} className="text-xs" style={{ color: 'var(--text-main)', lineHeight: 1.55 }}>
                   {candidate.title ?? candidate.id ?? '未命名候选'}{candidate.reason ? ` · ${candidate.reason}` : ''}
@@ -1153,7 +1170,7 @@ function RubricStatusBlock({ reviewState }: { reviewState: ReturnType<typeof ext
           ) : null}
         </div>
       ) : (
-        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>暂无结构化校验备注；保存素材前仍需通过 Agent 校验。</div>
+        <div className="text-xs mt-2" style={{ color: 'var(--text-dim)', lineHeight: 1.55 }}>暂无检查备注；保存前仍会做质量检查。</div>
       )}
     </div>
   );
@@ -1182,6 +1199,23 @@ function uploadStatusLabel(status: DeconstructionFileUploadState['status']) {
   if (status === 'uploading') return '上传中';
   if (status === 'failed') return '失败';
   return '已上传';
+}
+
+function displayStatusLabel(status?: string | null) {
+  if (status === 'active') return '可用';
+  if (status === 'draft') return '草稿';
+  if (status === 'archived') return '已归档';
+  if (status === 'rejected') return '未通过';
+  return status || '未标记';
+}
+
+function displayTypeLabel(type?: string | null) {
+  if (type === 'plot_unit') return '剧情单元';
+  if (type === 'pacing_pattern') return '节奏方式';
+  if (type === 'microbeat_tree') return '情节点';
+  if (type === 'character_dynamic') return '人物关系';
+  if (type === 'world_rule') return '设定规则';
+  return type || '';
 }
 
 function filterRows<T>(rows: T[], query: string, picker: (row: T) => Array<string | null | undefined>) {

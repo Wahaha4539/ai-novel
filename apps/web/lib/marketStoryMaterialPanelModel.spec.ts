@@ -32,8 +32,8 @@ test('CSV parsing trims duplicates without inventing tags', () => {
 
 test('JSON object parsing rejects arrays and required empty structures', () => {
   assert.deepEqual(parseJsonObject('{"wordCountRange":"80w"}', '观察条件'), { wordCountRange: '80w' });
-  assert.throws(() => parseJsonObject('[]', '观察条件'), /观察条件 必须是 JSON 对象/);
-  assert.throws(() => parseJsonObject('{}', '抽象结构', false), /抽象结构 不能为空对象/);
+  assert.throws(() => parseJsonObject('[]', '观察条件'), /观察条件 必须是对象格式/);
+  assert.throws(() => parseJsonObject('{}', '结构内容', false), /结构内容 不能为空/);
 });
 
 test('market and comparable payloads write manual sourceTrace instead of crawler metadata', () => {
@@ -134,7 +134,7 @@ test('story material payload requires abstract structure and traces source notes
       sourceNoteIdsText: '',
       status: '',
     }),
-    /抽象结构 不能为空对象/,
+    /结构内容 不能为空/,
   );
 });
 
@@ -168,7 +168,7 @@ test('story material preview agent request carries explicit note context without
     noteType: 'pacing',
   });
 
-  assert.match(request.message, /StoryMaterial 预览/);
+  assert.match(request.message, /可复用的写作素材预览/);
   assert.match(request.message, /不要直接写入/);
   assert.deepEqual(request.pageContext, {
     sourcePage: 'market_materials',
@@ -188,8 +188,9 @@ test('auto deconstruction agent request sends pasted text without manual source 
     content: '主角在压力下连续失去选择，但每一段都换来新的可行动线索。',
   });
 
-  assert.match(request.message, /自动拆成 DeconstructionNote 预览/);
-  assert.match(request.message, /generate_deconstruction_note_preview -> validate_deconstruction_note/);
+  assert.match(request.message, /自动拆文/);
+  assert.match(request.message, /生成拆文预览并做质量检查/);
+  assert.match(request.message, /继续生成素材预览并做质量检查/);
   assert.doesNotMatch(request.message, /显式审批|风险确认|来源确认/);
   assert.equal(request.pageContext.selectionIntent, 'auto_deconstruction_from_text');
   assert.equal(request.pageContext.selectedText, '主角在压力下连续失去选择，但每一段都换来新的可行动线索。');
@@ -216,7 +217,8 @@ test('auto deconstruction agent request carries uploaded text attachment', () =>
     uploadedAt: '2026-05-22T00:00:00.000Z',
   });
 
-  assert.match(request.message, /read_source_document -> generate_deconstruction_note_preview/);
+  assert.match(request.message, /先读取上传文件/);
+  assert.match(request.message, /继续生成素材预览并做质量检查/);
   assert.equal(request.pageContext.selectionIntent, 'auto_deconstruction_from_file');
   assert.equal(request.pageContext.selectedDocumentFileName, 'sample.md');
   assert.deepEqual(request.attachments?.map((item) => item.id), ['att-1']);
@@ -258,7 +260,7 @@ test('story material adapt request is read-only and carries selected material co
     { volumeId: 'volume-1', volumeNo: 1, chapterId: 'chapter-3', chapterNo: 3, chapterTitle: '暗巷交易' },
   );
 
-  assert.match(request.message, /只读试配/);
+  assert.match(request.message, /先试用/);
   assert.match(request.message, /不要写入数据库/);
   assert.equal(request.pageContext.selectionIntent, 'story_material_readonly_adaptation');
   assert.deepEqual(request.pageContext.selectedStoryMaterialIds, ['material-1']);
