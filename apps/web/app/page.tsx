@@ -30,6 +30,7 @@ import { UserGuidePanel } from '../components/UserGuidePanel';
 import { AgentFloatingOrb } from '../components/agent/AgentFloatingOrb';
 import { AgentWorkspace } from '../components/agent/AgentWorkspace';
 import { AgentPageContext } from '../hooks/useAgentRun';
+import type { AgentCreativeDocumentAttachment } from '../types/agent-attachment';
 import type { PassageAgentContext } from '../components/editor/passageSelection';
 
 type ActiveView = 'editor' | 'outline' | 'lore' | 'story-bible' | 'writing-rules' | 'scene-bank' | 'pacing' | 'market-materials' | 'chapter-patterns' | 'quality-reports' | 'scoring-center' | 'relationships' | 'timeline' | 'character-state' | 'creative-profile' | 'generation-config' | 'projects' | 'volumes' | 'prompts' | 'foreshadow' | 'generate' | 'agent' | 'llm-config' | 'guide';
@@ -82,7 +83,7 @@ export default function HomePage() {
   const data = useDashboardData();
   const [activeView, setActiveView] = useState<ActiveView>('projects');
   const [selectedVolumeId, setSelectedVolumeId] = useState('');
-  const [pendingAgentRequest, setPendingAgentRequest] = useState<{ id: string; message: string; pageContext: AgentPageContext } | undefined>();
+  const [pendingAgentRequest, setPendingAgentRequest] = useState<{ id: string; message: string; pageContext: AgentPageContext; attachments?: AgentCreativeDocumentAttachment[] } | undefined>();
   const [isToastVisible, setIsToastVisible] = useState(false);
   const [volumeRefreshSignal, setVolumeRefreshSignal] = useState(0);
   const [workspaceStateRestored, setWorkspaceStateRestored] = useState(false);
@@ -306,11 +307,12 @@ export default function HomePage() {
     setActiveView('agent');
   }, []);
 
-  const handleStartAgentRequest = useCallback(({ message, pageContext }: { message: string; pageContext: AgentPageContext }) => {
+  const handleStartAgentRequest = useCallback(({ message, pageContext, attachments }: { message: string; pageContext: AgentPageContext; attachments?: AgentCreativeDocumentAttachment[] }) => {
     setPendingAgentRequest({
       id: `panel-${Date.now().toString(36)}-${pageContext.sourcePage ?? 'workspace'}`,
       message,
       pageContext,
+      attachments,
     });
     setActiveView('agent');
   }, []);

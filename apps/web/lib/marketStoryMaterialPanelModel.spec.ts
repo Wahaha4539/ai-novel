@@ -198,6 +198,30 @@ test('auto deconstruction agent request sends pasted text without manual source 
   assert.equal(request.pageContext.selectedChapterRangeText, '{"start":1,"end":3}');
 });
 
+test('auto deconstruction agent request carries uploaded text attachment', () => {
+  const request = buildAutoDeconstructionAgentRequest({
+    comparableWorkId: '',
+    title: '上传拆文章节',
+    noteType: 'plot_unit',
+    chapterRangeText: '',
+    content: '',
+  }, {
+    id: 'att-1',
+    kind: 'creative_document',
+    provider: 'tmpfile.link',
+    fileName: 'sample.md',
+    extension: 'md',
+    size: 1024,
+    url: 'https://tmpfile.link/sample.md',
+    uploadedAt: '2026-05-22T00:00:00.000Z',
+  });
+
+  assert.match(request.message, /read_source_document -> generate_deconstruction_note_preview/);
+  assert.equal(request.pageContext.selectionIntent, 'auto_deconstruction_from_file');
+  assert.equal(request.pageContext.selectedDocumentFileName, 'sample.md');
+  assert.deepEqual(request.attachments?.map((item) => item.id), ['att-1']);
+});
+
 test('story material filters use structured resource fields', () => {
   const materials = [
     { id: 'm1', materialType: 'plot_unit', platformTarget: '起点', genreTags: ['玄幻', '升级'], status: 'active' },

@@ -158,6 +158,21 @@ assert.doesNotThrow(
   }),
 );
 
+assert.doesNotThrow(
+  () => validator.validate({
+    route: storyMaterialRoute,
+    plan: plan([
+      { tool: 'read_source_document', args: { attachment: '{{context.attachments.0}}' } },
+      { tool: 'generate_deconstruction_note_preview', args: { sourceDocument: '{{steps.1.output}}' } },
+      { tool: 'validate_deconstruction_note', args: { preview: '{{steps.2.output}}' } },
+      { tool: 'persist_deconstruction_note', args: { preview: '{{steps.2.output}}', validation: '{{steps.3.output}}' }, requiresApproval: true },
+      { tool: 'generate_story_material_preview', args: { deconstructionNoteIds: ['{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}'], targetCount: 1, materialTypes: ['plot_unit'] } },
+      { tool: 'validate_story_material', args: { preview: '{{steps.5.output}}' } },
+      { tool: 'persist_story_material', args: { validation: '{{steps.6.output}}' }, requiresApproval: true },
+    ]),
+  }),
+);
+
 assert.throws(
   () => validator.validate({
     route: microbeatsRoute,
@@ -192,5 +207,10 @@ const microbeatBundle = mdsmToolBundles.find((bundle) => bundle.name === 'mdsm.c
 assert.ok(microbeatBundle);
 assert.match(microbeatBundle.plannerGuidance.join('\n'), /collect_chapter_context\.output\.chapter\.craftBrief/);
 assert.match(microbeatBundle.plannerGuidance.join('\n'), /select_story_materials/);
+
+const storyMaterialBundle = mdsmToolBundles.find((bundle) => bundle.name === 'mdsm.story_material');
+assert.ok(storyMaterialBundle);
+assert.match(storyMaterialBundle.plannerGuidance.join('\n'), /read_source_document/);
+assert.match(storyMaterialBundle.plannerGuidance.join('\n'), /sourceDocument/);
 
 console.log('plan validator mdsm: ok');

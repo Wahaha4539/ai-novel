@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AgentPageContext, useAgentRun } from '../../hooks/useAgentRun';
 import { getCreativeDocumentExtension, uploadCreativeDocument } from '../../lib/uploadCreativeDocument';
 import { AgentInputBox, type AgentInputSubmitOptions, type ChatMessage, type CreativeDocumentAttachmentItem } from './AgentInputBox';
+import type { AgentCreativeDocumentAttachment } from '../../types/agent-attachment';
 import { extractPendingClarification } from './agentClarification';
 import { AgentMissionWindow } from './AgentMissionWindow';
 import { AgentRunHistoryPanel } from './AgentRunHistoryPanel';
@@ -19,6 +20,7 @@ interface AgentWorkspaceProps {
     id: string;
     message: string;
     pageContext?: AgentPageContext;
+    attachments?: AgentCreativeDocumentAttachment[];
   };
   onInitialRequestConsumed?: () => void;
 }
@@ -131,7 +133,10 @@ export function AgentWorkspace({
 
     const requestContext = { ...pageContext, ...(initialRequest.pageContext ?? {}) };
     pushMessage('user', initialRequest.message);
-    void createPlan(projectId, initialRequest.message, requestContext)
+    if (initialRequest.attachments?.length) {
+      pushMessage('system', `已导入创意文档：${initialRequest.attachments.map((item) => item.fileName).join('、')}`);
+    }
+    void createPlan(projectId, initialRequest.message, requestContext, initialRequest.attachments)
       .then((run) => {
         if (run) pushMessage('agent', '已收到页面发起的 Agent 任务，正在生成计划…');
       })

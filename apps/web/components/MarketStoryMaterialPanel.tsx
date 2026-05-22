@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChapterSummary, ComparableWork, DeconstructionNote, MarketSnapshot, ProjectSummary, StoryMaterial, VolumeSummary } from '../types/dashboard';
 import { useMarketStoryMaterialActions } from '../hooks/useMarketStoryMaterialActions';
 import type { AgentPageContext } from '../hooks/useAgentRun';
+import { getCreativeDocumentExtension, uploadCreativeDocument } from '../lib/uploadCreativeDocument';
+import type { AgentCreativeDocumentAttachment, AgentCreativeDocumentExtension } from '../types/agent-attachment';
 import {
   buildAutoDeconstructionAgentRequest,
   buildStoryMaterialAdaptAgentRequest,
@@ -29,8 +31,20 @@ interface Props {
   chapters?: ChapterSummary[];
   selectedVolumeId?: string;
   selectedChapterId?: string;
-  onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext }) => void;
+  onStartAgentRequest?: (request: { message: string; pageContext: AgentPageContext; attachments?: AgentCreativeDocumentAttachment[] }) => void;
 }
+
+type DeconstructionFileUploadState = {
+  id: string;
+  fileName: string;
+  extension?: AgentCreativeDocumentExtension;
+  size?: number;
+  status: 'uploading' | 'uploaded' | 'failed';
+  error?: string;
+  attachment?: AgentCreativeDocumentAttachment;
+};
+
+const DECONSTRUCTION_FILE_ACCEPT = '.md,.txt,text/markdown,text/plain';
 
 const TAB_ITEMS: Array<{ id: TabId; label: string; accent: string }> = [
   { id: 'market', label: '市场观察', accent: '#38bdf8' },
@@ -90,6 +104,7 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
   const [selectedMarketSnapshotId, setSelectedMarketSnapshotId] = useState('');
   const [editingMarketSnapshotId, setEditingMarketSnapshotId] = useState('');
   const [editingComparableWorkId, setEditingComparableWorkId] = useState('');
+  const [deconstructionFile, setDeconstructionFile] = useState<DeconstructionFileUploadState | null>(null);
   const [localError, setLocalError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -228,6 +243,41 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
     }
   };
 
+  const handleSelectDeconstructionFile = async (file: File) => {
+    clearMessages();
+    const extension = getCreativeDocumentExtension(file.name);
+    if (extension !== 'md' && extension !== 'txt') {
+      setLocalError('自动拆文文件暂支持 .txt / .md；docx 或 pdf 请先转成文本后上传。');
+      return;
+    }
+
+    const localId = `mdsm-file-${Date.now().toString(36)}`;
+    setDeconstructionFile({
+      id: localId,
+      fileName: file.name,
+      extension,
+      size: file.size,
+      status: 'uploading',
+    });
+
+    try {
+      const attachment = await uploadCreativeDocument(file);
+      setDeconstructionFile({
+        id: localId,
+        fileName: attachment.fileName,
+        extension: attachment.extension,
+        size: attachment.size,
+        status: 'uploaded',
+        attachment,
+      });
+      setSuccessMessage(`文件 ${attachment.fileName} 已上传，可直接自动拆文。`);
+    } catch (uploadError) {
+      const message = uploadError instanceof Error ? uploadError.message : '文件上传失败，请稍后重试。';
+      setDeconstructionFile((current) => current?.id === localId ? { ...current, status: 'failed', error: message } : current);
+      setLocalError(message);
+    }
+  };
+
   return (
     <article className="flex flex-col h-full" style={{ background: 'var(--bg-deep)' }}>
       <header className="flex items-center justify-between shrink-0" style={{ height: '3.5rem', background: 'var(--bg-editor-header)', padding: '0 2rem', borderBottom: '1px solid var(--border-light)', backdropFilter: 'blur(12px)', zIndex: 10 }}>
@@ -351,11 +401,14 @@ export function MarketStoryMaterialPanel({ selectedProject, selectedProjectId, v
             workById={workById}
             form={noteForm}
             setForm={setNoteForm}
+            deconstructionFile={deconstructionFile}
+            onSelectDeconstructionFile={handleSelectDeconstructionFile}
+            onRemoveDeconstructionFile={() => setDeconstructionFile(null)}
             onCreate={handleCreateDeconstructionNote}
             onStartAutoDeconstruction={onStartAgentRequest ? () => {
               clearMessages();
               try {
-                onStartAgentRequest?.(buildAutoDeconstructionAgentRequest(noteForm));
+                onStartAgentRequest?.(buildAutoDeconstructionAgentRequest(noteForm, deconstructionFile?.status === 'uploaded' ? deconstructionFile.attachment : undefined));
               } catch (formError) {
                 setLocalError(formError instanceof Error ? formError.message : '自动拆文请求错误。');
               }
@@ -629,6 +682,9 @@ function NotesTab({
   workById,
   form,
   setForm,
+  deconstructionFile,
+  onSelectDeconstructionFile,
+  onRemoveDeconstructionFile,
   onCreate,
   onStartAutoDeconstruction,
   onStartStoryMaterialPreview,
@@ -640,12 +696,26 @@ function NotesTab({
   workById: Map<string, ComparableWork>;
   form: typeof INITIAL_NOTE_FORM;
   setForm: React.Dispatch<React.SetStateAction<typeof INITIAL_NOTE_FORM>>;
+  deconstructionFile?: DeconstructionFileUploadState | null;
+  onSelectDeconstructionFile?: (file: File) => void | Promise<void>;
+  onRemoveDeconstructionFile?: () => void;
   onCreate: () => void;
   onStartAutoDeconstruction?: () => void;
   onStartStoryMaterialPreview?: (note: DeconstructionNote) => void;
   onArchive: (id: string) => void | Promise<void>;
   loading: boolean;
 }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileUploading = deconstructionFile?.status === 'uploading';
+  const canStartAutoDeconstruction = Boolean(onStartAutoDeconstruction && (form.content.trim() || deconstructionFile?.status === 'uploaded') && !fileUploading);
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await onSelectDeconstructionFile?.(file);
+  };
+
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(22rem, 0.9fr) minmax(24rem, 1.2fr)', gap: '1rem', alignItems: 'start' }}>
       <section className="panel p-4" style={{ borderRadius: '0.5rem' }}>
@@ -672,6 +742,47 @@ function NotesTab({
           <Field label="原始笔记">
             <textarea className="input-field" value={form.content} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} style={{ minHeight: '9rem', resize: 'vertical' }} />
           </Field>
+          <Field label="上传正文文件">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={DECONSTRUCTION_FILE_ACCEPT}
+              onChange={handleFileChange}
+              style={{ display: 'none' }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={loading || fileUploading || !onSelectDeconstructionFile}
+                style={{ fontSize: '0.72rem', padding: '0.42rem 0.7rem' }}
+              >
+                {fileUploading ? '上传中…' : '选择 .txt / .md'}
+              </button>
+              {deconstructionFile ? (
+                <div className="flex flex-wrap items-center gap-2" style={{ minWidth: 0 }}>
+                  <span className="badge" title={deconstructionFile.fileName} style={{ maxWidth: '16rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {deconstructionFile.fileName} · {uploadStatusLabel(deconstructionFile.status)}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={onRemoveDeconstructionFile}
+                    disabled={loading || fileUploading || !onRemoveDeconstructionFile}
+                    style={{ fontSize: '0.68rem', padding: '0.3rem 0.5rem' }}
+                  >
+                    移除
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs" style={{ color: 'var(--text-dim)' }}>支持 UTF-8 文本和 Markdown。</span>
+              )}
+            </div>
+            {deconstructionFile?.status === 'failed' && deconstructionFile.error ? (
+              <div className="text-xs mt-2" style={{ color: 'var(--status-err)' }}>{deconstructionFile.error}</div>
+            ) : null}
+          </Field>
           <Field label="结构化摘录 JSON">
             <textarea className="input-field font-mono" value={form.extractedSignalsText} onChange={(event) => setForm((current) => ({ ...current, extractedSignalsText: event.target.value }))} style={{ minHeight: '7rem', resize: 'vertical', fontSize: '0.76rem' }} />
           </Field>
@@ -681,8 +792,8 @@ function NotesTab({
               type="button"
               className="btn-secondary"
               onClick={onStartAutoDeconstruction}
-              disabled={loading || !onStartAutoDeconstruction || !form.content.trim()}
-              title={form.content.trim() ? '进入 Agent 工作台，自动拆文并生成 StoryMaterial 预览' : '先粘贴正文或笔记'}
+              disabled={loading || !canStartAutoDeconstruction}
+              title={canStartAutoDeconstruction ? '进入 Agent 工作台，自动拆文并生成 StoryMaterial 预览' : '先粘贴正文、笔记或上传 .txt/.md 文件'}
             >
               AI 自动拆文
             </button>
@@ -1065,6 +1176,12 @@ function formatRisk(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value && typeof value === 'object') return formatJson(value);
   return String(value ?? '');
+}
+
+function uploadStatusLabel(status: DeconstructionFileUploadState['status']) {
+  if (status === 'uploading') return '上传中';
+  if (status === 'failed') return '失败';
+  return '已上传';
 }
 
 function filterRows<T>(rows: T[], query: string, picker: (row: T) => Array<string | null | undefined>) {

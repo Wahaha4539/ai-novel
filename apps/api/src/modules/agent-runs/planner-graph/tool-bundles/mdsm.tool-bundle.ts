@@ -18,7 +18,8 @@ export const mdsmToolBundles: ToolBundleDefinition[] = [
     plannerGuidance: [
       'Use this bundle when the user wants to turn pasted text, deconstruction notes, or reading notes into reusable abstract StoryMaterial assets.',
       'If context.session.selectedDeconstructionNoteId exists, generate StoryMaterial from deconstructionNoteIds=["{{context.session.selectedDeconstructionNoteId}}"].',
-      'If only selectedText or an uploaded note is available, first generate_deconstruction_note_preview, validate_deconstruction_note, and approval-gated persist_deconstruction_note; then pass deconstructionNoteIds=["{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}"] into generate_story_material_preview.',
+      'If context.attachments.0 exists, first read_source_document with attachment="{{context.attachments.0}", then pass sourceDocument="{{steps.read_source_document.output}}" to generate_deconstruction_note_preview.',
+      'If only selectedText is available, first generate_deconstruction_note_preview with sourceText="{{context.session.selectedText}}". In both raw-input cases, run validate_deconstruction_note and approval-gated persist_deconstruction_note; then pass deconstructionNoteIds=["{{steps.persist_deconstruction_note.output.persistedNotes.0.id}}"] into generate_story_material_preview.',
       'Do not use inline deconstructionNotes for a persistable StoryMaterial chain; persisted StoryMaterial.sourceNoteIds must point to existing project DeconstructionNote rows.',
       'StoryMaterial generation must be followed by validate_story_material and approval-gated persist_story_material when the user wants it saved.',
       'Keep persisted StoryMaterial abstract and reusable. Semantic abstraction/proximity concerns stay in LLM rubric outputs; backend validation only checks structure, references, counts, and approval.',

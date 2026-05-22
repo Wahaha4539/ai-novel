@@ -15,6 +15,7 @@ export type DeconstructionNoteType =
 export interface DeconstructionSourceDocumentInput {
   documentId?: string;
   title?: string;
+  sourceText?: string;
   text?: string;
   excerpt?: string;
   diagnostics?: Record<string, unknown>;
@@ -122,6 +123,7 @@ export class GenerateDeconstructionNotePreviewTool implements BaseTool<GenerateD
         properties: {
           documentId: { type: 'string' as const },
           title: { type: 'string' as const },
+          sourceText: { type: 'string' as const },
           text: { type: 'string' as const },
           excerpt: { type: 'string' as const },
           diagnostics: { type: 'object' as const },
@@ -360,10 +362,11 @@ export class GenerateDeconstructionNotePreviewTool implements BaseTool<GenerateD
   private resolveSourceText(args: GenerateDeconstructionNotePreviewInput): string {
     const text = this.optionalText(args.sourceText)
       ?? this.optionalText(args.sourceDocument?.text)
+      ?? this.optionalText(args.sourceDocument?.sourceText)
       ?? this.optionalText(args.sourceDocument?.excerpt);
     if (text) return text;
     if (args.analysis && Object.keys(args.analysis).length > 0) return JSON.stringify(args.analysis);
-    throw new Error('generate_deconstruction_note_preview requires sourceText, sourceDocument.text, sourceDocument.excerpt, or analysis.');
+    throw new Error('generate_deconstruction_note_preview requires sourceText, sourceDocument.sourceText, sourceDocument.text, sourceDocument.excerpt, or analysis.');
   }
 
   private truncateSourceText(text: string): { text: string; originalLength: number; usedLength: number; truncated: boolean } {

@@ -137,12 +137,13 @@ test('generate_deconstruction_note_preview marks long source text truncation in 
 });
 
 test('generate_deconstruction_note_preview accepts read_source_document-style input', async () => {
-  const { tool } = createTool();
+  const { tool, llm } = createTool();
 
   const output = await tool.run({
     sourceDocument: {
       documentId: 'doc-1',
       title: 'Uploaded notes',
+      sourceText: 'FULL_SOURCE_TEXT_FROM_UPLOAD',
       excerpt: 'Structured user notes from an uploaded document.',
       diagnostics: { pagesRead: 2 },
       sourceTrace: { sourceType: 'upload' },
@@ -151,6 +152,7 @@ test('generate_deconstruction_note_preview accepts read_source_document-style in
 
   assert.equal(output.candidates[0].sourceTrace.sourceDocument?.documentId, 'doc-1');
   assert.deepEqual(output.candidates[0].sourceTrace.sourceDocument?.diagnostics, { pagesRead: 2 });
+  assert.match(llm.calls[0].messages[1].content, /FULL_SOURCE_TEXT_FROM_UPLOAD/);
 });
 
 test('generate_deconstruction_note_preview propagates LLM failure without fallback content', async () => {

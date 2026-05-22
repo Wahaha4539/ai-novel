@@ -1,3 +1,5 @@
+import type { AgentCreativeDocumentAttachment } from '../types/agent-attachment';
+
 export type MarketSnapshotFormData = {
   platformTarget: string;
   genreTags: string[];
@@ -324,29 +326,41 @@ export function buildAutoDeconstructionAgentRequest(input: {
   noteType: string;
   chapterRangeText: string;
   content: string;
-}) {
-  const sourceText = requireText(input.content, '正文或拆文内容');
+}, attachment?: AgentCreativeDocumentAttachment) {
+  const sourceText = optionalText(input.content);
+  if (!sourceText && !attachment) {
+    throw new Error('正文、拆文内容或上传文件不能全为空。');
+  }
   const title = optionalText(input.title);
   const noteTypeHint = optionalText(input.noteType);
   const comparableWorkId = optionalText(input.comparableWorkId);
   const chapterRangeText = optionalText(input.chapterRangeText);
+  const attachmentText = attachment ? `上传文件：${attachment.fileName}（${attachment.extension}）。` : '';
   return {
     message: [
-      '请把我粘贴的文本自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。',
+      attachment
+        ? '请读取我上传的文件，自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。'
+        : '请把我粘贴的文本自动拆成 DeconstructionNote 预览，并继续生成抽象 StoryMaterial 预览。',
+      attachmentText,
       title ? `标题提示：${title}。` : '标题由预览结果自动生成。',
       noteTypeHint ? `类型提示：${noteTypeHint}。` : '类型由预览结果自动选择。',
-      '流程请使用 generate_deconstruction_note_preview -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。',
+      attachment
+        ? '流程请使用 read_source_document -> generate_deconstruction_note_preview(sourceDocument=读取结果) -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。'
+        : '流程请使用 generate_deconstruction_note_preview -> validate_deconstruction_note；校验通过后按工作台流程保存中间拆文笔记，再继续 generate_story_material_preview -> validate_story_material。',
       '不要要求我额外补充来源说明或手填校验备注；系统自动记录追踪信息。失败、字段缺失或数量不足时请直接报错。',
     ].join('\n'),
     pageContext: {
       sourcePage: 'market_materials',
-      selectionIntent: 'auto_deconstruction_from_text',
+      selectionIntent: attachment ? 'auto_deconstruction_from_file' : 'auto_deconstruction_from_text',
       selectedText: sourceText,
+      selectedDocumentFileName: attachment?.fileName,
+      selectedDocumentAttachmentId: attachment?.id,
       selectedDeconstructionNoteTitle: title,
       selectedDeconstructionNoteType: noteTypeHint,
       selectedComparableWorkId: comparableWorkId,
       selectedChapterRangeText: chapterRangeText,
     },
+    ...(attachment ? { attachments: [attachment] } : {}),
   };
 }
 
